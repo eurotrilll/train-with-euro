@@ -1,0 +1,192 @@
+/* ---------- Train With Euro · data model ---------- */
+
+export type Role = "coach" | "client";
+
+export type Muscle =
+  | "chest" | "back" | "shoulders" | "biceps" | "triceps"
+  | "quads" | "hamstrings" | "glutes" | "calves" | "core" | "adductors";
+
+export const MUSCLES: Muscle[] = [
+  "chest", "back", "shoulders", "biceps", "triceps",
+  "quads", "hamstrings", "glutes", "calves", "core", "adductors",
+];
+
+export type Equipment = "dumbbell" | "barbell" | "kettlebell" | "machine" | "cable" | "bodyweight" | "band" | "other";
+
+export interface Profile {
+  id: string;
+  name: string;
+  role: Role;
+  email?: string;
+}
+
+/** Per-client settings the coach controls. */
+export interface ClientSettings {
+  clientId: string;
+  /** Pain tracking is hidden unless the coach turns it on (or the client taps "Something hurts"). */
+  painEnabled: boolean;
+  /** Pain limits per area, 0–10. Above the limit, the engine swaps the move. */
+  painLimits: { area: string; max: number }[];
+  /** Today's readiness / pain changes apply right away when true; otherwise they wait for approval too. */
+  autoApplyToday: boolean;
+  units: "kg" | "lb";
+  /** Smallest weight jump per equipment type, in the client's units. */
+  steps: Partial<Record<Equipment, number>>;
+  /** Free-text rules shown to the coach, e.g. "no overhead pulling". */
+  rules: string;
+}
+
+/** One prescribed exercise inside a workout. */
+export interface Rx {
+  id: string;
+  name: string;
+  muscles: Muscle[];
+  equipment: Equipment;
+  sets: number;
+  reps: string;            // "8", "8-10", "30s", "AMRAP"
+  load?: number;           // starting weight, client's units
+  rpe?: number;            // target RPE
+  restSec?: number;
+  tempo?: string;
+  cue?: string;
+  eachSide?: boolean;
+  /** Which body areas this move loads, for pain swaps: "knee", "shoulder", "low back"… */
+  painAreas?: string[];
+  /** Pre-approved swaps, best first. Used for pain and for travel/home mode. */
+  swaps?: string[];
+  travelSwap?: string;
+  /** Accessory = dropped first when time is short. */
+  accessory?: boolean;
+  /** Locked by the coach: the engine never suggests changes to it. */
+  locked?: boolean;
+  /** Warm-up / mobility items are not progressed. */
+  warmup?: boolean;
+}
+
+export interface Block {
+  title: string;
+  superset?: boolean;
+  items: Rx[];
+}
+
+export interface Workout {
+  id: string;
+  programId: string;
+  week: number;   // 1-based
+  day: number;    // 1-7, day 1 = program start weekday
+  title: string;
+  minutes: number;
+  note?: string;
+  blocks: Block[];
+}
+
+export interface Program {
+  id: string;
+  clientId: string;
+  title: string;
+  startDate: string; // YYYY-MM-DD
+  weeks: number;
+}
+
+export interface Readiness {
+  sleep: number;    // 1 (awful) – 5 (great)
+  energy: number;   // 1–5
+  soreness: number; // 1 (none) – 5 (very sore)
+  minutes: number;  // time available today
+  location: "gym" | "hotel" | "home";
+  pain?: { area: string; score: number }[];
+}
+
+export type SessionMode = "normal" | "light" | "short" | "travel";
+
+export interface SetLog {
+  weight?: number;
+  reps?: number;
+  rpe?: number;
+  side?: "L" | "R";
+  failed?: boolean;
+  drop?: { weight?: number; reps?: number };
+}
+
+export interface PainReport {
+  rxId: string;
+  area: string;
+  score: number;
+  swappedTo?: string;
+}
+
+/** RP-style per-muscle feedback after a session. */
+export interface MuscleFeedback {
+  muscle: Muscle;
+  pump: 0 | 1 | 2 | 3;      // 0 none · 1 mild · 2 good · 3 amazing
+  soreness: 0 | 1 | 2 | 3;  // 0 never sore · 1 healed well before · 2 healed just on time · 3 still sore
+  workload: 0 | 1 | 2 | 3;  // 0 easy · 1 just right · 2 pushed my limits · 3 too much
+  jointPain?: boolean;
+}
+
+export interface Session {
+  id: string;
+  clientId: string;
+  workoutId: string;
+  date: string;
+  readiness?: Readiness;
+  mode: SessionMode;
+  /** The session as the client actually got it today (after readiness/pain changes). */
+  blocks: Block[];
+  /** Short list of what changed today and why. */
+  todayChanges: string[];
+  logs: Record<string, SetLog[]>;
+  pain: PainReport[];
+  feedback?: MuscleFeedback[];
+  note?: string;
+  /** Exercises stopped today (pain over the limit with no swap). */
+  skipped?: string[];
+  /** Client opened pain tracking this session with "Something hurts". */
+  painOpened?: boolean;
+  done: boolean;
+}
+
+/** A change the engine wants to make. Nothing touches the program until the coach approves. */
+export type Patch =
+  | { type: "sets"; workoutId: string; rxId: string; from: number; to: number }
+  | { type: "load"; workoutId: string; rxId: string; from?: number; to: number }
+  | { type: "swap"; workoutId: string; rxId: string; from: string; to: string }
+  /** Today's adjusted session, used when the coach wants to OK today's changes first. */
+  | { type: "today"; sessionId: string; mode: SessionMode; blocks: Block[] };
+
+export type SuggestionKind = "load" | "volume" | "swap" | "today";
+
+export interface Suggestion {
+  id: string;
+  clientId: string;
+  createdAt: string;
+  kind: SuggestionKind;
+  summary: string;
+  reason: string;
+  patches: Patch[];
+  status: "pending" | "approved" | "rejected";
+  /** true when it was applied to today's session automatically and only needs a look. */
+  autoApplied?: boolean;
+  decidedAt?: string;
+}
+
+export interface ChangeLogEntry {
+  id: string;
+  clientId: string;
+  at: string;
+  by: "coach" | "engine" | "client";
+  text: string;
+}
+
+export interface FormCheck {
+  id: string;
+  clientId: string;
+  sessionId: string;
+  rxId: string;
+  exercise: string;
+  frames: string[];
+  note: string;
+  status: "new" | "reviewed";
+  coachNote?: string;
+  createdAt: string;
+}

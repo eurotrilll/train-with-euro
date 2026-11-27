@@ -1,0 +1,232 @@
+import { useState } from "react";
+import { Link, useParams } from "react-router-dom";
+import type { ClientSettings, Program, Rx, Workout } from "../../lib/types";
+import { store } from "../../lib/store";
+import { fmtDate, uid, workoutDate } from "../../lib/util";
+import { Empty, Err, Loading, useLoad } from "../common";
+
+export default function ClientDetail() {
+  const { id = "" } = useParams();
+  const { data, error, reload } = useLoad(async () => {
+    const [clients, settings, programs, workouts, sessions] = await Promise.all([
+      store.listClients(), store.getSettings(id), store.listPrograms(id), store.listWorkouts(id), store.listSessions(id),
+    ]);
+    return { client: clients.find(c => c.id === id), settings, programs, workouts, sessions };
+  }, [id]);
+  if (error) return <Err msg={error} />;
+  if (!data) return <Loading />;
+  if (!data.client) return <Empty>Client not found.</Empty>;
+  const program = data.programs[data.programs.length - 1];
+
+  return (
+    <div>
+      <div className="hero">
+        <Link to="/coach/clients" className="link">← Clients</Link>
+        <h1 style={{ marginTop: 12 }}>{data.client.name}</h1>
+        <p className="mute" style={{ margin: "4px 0 0" }}>{data.client.email}</p>
+      </div>
+      <Settings s={data.settings} onSaved={reload} />
+      <h2 style={{ marginTop: 28 }}>Program</h2>
+      {program
+        ? <ProgramView program={program} workouts={data.workouts.filter(w => w.programId === program.id)} sessions={data.sessions} units={data.settings.units} clientId={id} onChange={reload} />
+        : <p className="mute">No program yet.</p>}
+      <ImportProgram clientId={id} onDone={reload} hasProgram={!!program} />
+    </div>
+  );
+}
+
+/* ---------- settings ---------- */
+
+function Settings({ s, onSaved }: { s: ClientSettings; onSaved: () => void }) {
+  const [x, setX] = useState<ClientSettings>(s);
+  const [msg, setMsg] = useState("");
+  const set = (p: Partial<ClientSettings>) => { setX(v => ({ ...v, ...p })); setMsg(""); };
+  const save = async () => {
+    await store.saveSettings(x);
+    const diff: string[] = [];
+    if (x.painEnabled !== s.painEnabled) diff.push(`pain tracking ${x.painEnabled ? "on" : "off"}`);
+    if (JSON.stringify(x.painLimits) !== JSON.stringify(s.painLimits)) diff.push(`pain limits: ${x.painLimits.map(p => `${p.area} ≤${p.max}`).join(", ") || "none"}`);
+    if (x.autoApplyToday !== s.autoApplyToday) diff.push(`today's changes ${x.autoApplyToday ? "apply right away" : "wait for approval"}`);
+    if (x.units !== s.units) diff.push(`units ${x.units}`);
+    if (x.rules !== s.rules) diff.push("rules updated");
+    if (diff.length) await store.addLog({ clientId: x.clientId, by: "coach", text: "Settings · " + diff.join("; ") });
+    setMsg("Saved"); onSaved();
+  };
+  return (
+    <div className="card stack">
+      <h3>Settings</h3>
+      <label className="switch"><input type="checkbox" checked={x.painEnabled} onChange={e => set({ painEnabled: e.target.checked })} /> Pain tracking</label>
+      <p className="small mute" style={{ margin: 0 }}>Off: hidden. The client only sees a small "Something hurts?" link. On: pain check before each session and a Pain button on every exercise.</p>
+      {x.painEnabled && (
+        <div className="stack">
+          {x.painLimits.map((p, i) => (
+            <div key={i} className="row">
+              <input type="text" className="grow" style={{ width: "auto" }} aria-label="Area" value={p.area} onChange={e => set({ painLimits: x.painLimits.map((q, k) => k === i ? { ...q, area: e.target.value } : q) })} />
+              <span className="small">max</span>
+              <input type="number" min={0} max={10} style={{ width: 70 }} aria-label="Max pain" value={p.max} onChange={e => set({ painLimits: x.painLimits.map((q, k) => k === i ? { ...q, max: Number(e.target.value) } : q) })} />
+              <button className="link" onClick={() => set({ painLimits: x.painLimits.filter((_, k) => k !== i) })}>Remove</button>
+            </div>
+          ))}
+          <button className="btn ghost small" style={{ alignSelf: "flex-start" }} onClick={() => set({ painLimits: [...x.painLimits, { area: "knee", max: 3 }] })}>+ Pain limit</button>
+        </div>
+      )}
+      <label className="switch"><input type="checkbox" checked={x.autoApplyToday} onChange={e => set({ autoApplyToday: e.target.checked })} /> Apply today's check-in changes right away</label>
+      <p className="small mute" style={{ margin: 0 }}>Only affects that day's session (lighter, shorter, travel, pain swaps). You still see each one. Changes to the program always wait for your approval.</p>
+      <label className="f">Units
+        <select value={x.units} onChange={e => set({ units: e.target.value as "kg" | "lb" })}><option value="kg">kg</option><option value="lb">lb</option></select>
+      </label>
+      <label className="f">Rules for this client
+        <textarea value={x.rules} onChange={e => set({ rules: e.target.value })} placeholder="e.g. No overhead pulling until the shoulder settles" />
+      </label>
+      <div className="row"><button className="btn small" onClick={save}>Save settings</button><span className="small">{msg}</span></div>
+    </div>
+  );
+}
+
+/* ---------- program ---------- */
+
+function ProgramView({ program, workouts, sessions, units, clientId, onChange }: {
+  program: Program; workouts: Workout[]; sessions: { workoutId: string; done: boolean; mode: string; readiness?: any; pain: any[] }[];
+  units: string; clientId: string; onChange: () => void;
+}) {
+  const [week, setWeek] = useState(1);
+  const [editing, setEditing] = useState<string | null>(null);
+  const ws = workouts.filter(w => w.week === week).sort((a, b) => a.day - b.day);
+  return (
+    <div className="stack" style={{ marginTop: 10 }}>
+      <div className="row">
+        <div className="grow"><b>{program.title}</b><div className="small mute">Starts {fmtDate(workoutDate(program.startDate, 1, 1))} · {program.weeks} weeks</div></div>
+        <button className="link" onClick={async () => {
+          if (!confirm(`Delete "${program.title}" and all its workouts?`)) return;
+          await store.deleteProgram(program.id);
+          await store.addLog({ clientId, by: "coach", text: `Deleted program ${program.title}` });
+          onChange();
+        }}>Delete</button>
+      </div>
+      <div className="chips">
+        {Array.from({ length: program.weeks }, (_, i) => (
+          <button key={i} className="chip" aria-pressed={week === i + 1} onClick={() => setWeek(i + 1)}>W{i + 1}</button>
+        ))}
+      </div>
+      {ws.map(w => {
+        const s = sessions.find(x => x.workoutId === w.id);
+        return (
+          <div key={w.id} className="card flat">
+            <div className="row">
+              <div className="grow">
+                <div className="eyebrow">{fmtDate(workoutDate(program.startDate, w.week, w.day))}</div>
+                <h3 style={{ marginTop: 4 }}>{w.title}</h3>
+              </div>
+              {s?.done ? <span className="tag dark">Done{s.mode !== "normal" ? " · " + s.mode : ""}</span> : null}
+              <button className="btn ghost small" onClick={() => setEditing(editing === w.id ? null : w.id)}>{editing === w.id ? "Close" : "Edit"}</button>
+            </div>
+            {s?.pain?.length ? <p className="small" style={{ color: "var(--warn)" }}>Pain: {s.pain.map((p: any) => `${p.area} ${p.score}/10`).join(", ")}</p> : null}
+            {editing === w.id
+              ? <WorkoutEditor w={w} units={units} clientId={clientId} onSaved={() => { setEditing(null); onChange(); }} />
+              : <ul className="small" style={{ margin: "8px 0 0", paddingLeft: 18 }}>
+                  {w.blocks.flatMap(b => b.items).filter(i => !i.warmup).map(i => (
+                    <li key={i.id}>{i.locked ? "🔒 " : ""}{i.name} · {i.sets}×{i.reps}{i.load != null ? ` @ ${i.load}` : ""}</li>
+                  ))}
+                </ul>}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+function WorkoutEditor({ w, units, clientId, onSaved }: { w: Workout; units: string; clientId: string; onSaved: () => void }) {
+  const [x, setX] = useState<Workout>(JSON.parse(JSON.stringify(w)));
+  const setRx = (id: string, p: Partial<Rx>) => setX(v => ({ ...v, blocks: v.blocks.map(b => ({ ...b, items: b.items.map(i => i.id === id ? { ...i, ...p } : i) })) }));
+  const save = async () => {
+    const before = new Map(w.blocks.flatMap(b => b.items).map(i => [i.id, i]));
+    const lines: string[] = [];
+    for (const i of x.blocks.flatMap(b => b.items)) {
+      const o = before.get(i.id); if (!o) continue;
+      const ch: string[] = [];
+      if (o.sets !== i.sets) ch.push(`${o.sets}→${i.sets} sets`);
+      if (o.reps !== i.reps) ch.push(`reps ${o.reps}→${i.reps}`);
+      if (o.load !== i.load) ch.push(`${o.load ?? "—"}→${i.load ?? "—"} ${units}`);
+      if (!!o.locked !== !!i.locked) ch.push(i.locked ? "locked" : "unlocked");
+      if (ch.length) lines.push(`${i.name}: ${ch.join(", ")}`);
+    }
+    await store.saveWorkout(x);
+    if (lines.length) await store.addLog({ clientId, by: "coach", text: `Edited Week ${w.week} ${w.title} · ${lines.join("; ")}` });
+    onSaved();
+  };
+  return (
+    <div className="stack" style={{ marginTop: 10 }}>
+      {x.blocks.flatMap(b => b.items).filter(i => !i.warmup).map(i => (
+        <div key={i.id} className="card flat stack">
+          <b>{i.name}</b>
+          <div className="row small">
+            <label>Sets <input type="number" min={1} max={10} style={{ width: 64 }} value={i.sets} onChange={e => setRx(i.id, { sets: Number(e.target.value) })} /></label>
+            <label>Reps <input type="text" style={{ width: 80 }} value={i.reps} onChange={e => setRx(i.id, { reps: e.target.value })} /></label>
+            <label>{units} <input type="number" step="0.5" style={{ width: 80 }} value={i.load ?? ""} onChange={e => setRx(i.id, { load: e.target.value === "" ? undefined : Number(e.target.value) })} /></label>
+          </div>
+          <label className="switch small"><input type="checkbox" checked={!!i.locked} onChange={e => setRx(i.id, { locked: e.target.checked })} /> Lock (the app never suggests changes to this one)</label>
+        </div>
+      ))}
+      <button className="btn small" onClick={save}>Save workout</button>
+    </div>
+  );
+}
+
+/* ---------- import ---------- */
+
+const EXAMPLE = `{
+  "title": "Winter Strength",
+  "startDate": "2026-12-01",
+  "weeks": 4,
+  "workouts": [
+    { "week": 1, "day": 1, "title": "Full-Body Strength", "minutes": 60,
+      "blocks": [
+        { "title": "Main strength", "items": [
+          { "name": "Goblet squat", "muscles": ["quads","glutes"], "equipment": "kettlebell",
+            "sets": 3, "reps": "8-10", "load": 16, "rpe": 7, "restSec": 90,
+            "painAreas": ["knee"], "swaps": ["Box squat"], "travelSwap": "Hotel DB goblet squat",
+            "cue": "Sit straight down for 3 seconds, pause, stand up." }
+        ] }
+      ] }
+  ]
+}`;
+
+function ImportProgram({ clientId, onDone, hasProgram }: { clientId: string; onDone: () => void; hasProgram: boolean }) {
+  const [open, setOpen] = useState(!hasProgram);
+  const [text, setText] = useState("");
+  const [err, setErr] = useState<string | null>(null);
+  const run = async () => {
+    setErr(null);
+    try {
+      const j = JSON.parse(text);
+      if (!j.title || !j.startDate || !Array.isArray(j.workouts)) throw new Error("Needs title, startDate and workouts.");
+      const workouts = j.workouts.map((w: any) => {
+        if (!w.week || !w.day || !Array.isArray(w.blocks)) throw new Error("Each workout needs week, day and blocks.");
+        return {
+          week: Number(w.week), day: Number(w.day), title: String(w.title || "Workout"), minutes: Number(w.minutes || 60), note: w.note,
+          blocks: w.blocks.map((b: any) => ({
+            title: String(b.title || ""), superset: !!b.superset,
+            items: (b.items || []).map((i: any) => ({
+              equipment: "other", muscles: [], sets: 3, reps: "10", ...i, id: uid(),
+            })),
+          })),
+        };
+      });
+      const weeks = Number(j.weeks) || Math.max(...workouts.map((w: Workout) => w.week));
+      await store.createProgram({ clientId, title: j.title, startDate: j.startDate, weeks }, workouts);
+      await store.addLog({ clientId, by: "coach", text: `Added program ${j.title} (${weeks} weeks, ${workouts.length} workouts)` });
+      setText(""); setOpen(false); onDone();
+    } catch (e: any) { setErr(e?.message || String(e)); }
+  };
+  return (
+    <div className="card flat stack" style={{ marginTop: 20 }}>
+      <div className="row"><h3 className="grow">Add a program</h3><button className="link" onClick={() => setOpen(!open)}>{open ? "Hide" : "Open"}</button></div>
+      {open && (<>
+        <p className="small mute" style={{ margin: 0 }}>Paste a program in this format. Claude can write it for you from any log or plan. The newest program is the one the client sees.</p>
+        <textarea style={{ minHeight: 200, fontFamily: "ui-monospace, monospace", fontSize: 12 }} value={text} onChange={e => setText(e.target.value)} placeholder={EXAMPLE} />
+        {err && <p className="small" style={{ color: "var(--warn)" }}>{err}</p>}
+        <button className="btn small" disabled={!text.trim()} onClick={run}>Add program</button>
+      </>)}
+    </div>
+  );
+}

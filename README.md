@@ -1,0 +1,61 @@
+# Train With Euro
+
+Euro's coaching app: adaptive programs, set-by-set logging, form checks, and a coach approval queue. It installs on a phone's home screen like an app (PWA) and runs on Euro's own domain.
+
+## How the adaptive part works
+
+| When | What the client does | What the app does |
+|---|---|---|
+| Before a session | 30-second check-in: sleep, energy, soreness, time, gym/hotel/home | Builds today's version: lighter on a low day, shorter when time is short, travel swaps away from the gym, pain swaps |
+| Every set | Logs weight, reps, RPE; ✓ or ✗ | A failed set opens a drop set; the weaker side sets the weight on single-arm and single-leg moves |
+| Something hurts | Taps **Something hurts?** (or **Pain** if the coach turned pain tracking on) | Inside the limit: keep going. Over it: swap to a pre-approved move, or stop that move today |
+| After the session | Rates pump, soreness and workload per muscle | Suggests next week's weights and sets |
+
+**Nothing changes the program until Euro approves it.** Every suggestion lands in **Coach → Approvals**, where it can be approved, edited, or declined. Today's check-in changes can apply right away (default) or wait for approval too, set per client. Locked exercises are never touched. Every change gets a dated line in the change log.
+
+Pain tracking is **off by default** per client. Turn it on and set limits (e.g. knee ≤ 3, shoulder ≤ 2) in the client's settings.
+
+## Run it
+
+```bash
+npm install
+npm run dev        # http://localhost:5173
+npm test           # adaptive engine tests
+npm run build      # outputs dist/
+```
+
+With no Supabase keys it runs in **demo mode**: a sample client, everything saved on the device.
+
+## Go live (one time)
+
+1. **Supabase** → SQL Editor → paste `supabase/migrations/001_init.sql` → Run.
+   The email `eurotrilll@gmail.com` becomes the coach on first sign-in; change it in that file if needed.
+2. **Supabase → Authentication → URL Configuration**: set Site URL to `https://YOUR-DOMAIN` and add it to Redirect URLs.
+3. **Cloudflare Pages** → Create → Connect to Git → this repo.
+   - Build command: `npm run build`
+   - Output directory: `dist`
+   - Environment variables: `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` (from Supabase → Project Settings → API), and `NODE_VERSION` = `20`
+4. Cloudflare Pages → Custom domains → add your domain.
+
+Clients sign in with a link sent to their email. They appear under **Coach → Clients**; open one and paste their program under **Add a program**.
+
+## Program format
+
+Programs are JSON so Claude can write them from any log or plan. See the example in **Coach → client → Add a program**. Each exercise can carry:
+`muscles` (first = primary, used for volume feedback), `equipment` (sets weight jumps), `sets`, `reps` (`"8-10"`), `load`, `rpe`, `restSec`, `tempo`, `cue`, `eachSide`,
+`painAreas` + `swaps` (pain swaps, best first), `travelSwap`, `accessory` (dropped first when short on time), `warmup`, `locked`.
+
+## Code map
+
+- `src/lib/engine.ts`: the adaptive rules (pure functions, tested in `engine.test.ts`)
+- `src/lib/actions.ts`: start/finish session, approve/decline
+- `src/lib/store.ts`: Supabase + demo storage
+- `src/ui/client/*`, `src/ui/coach/*`: screens
+- `supabase/migrations/001_init.sql`: tables and row-level security (clients only see their own data)
+
+## Next up
+
+- AI form-check ratings and meal macro estimates (needs an Anthropic API key in a Cloudflare Pages Function)
+- Auto-deload after stalls, retest weeks
+- Payments (Stripe) and group program sign-ups
+- Swap in the real logo: replace `public/icons/logo.svg`, `icon.svg`, `icon-192.png`, `icon-512.png`

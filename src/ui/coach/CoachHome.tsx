@@ -1,0 +1,181 @@
+import { useState } from "react";
+import { Link, useNavigate, useParams } from "react-router-dom";
+import type { FormCheck, Patch, Profile, Suggestion, Workout } from "../../lib/types";
+import { store } from "../../lib/store";
+import { approve, reject } from "../../lib/actions";
+import { describePatch } from "../../lib/engine";
+import { Empty, Err, Loading, useLoad } from "../common";
+
+const TABS = [
+  { k: "approvals", t: "Approvals" },
+  { k: "clients", t: "Clients" },
+  { k: "form", t: "Form checks" },
+  { k: "log", t: "Change log" },
+] as const;
+
+export default function CoachHome() {
+  const { tab = "approvals" } = useParams();
+  const nav = useNavigate();
+  const { data, error, reload } = useLoad(async () => {
+    const [clients, pending, forms] = await Promise.all([
+      store.listClients(), store.listSuggestions({ status: "pending" }), store.listFormChecks(),
+    ]);
+    return { clients, pending, forms };
+  }, []);
+  if (error) return <Err msg={error} />;
+  if (!data) return <Loading />;
+  const newForms = data.forms.filter(f => f.status === "new").length;
+
+  return (
+    <div>
+      <div className="hero">
+        <div className="eyebrow">Coach</div>
+        <h1>Hey Euro</h1>
+        <p className="mute" style={{ margin: "6px 0 0" }}>{data.pending.length} to approve · {newForms} form check{newForms === 1 ? "" : "s"} · {data.clients.length} client{data.clients.length === 1 ? "" : "s"}</p>
+      </div>
+      <nav className="tabs" aria-label="Coach sections">
+        {TABS.map(t => (
+          <button key={t.k} className="chip" aria-pressed={tab === t.k} onClick={() => nav(t.k === "approvals" ? "/" : `/coach/${t.k}`)}>
+            {t.t}{t.k === "approvals" && data.pending.length ? ` (${data.pending.length})` : ""}{t.k === "form" && newForms ? ` (${newForms})` : ""}
+          </button>
+        ))}
+      </nav>
+      {tab === "approvals" && <Approvals pending={data.pending} clients={data.clients} onChange={reload} />}
+      {tab === "clients" && <Clients clients={data.clients} />}
+      {tab === "form" && <FormChecks forms={data.forms} clients={data.clients} onChange={reload} />}
+      {tab === "log" && <Log clients={data.clients} />}
+    </div>
+  );
+}
+
+/* ---------- approvals ---------- */
+
+function Approvals({ pending, clients, onChange }: { pending: Suggestion[]; clients: Profile[]; onChange: () => void }) {
+  const ids = [...new Set(pending.map(p => p.clientId))];
+  const { data: workouts } = useLoad(async () => {
+    const lists = await Promise.all(ids.map(id => store.listWorkouts(id)));
+    return new Map(lists.flat().map(w => [w.id, w]));
+  }, [ids.join(",")]);
+  if (!pending.length) return <Empty>Nothing waiting. When clients finish workouts, the changes the app suggests land here.</Empty>;
+  if (!workouts) return <Loading />;
+  const name = (id: string) => clients.find(c => c.id === id)?.name || "Client";
+  return (
+    <div className="stack">
+      {pending.map(s => <SuggestionCard key={s.id} s={s} who={name(s.clientId)} workouts={workouts} onDone={onChange} />)}
+    </div>
+  );
+}
+
+const KIND: Record<Suggestion["kind"], string> = { load: "Weights", volume: "Sets", swap: "Swap", today: "Today" };
+
+function SuggestionCard({ s, who, workouts, onDone }: { s: Suggestion; who: string; workouts: Map<string, Workout>; onDone: () => void }) {
+  const [patches, setPatches] = useState<Patch[]>(s.patches);
+  const [busy, setBusy] = useState(false);
+  const edit = (i: number, p: Partial<Patch>) => setPatches(ps => ps.map((x, k) => (k === i ? ({ ...x, ...p } as Patch) : x)));
+  const act = async (fn: () => Promise<void>) => { setBusy(true); try { await fn(); onDone(); } finally { setBusy(false); } };
+  return (
+    <div className={`card${s.kind === "swap" ? " warn" : ""}`}>
+      <div className="row">
+        <span className="tag dark">{KIND[s.kind]}</span>
+        <b className="grow">{who}</b>
+        <span className="small mute">{new Date(s.createdAt).toLocaleDateString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}</span>
+      </div>
+      <h3 style={{ marginTop: 10 }}>{s.summary}</h3>
+      <p className="small mute" style={{ whiteSpace: "pre-wrap", margin: "6px 0" }}>{s.reason}</p>
+      {s.autoApplied && <p className="small"><b>Already applied to today's session.</b> Have a look; it doesn't change the program.</p>}
+      {s.kind !== "today" && (
+        <div className="stack" style={{ marginTop: 8 }}>
+          {patches.map((p, i) => {
+            if (p.type === "today") return null;
+            const w = workouts.get(p.workoutId);
+            return (
+              <div key={i} className="row small">
+                <span className="grow">{describePatch(s.patches[i], w)}</span>
+                {p.type === "sets" && <input type="number" min={1} max={8} style={{ width: 70 }} aria-label="Sets" value={p.to} onChange={e => edit(i, { to: Number(e.target.value) })} />}
+                {p.type === "load" && <input type="number" step="0.5" style={{ width: 80 }} aria-label="Weight" value={p.to} onChange={e => edit(i, { to: Number(e.target.value) })} />}
+                {p.type === "swap" && <input type="text" style={{ width: 160 }} aria-label="Swap to" value={p.to} onChange={e => edit(i, { to: e.target.value })} />}
+              </div>
+            );
+          })}
+        </div>
+      )}
+      <div className="row" style={{ marginTop: 12 }}>
+        <button className="btn small" disabled={busy} onClick={() => act(() => approve(s, patches))}>{s.autoApplied ? "Got it" : "Approve"}</button>
+        {!s.autoApplied && <button className="btn ghost small" disabled={busy} onClick={() => act(() => reject(s))}>Decline</button>}
+      </div>
+    </div>
+  );
+}
+
+/* ---------- clients ---------- */
+
+function Clients({ clients }: { clients: Profile[] }) {
+  return (
+    <div className="stack">
+      {clients.map(c => (
+        <Link key={c.id} to={`/client/${c.id}`} className="card flat tap row">
+          <div className="grow"><h3>{c.name}</h3><div className="small mute">{c.email}</div></div>
+          <span>→</span>
+        </Link>
+      ))}
+      <div className="card flat small">
+        <b>Adding a client</b>
+        <p style={{ margin: "6px 0 0" }}>{store.mode === "demo"
+          ? "In demo mode there's one sample client. Once the app is connected, clients appear here after they sign in."
+          : "Send them your app link. They sign in with their email and show up here. Then open them and add their program."}</p>
+      </div>
+    </div>
+  );
+}
+
+/* ---------- form checks ---------- */
+
+function FormChecks({ forms, clients, onChange }: { forms: FormCheck[]; clients: Profile[]; onChange: () => void }) {
+  if (!forms.length) return <Empty>No form checks yet.</Empty>;
+  return <div className="stack">{forms.map(f => <FormCard key={f.id} f={f} who={clients.find(c => c.id === f.clientId)?.name || "Client"} onChange={onChange} />)}</div>;
+}
+
+function FormCard({ f, who, onChange }: { f: FormCheck; who: string; onChange: () => void }) {
+  const [note, setNote] = useState(f.coachNote || "");
+  const [big, setBig] = useState<string | null>(null);
+  return (
+    <div className="card stack">
+      <div className="row">
+        {f.status === "new" ? <span className="tag warn">New</span> : <span className="tag ok">Reviewed</span>}
+        <b className="grow">{who} · {f.exercise}</b>
+        <span className="small mute">{new Date(f.createdAt).toLocaleDateString("en-US", { month: "short", day: "numeric" })}</span>
+      </div>
+      {f.note && <p className="small" style={{ margin: 0 }}>“{f.note}”</p>}
+      <div className="frames">{f.frames.map((src, i) => <img key={i} src={src} alt={`Frame ${i + 1}`} onClick={() => setBig(src)} />)}</div>
+      {big && <img src={big} alt="Frame, large" style={{ width: "100%", borderRadius: 10 }} onClick={() => setBig(null)} />}
+      <textarea placeholder="Your feedback for them" value={note} onChange={e => setNote(e.target.value)} />
+      <button className="btn small" onClick={async () => {
+        await store.updateFormCheck({ ...f, coachNote: note, status: "reviewed" });
+        await store.addLog({ clientId: f.clientId, by: "coach", text: `Form check reviewed · ${f.exercise}${note ? ": " + note : ""}` });
+        onChange();
+      }}>{f.status === "new" ? "Mark reviewed" : "Update note"}</button>
+    </div>
+  );
+}
+
+/* ---------- change log ---------- */
+
+function Log({ clients }: { clients: Profile[] }) {
+  const { data } = useLoad(() => store.listLog(), []);
+  if (!data) return <Loading />;
+  if (!data.length) return <Empty>Every plan change, approval and pain report gets a dated line here.</Empty>;
+  return (
+    <div className="stack">
+      {data.map(l => (
+        <div key={l.id} className="card flat small">
+          <div className="row">
+            <span className="tag">{l.by === "engine" ? "App" : l.by === "coach" ? "You" : "Client"}</span>
+            <b className="grow">{clients.find(c => c.id === l.clientId)?.name}</b>
+            <span className="mute">{new Date(l.at).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}</span>
+          </div>
+          <div style={{ marginTop: 6 }}>{l.text}</div>
+        </div>
+      ))}
+    </div>
+  );
+}

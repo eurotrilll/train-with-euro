@@ -1,0 +1,301 @@
+/* ---------- Train With Euro · adaptive engine ----------
+   Pure functions. Nothing here writes to the database: the engine only
+   proposes changes (Suggestions made of Patches). The coach approves them. */
+
+import type {
+  Block, ClientSettings, Equipment, Muscle, MuscleFeedback, Patch, Readiness,
+  Rx, Session, SessionMode, SetLog, Suggestion, Workout,
+} from "./types";
+import { clone, uid } from "./util";
+
+/* ---------- small helpers ---------- */
+
+export const DEFAULT_STEPS: Record<"kg" | "lb", Partial<Record<Equipment, number>>> = {
+  kg: { dumbbell: 2.5, barbell: 2.5, kettlebell: 4, machine: 5, cable: 2.5, band: 0, bodyweight: 2.5, other: 2.5 },
+  lb: { dumbbell: 5, barbell: 5, kettlebell: 9, machine: 10, cable: 5, band: 0, bodyweight: 5, other: 5 },
+};
+
+export const DEFAULT_PAIN_LIMIT = 3;
+
+export function parseReps(reps: string): { min: number; max: number } | null {
+  const m = String(reps).trim().match(/^(\d+)\s*(?:[-–]\s*(\d+))?$/);
+  if (!m) return null;
+  const a = Number(m[1]), b = m[2] ? Number(m[2]) : a;
+  return { min: Math.min(a, b), max: Math.max(a, b) };
+}
+
+export function stepFor(rx: Rx, s: ClientSettings): number {
+  const own = s.steps?.[rx.equipment];
+  if (own != null) return own;
+  return DEFAULT_STEPS[s.units][rx.equipment] ?? (s.units === "kg" ? 2.5 : 5);
+}
+
+/** Round to the nearest real weight jump (e.g. 2.5 kg or 5 lb). */
+export function roundTo(w: number, step: number): number {
+  if (!step) return Math.round(w * 2) / 2;
+  return Math.round(w / step) * step;
+}
+
+const isTrainable = (rx: Rx) => !rx.warmup;
+
+const allItems = (blocks: Block[]) => blocks.flatMap(b => b.items);
+
+export function painLimit(area: string, s: ClientSettings): number {
+  const hit = s.painLimits?.find(p => p.area.toLowerCase() === area.toLowerCase());
+  return hit ? hit.max : DEFAULT_PAIN_LIMIT;
+}
+
+/* ---------- 1. Today's session from the readiness check ---------- */
+
+export interface TodayPlan {
+  mode: SessionMode;
+  blocks: Block[];
+  changes: string[];
+}
+
+/** Readiness score 3–15 (higher = fresher). */
+export const readinessScore = (r: Readiness) => r.sleep + r.energy + (6 - r.soreness);
+
+export function planToday(w: Workout, r: Readiness | undefined, s: ClientSettings): TodayPlan {
+  const blocks = clone(w.blocks);
+  const changes: string[] = [];
+  let mode: SessionMode = "normal";
+  if (!r) return { mode, blocks, changes };
+
+  // Travel / home: use the travel version of each move
+  if (r.location !== "gym") {
+    let n = 0;
+    for (const b of blocks) for (const rx of b.items) {
+      if (rx.travelSwap && !rx.locked) {
+        changes.push(`${rx.name} → ${rx.travelSwap} (${r.location})`);
+        rx.name = rx.travelSwap; rx.load = undefined; rx.equipment = "other"; n++;
+      }
+    }
+    if (n) mode = "travel";
+  }
+
+  // Pain: swap or remove moves that load a painful area over its limit
+  for (const p of r.pain || []) {
+    if (p.score <= painLimit(p.area, s)) continue;
+    for (const b of blocks) {
+      b.items = b.items.flatMap(rx => {
+        if (!rx.painAreas?.some(a => a.toLowerCase() === p.area.toLowerCase())) return [rx];
+        if (rx.swaps?.length) {
+          changes.push(`${rx.name} → ${rx.swaps[0]} (${p.area} ${p.score}/10)`);
+          return [{ ...rx, name: rx.swaps[0], load: undefined }];
+        }
+        changes.push(`Skip ${rx.name} today (${p.area} ${p.score}/10)`);
+        return [];
+      });
+    }
+  }
+
+  // Low readiness: one less set, one less RPE, ~10% lighter
+  const score = readinessScore(r);
+  if (score <= 7) {
+    for (const rx of allItems(blocks)) {
+      if (!isTrainable(rx) || rx.locked) continue;
+      if (rx.sets > 1) rx.sets -= 1;
+      if (rx.rpe) rx.rpe = Math.max(5, rx.rpe - 1);
+      if (rx.load) rx.load = roundTo(rx.load * 0.9, stepFor(rx, s));
+    }
+    changes.push("Low-energy day: 1 less set, RPE 1 lower, about 10% lighter");
+    if (mode === "normal") mode = "light";
+  }
+
+  // Short on time: drop accessories, then trim a set
+  if (r.minutes < w.minutes * 0.75) {
+    const dropped: string[] = [];
+    for (const b of blocks) {
+      b.items = b.items.filter(rx => {
+        if (rx.accessory && !rx.locked) { dropped.push(rx.name); return false; }
+        return true;
+      });
+    }
+    if (dropped.length) changes.push(`Short on time: skip ${dropped.join(", ")}`);
+    if (r.minutes < w.minutes * 0.5) {
+      for (const rx of allItems(blocks)) if (isTrainable(rx) && !rx.locked && rx.sets > 2) rx.sets -= 1;
+      changes.push("Very short on time: 1 less set on the bigger lifts");
+    }
+    if (mode === "normal") mode = "short";
+  }
+
+  return { mode, blocks: blocks.filter(b => b.items.length), changes };
+}
+
+/* ---------- 2. Pain during the session ---------- */
+
+export function painSwap(rx: Rx, area: string, score: number, s: ClientSettings):
+  { action: "ok" | "swap" | "stop"; to?: string; message: string } {
+  const lim = painLimit(area, s);
+  if (score <= lim) return { action: "ok", message: `${score}/10 is inside your limit (${lim}). Keep going, and stop if it climbs.` };
+  if (rx.swaps?.length) return { action: "swap", to: rx.swaps[0], message: `${score}/10 is over your limit. Switch to ${rx.swaps[0]} for the rest of today.` };
+  return { action: "stop", message: `${score}/10 is over your limit. Stop this move today. Euro will get a note.` };
+}
+
+/* ---------- 3. Load progression from logged sets ---------- */
+
+export interface LoadCall {
+  rxId: string;
+  name: string;
+  decision: "up" | "hold" | "down" | "none";
+  used?: number;
+  next?: number;
+  reason: string;
+}
+
+export function loadCall(rx: Rx, logs: SetLog[] | undefined, s: ClientSettings): LoadCall {
+  const base = { rxId: rx.id, name: rx.name };
+  if (rx.warmup || rx.locked) return { ...base, decision: "none", reason: "Not progressed" };
+  const range = parseReps(rx.reps);
+  const done = (logs || []).filter(l => l.weight != null && l.reps != null);
+  if (!range || !done.length) return { ...base, decision: "none", reason: "Not enough logged" };
+
+  // Weaker side sets the weight for both
+  const sides = new Set(done.map(l => l.side).filter(Boolean));
+  const groups = sides.size ? [...sides].map(sd => done.filter(l => l.side === sd)) : [done];
+
+  const used = Math.min(...groups.map(g => Math.max(...g.map(l => l.weight!))));
+  const fails = done.filter(l => l.failed).length;
+  const target = rx.rpe ?? 8;
+  const rpes = done.map(l => l.rpe).filter((x): x is number => x != null);
+  const maxRpe = rpes.length ? Math.max(...rpes) : target;
+  const step = stepFor(rx, s);
+
+  if (fails >= 2 || maxRpe >= target + 2) {
+    const next = roundTo(used - step, step);
+    return { ...base, decision: "down", used, next, reason: `${fails >= 2 ? fails + " failed sets" : "RPE " + maxRpe + " (target " + target + ")"} at ${used}` };
+  }
+  const allTop = groups.every(g => g.length >= rx.sets && g.every(l => (l.reps ?? 0) >= range.max));
+  if (allTop && maxRpe <= target) {
+    const next = roundTo(used + step, step);
+    return { ...base, decision: "up", used, next, reason: `Every set hit ${range.max} reps at RPE ${maxRpe} or less` };
+  }
+  return { ...base, decision: "hold", used, reason: "Keep the weight and beat the reps" };
+}
+
+/* ---------- 4. Per-muscle volume from post-session feedback ---------- */
+
+export function volumeDelta(f: MuscleFeedback): { delta: -1 | 0 | 1; reason: string } {
+  if (f.jointPain) return { delta: -1, reason: "joint pain" };
+  if (f.soreness >= 3) return { delta: -1, reason: "still sore at the next session" };
+  if (f.workload >= 3) return { delta: -1, reason: "workload was too much" };
+  if (f.pump <= 1 && f.soreness <= 1 && f.workload <= 1) return { delta: 1, reason: "low pump, little soreness, easy workload" };
+  return { delta: 0, reason: "right on target" };
+}
+
+/** Muscles a session trained (primary muscle of each working exercise). */
+export function trainedMuscles(blocks: Block[]): Muscle[] {
+  const set = new Set<Muscle>();
+  for (const rx of allItems(blocks)) if (isTrainable(rx) && rx.muscles[0]) set.add(rx.muscles[0]);
+  return [...set];
+}
+
+/* ---------- 5. Turn a finished session into suggestions ---------- */
+
+const MAX_SETS = 6;
+
+/** Same workout slot next week (same day), or the next occurrence of the same title. */
+export function nextWorkout(all: Workout[], w: Workout): Workout | undefined {
+  return all.find(x => x.week === w.week + 1 && x.day === w.day)
+    || all.filter(x => x.week > w.week && x.title === w.title).sort((a, b) => a.week - b.week)[0];
+}
+
+const findRx = (w: Workout, name: string, id?: string) =>
+  allItems(w.blocks).find(r => (id && r.id === id)) || allItems(w.blocks).find(r => r.name === name);
+
+export function suggestionsFromSession(
+  session: Session, workout: Workout, all: Workout[], s: ClientSettings, now = new Date().toISOString(),
+): Suggestion[] {
+  const out: Suggestion[] = [];
+  const nxt = nextWorkout(all, workout);
+  if (!nxt) return out;
+
+  // Loads
+  const loadPatches: Patch[] = [];
+  const lines: string[] = [];
+  for (const rx of allItems(session.blocks)) {
+    const call = loadCall(rx, session.logs[rx.id], s);
+    if (call.decision !== "up" && call.decision !== "down") continue;
+    // a lighter or travel day isn't a fair test for adding weight
+    if (call.decision === "up" && (session.mode === "light" || session.mode === "travel")) continue;
+    const target = findRx(nxt, rx.name, rx.id);
+    if (!target || target.locked || call.next == null) continue;
+    loadPatches.push({ type: "load", workoutId: nxt.id, rxId: target.id, from: target.load, to: call.next });
+    lines.push(`${rx.name}: ${call.used} → ${call.next} (${call.reason})`);
+  }
+  if (loadPatches.length) out.push({
+    id: uid(), clientId: session.clientId, createdAt: now, kind: "load",
+    summary: `Weights for Week ${nxt.week}: ${loadPatches.length} change${loadPatches.length > 1 ? "s" : ""}`,
+    reason: lines.join("\n"), patches: loadPatches, status: "pending",
+  });
+
+  // Volume
+  for (const f of session.feedback || []) {
+    const { delta, reason } = volumeDelta(f);
+    if (!delta) continue;
+    const cands = allItems(nxt.blocks).filter(r => isTrainable(r) && !r.locked && r.muscles[0] === f.muscle);
+    if (!cands.length) continue;
+    // add to the main lift, take from an accessory first
+    const pick = delta > 0
+      ? cands.find(r => !r.accessory) || cands[0]
+      : cands.find(r => r.accessory) || cands[cands.length - 1];
+    const to = Math.max(1, Math.min(MAX_SETS, pick.sets + delta));
+    if (to === pick.sets) continue;
+    out.push({
+      id: uid(), clientId: session.clientId, createdAt: now, kind: "volume",
+      summary: `${cap(f.muscle)}: ${delta > 0 ? "+1 set" : "−1 set"} next week (${pick.name} ${pick.sets} → ${to})`,
+      reason: `Feedback after ${workout.title}: ${reason}.`,
+      patches: [{ type: "sets", workoutId: nxt.id, rxId: pick.id, from: pick.sets, to }],
+      status: "pending",
+    });
+  }
+
+  // Pain swaps that should carry forward
+  for (const p of session.pain) {
+    if (!p.swappedTo) continue;
+    const orig = allItems(workout.blocks).find(r => r.id === p.rxId);
+    if (!orig) continue;
+    const future = all.filter(x => x.week > workout.week);
+    const patches: Patch[] = [];
+    for (const fw of future) for (const r of allItems(fw.blocks)) {
+      if (r.name === orig.name && !r.locked) patches.push({ type: "swap", workoutId: fw.id, rxId: r.id, from: r.name, to: p.swappedTo });
+    }
+    if (patches.length) out.push({
+      id: uid(), clientId: session.clientId, createdAt: now, kind: "swap",
+      summary: `Swap ${orig.name} → ${p.swappedTo} for the rest of the program?`,
+      reason: `${p.area} pain ${p.score}/10 during ${workout.title}.`,
+      patches, status: "pending",
+    });
+  }
+  return out;
+}
+
+const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+
+/* ---------- 6. Apply an approved patch ---------- */
+
+export function applyPatch(w: Workout, p: Patch): Workout {
+  if (p.type === "today") return w;
+  if (p.workoutId !== w.id) return w;
+  const out = clone(w);
+  for (const b of out.blocks) for (const rx of b.items) {
+    if (rx.id !== p.rxId) continue;
+    if (p.type === "sets") rx.sets = p.to;
+    if (p.type === "load") rx.load = p.to;
+    if (p.type === "swap") { rx.name = p.to; rx.load = undefined; }
+  }
+  return out;
+}
+
+export function describePatch(p: Patch, wk?: Workout): string {
+  const rx = wk ? allItems(wk.blocks).find(r => r.id === (p as any).rxId) : undefined;
+  const name = rx?.name || "";
+  const where = wk ? ` (Week ${wk.week} · ${wk.title})` : "";
+  switch (p.type) {
+    case "sets": return `${name}: ${p.from} → ${p.to} sets${where}`;
+    case "load": return `${name}: ${p.from ?? "—"} → ${p.to}${where}`;
+    case "swap": return `${p.from} → ${p.to}${where}`;
+    case "today": return `Today's session (${p.mode})`;
+  }
+}

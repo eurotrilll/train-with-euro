@@ -1,0 +1,166 @@
+import { describe, expect, it } from "vitest";
+import {
+  applyPatch, loadCall, painSwap, parseReps, planToday, suggestionsFromSession, volumeDelta,
+} from "./engine";
+import type { ClientSettings, Rx, Session, Workout } from "./types";
+
+const S: ClientSettings = {
+  clientId: "c1", painEnabled: true, painLimits: [{ area: "knee", max: 3 }, { area: "shoulder", max: 2 }],
+  autoApplyToday: true, units: "kg", steps: {}, rules: "",
+};
+
+const rx = (o: Partial<Rx>): Rx => ({
+  id: o.id || o.name || "x", name: "Lift", muscles: ["quads"], equipment: "dumbbell",
+  sets: 3, reps: "8-10", load: 20, rpe: 8, ...o,
+});
+
+const W = (week: number, items: Rx[], o: Partial<Workout> = {}): Workout => ({
+  id: "w" + week, programId: "p", week, day: 1, title: "Lower", minutes: 60,
+  blocks: [{ title: "Main", items }], ...o,
+});
+
+describe("parseReps", () => {
+  it("reads ranges and single numbers", () => {
+    expect(parseReps("8-10")).toEqual({ min: 8, max: 10 });
+    expect(parseReps("12")).toEqual({ min: 12, max: 12 });
+    expect(parseReps("30s")).toBeNull();
+    expect(parseReps("AMRAP")).toBeNull();
+  });
+});
+
+describe("planToday", () => {
+  const w = W(1, [
+    rx({ id: "sq", name: "Goblet squat", painAreas: ["knee"], swaps: ["Box squat"] }),
+    rx({ id: "pr", name: "Incline press", muscles: ["chest"], painAreas: ["shoulder"] }),
+    rx({ id: "cu", name: "Curl", muscles: ["biceps"], accessory: true, travelSwap: "Band curl" }),
+    rx({ id: "wu", name: "Couch stretch", warmup: true, sets: 2, reps: "30s" }),
+  ]);
+  const fresh = { sleep: 4, energy: 4, soreness: 2, minutes: 60, location: "gym" as const };
+
+  it("leaves a good day alone", () => {
+    const t = planToday(w, fresh, S);
+    expect(t.mode).toBe("normal");
+    expect(t.changes).toEqual([]);
+  });
+
+  it("makes a low-energy day lighter but never touches warm-ups", () => {
+    const t = planToday(w, { ...fresh, sleep: 1, energy: 2, soreness: 4 }, S);
+    expect(t.mode).toBe("light");
+    const items = t.blocks[0].items;
+    expect(items.find(i => i.id === "sq")!.sets).toBe(2);
+    expect(items.find(i => i.id === "sq")!.rpe).toBe(7);
+    expect(items.find(i => i.id === "sq")!.load).toBe(17.5);
+    expect(items.find(i => i.id === "wu")!.sets).toBe(2);
+  });
+
+  it("swaps or skips moves over the pain limit", () => {
+    const t = planToday(w, { ...fresh, pain: [{ area: "knee", score: 5 }, { area: "shoulder", score: 4 }] }, S);
+    const names = t.blocks[0].items.map(i => i.name);
+    expect(names).toContain("Box squat");
+    expect(names).not.toContain("Incline press");
+  });
+
+  it("keeps moves when pain is inside the limit", () => {
+    const t = planToday(w, { ...fresh, pain: [{ area: "knee", score: 3 }] }, S);
+    expect(t.blocks[0].items.map(i => i.name)).toContain("Goblet squat");
+  });
+
+  it("drops accessories when short on time", () => {
+    const t = planToday(w, { ...fresh, minutes: 40 }, S);
+    expect(t.mode).toBe("short");
+    expect(t.blocks[0].items.map(i => i.name)).not.toContain("Curl");
+  });
+
+  it("uses travel versions away from the gym", () => {
+    const t = planToday(w, { ...fresh, location: "hotel" }, S);
+    expect(t.mode).toBe("travel");
+    expect(t.blocks[0].items.map(i => i.name)).toContain("Band curl");
+  });
+});
+
+describe("painSwap", () => {
+  it("uses the client's limit per area", () => {
+    const r = rx({ swaps: ["Floor press"] });
+    expect(painSwap(r, "shoulder", 2, S).action).toBe("ok");
+    expect(painSwap(r, "shoulder", 3, S)).toMatchObject({ action: "swap", to: "Floor press" });
+    expect(painSwap(rx({}), "shoulder", 5, S).action).toBe("stop");
+  });
+});
+
+describe("loadCall", () => {
+  const r = rx({ sets: 3, reps: "8-10", rpe: 8, equipment: "dumbbell" });
+  it("goes up one real jump when every set hits the top at target RPE", () => {
+    const c = loadCall(r, [{ weight: 20, reps: 10, rpe: 7 }, { weight: 20, reps: 10, rpe: 8 }, { weight: 20, reps: 10, rpe: 8 }], S);
+    expect(c).toMatchObject({ decision: "up", used: 20, next: 22.5 });
+  });
+  it("holds when reps are short", () => {
+    expect(loadCall(r, [{ weight: 20, reps: 10, rpe: 8 }, { weight: 20, reps: 9, rpe: 8 }, { weight: 20, reps: 8, rpe: 9 }], S).decision).toBe("hold");
+  });
+  it("comes down after two failed sets", () => {
+    const c = loadCall(r, [{ weight: 20, reps: 6, failed: true }, { weight: 20, reps: 5, failed: true }, { weight: 20, reps: 8 }], S);
+    expect(c).toMatchObject({ decision: "down", next: 17.5 });
+  });
+  it("lets the weaker side set the weight", () => {
+    const c = loadCall(rx({ sets: 1, reps: "6-8", rpe: 8 }), [
+      { side: "L", weight: 12.5, reps: 8, rpe: 8 }, { side: "R", weight: 16, reps: 8, rpe: 7 },
+    ], S);
+    expect(c).toMatchObject({ decision: "up", used: 12.5, next: 15 });
+  });
+  it("never touches locked lifts", () => {
+    expect(loadCall({ ...r, locked: true }, [{ weight: 20, reps: 10, rpe: 6 }], S).decision).toBe("none");
+  });
+});
+
+describe("volumeDelta", () => {
+  it("adds a set when it was too easy", () => {
+    expect(volumeDelta({ muscle: "glutes", pump: 1, soreness: 0, workload: 0 }).delta).toBe(1);
+  });
+  it("removes a set when still sore or too much", () => {
+    expect(volumeDelta({ muscle: "glutes", pump: 3, soreness: 3, workload: 2 }).delta).toBe(-1);
+    expect(volumeDelta({ muscle: "glutes", pump: 2, soreness: 2, workload: 3 }).delta).toBe(-1);
+    expect(volumeDelta({ muscle: "glutes", pump: 2, soreness: 1, workload: 1, jointPain: true }).delta).toBe(-1);
+  });
+  it("holds when on target", () => {
+    expect(volumeDelta({ muscle: "glutes", pump: 2, soreness: 2, workload: 2 }).delta).toBe(0);
+  });
+});
+
+describe("suggestionsFromSession → applyPatch", () => {
+  const w1 = W(1, [rx({ id: "ht", name: "Hip thrust", muscles: ["glutes"], load: 80, reps: "8-10" }), rx({ id: "kb", name: "Kickback", muscles: ["glutes"], accessory: true, load: 10 })]);
+  const w2 = W(2, [rx({ id: "ht2", name: "Hip thrust", muscles: ["glutes"], load: 80, reps: "8-10" }), rx({ id: "kb2", name: "Kickback", muscles: ["glutes"], accessory: true, load: 10 })]);
+  const sess: Session = {
+    id: "s1", clientId: "c1", workoutId: "w1", date: "2026-11-27", mode: "normal", blocks: w1.blocks, todayChanges: [],
+    logs: { ht: [1, 2, 3].map(() => ({ weight: 80, reps: 10, rpe: 7 })) },
+    pain: [], feedback: [{ muscle: "glutes", pump: 1, soreness: 0, workload: 1 }], done: true,
+  };
+
+  it("proposes next week's load and volume, and approval changes the program", () => {
+    const sug = suggestionsFromSession(sess, w1, [w1, w2], S);
+    const load = sug.find(x => x.kind === "load")!;
+    const vol = sug.find(x => x.kind === "volume")!;
+    expect(load.patches[0]).toMatchObject({ type: "load", workoutId: "w2", rxId: "ht2", from: 80, to: 82.5 });
+    expect(vol.patches[0]).toMatchObject({ type: "sets", workoutId: "w2", rxId: "ht2", from: 3, to: 4 });
+    let after = w2;
+    for (const p of [...load.patches, ...vol.patches]) after = applyPatch(after, p);
+    const ht = after.blocks[0].items.find(i => i.id === "ht2")!;
+    expect(ht.load).toBe(82.5);
+    expect(ht.sets).toBe(4);
+    expect(w2.blocks[0].items[0].load).toBe(80); // original untouched
+  });
+
+  it("doesn't add weight after a lighter day", () => {
+    const sug = suggestionsFromSession({ ...sess, mode: "light" }, w1, [w1, w2], S);
+    expect(sug.find(x => x.kind === "load")).toBeUndefined();
+    expect(sug.find(x => x.kind === "volume")).toBeDefined();
+  });
+
+  it("carries a pain swap forward as a suggestion", () => {
+    const sug = suggestionsFromSession({ ...sess, feedback: [], logs: {}, pain: [{ rxId: "ht", area: "low back", score: 5, swappedTo: "Glute bridge" }] }, w1, [w1, w2], S);
+    const sw = sug.find(x => x.kind === "swap")!;
+    expect(sw.patches[0]).toMatchObject({ type: "swap", rxId: "ht2", to: "Glute bridge" });
+  });
+
+  it("does nothing when there is no next week", () => {
+    expect(suggestionsFromSession(sess, w2, [w1, w2], S)).toEqual([]);
+  });
+});
