@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200"><!-- placeholder: replace with the real Train With Euro logo -->
 <circle cx="100" cy="100" r="98" fill="#fff" stroke="#0b0b0b" stroke-width="4"/>
 <circle cx="100" cy="100" r="84" fill="#0b0b0b"/>
-<text x="100" y="92" text-anchor="middle" font-family="Arial Black, Arial, sans-serif" font-weight="900" font-size="22" fill="#fff" letter-spacing="3">TRAIN WITH</text>
+<text x="100" y="92" text-anchor="middle" font-family="Arial Black, Arial, sans-serif" font-weight="900" font-size="17" fill="#fff" letter-spacing="2">TRAIN WITH</text>
 <text x="100" y="132" text-anchor="middle" font-family="Arial Black, Arial, sans-serif" font-weight="900" font-size="40" fill="#fff" letter-spacing="2">EURO</text>
 </svg>
