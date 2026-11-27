@@ -31,11 +31,10 @@ With no Supabase keys it runs in **demo mode**: a sample client, everything save
 1. **Supabase** → SQL Editor → paste `supabase/migrations/001_init.sql` → Run.
    The email `eurotrilll@gmail.com` becomes the coach on first sign-in; change it in that file if needed.
 2. **Supabase → Authentication → URL Configuration**: set Site URL to `https://YOUR-DOMAIN` and add it to Redirect URLs.
-3. **Cloudflare Pages** → Create → Connect to Git → this repo.
-   - Build command: `npm run build`
-   - Output directory: `dist`
-   - Environment variables: `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` (from Supabase → Project Settings → API), and `NODE_VERSION` = `20`
-4. Cloudflare Pages → Custom domains → add your domain.
+3. **Cloudflare** → Workers & Pages → Create → Import a repository → this repo.
+   - Build command: `npm run build`; deploy command: `npx wrangler deploy` (reads `wrangler.jsonc`)
+   - Settings → Build → **Build variables**: `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` (from Supabase → Project Settings → API), and `NODE_VERSION` = `20`. These must be *build* variables: Vite bakes them in at build time.
+4. Settings → Domains & Routes → add your custom domain.
 
 Clients sign in with a link sent to their email. They appear under **Coach → Clients**; open one and paste their program under **Add a program**.
 
