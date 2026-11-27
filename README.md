@@ -57,4 +57,3 @@ Programs are JSON so Claude can write them from any log or plan. See the example
 - AI form-check ratings and meal macro estimates (needs an Anthropic API key in a Cloudflare Pages Function)
 - Auto-deload after stalls, retest weeks
 - Payments (Stripe) and group program sign-ups
-- Swap in the real logo: replace `public/icons/logo.svg`, `icon.svg`, `icon-192.png`, `icon-512.png`

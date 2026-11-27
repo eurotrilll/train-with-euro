@@ -18,7 +18,7 @@ export default function Login() {
   return (
     <div style={{ minHeight: "100vh", background: "var(--ink)", color: "#fff", display: "grid", placeItems: "center", padding: 24 }}>
       <div style={{ width: "100%", maxWidth: 380 }} className="stack">
-        <img src="/icons/logo.svg" alt="Train With Euro" style={{ width: 120, height: 120, borderRadius: "50%", background: "#fff", display: "block", margin: "0 auto 8px" }} />
+        <img src="/icons/logo.png" alt="Train With Euro" style={{ width: 120, height: 120, borderRadius: "50%", background: "#fff", display: "block", margin: "0 auto 8px" }} />
         <h1 className="center" style={{ fontSize: 30 }}>Train With Euro</h1>
         <p className="center" style={{ color: "#bdb9b1", marginTop: 4 }}>Your program, your coach, every set.</p>
 

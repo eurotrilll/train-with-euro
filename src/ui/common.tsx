@@ -22,7 +22,7 @@ export function Top({ me, onSignOut }: { me: Profile; onSignOut: () => void }) {
   return (
     <header className="top">
       <div className="wrap">
-        <img src="/icons/logo.svg" alt="" />
+        <img src="/icons/logo.png" alt="" />
         <span className="brand">Train With Euro</span>
         <span className="sp" />
         {store.mode === "demo" && <span className="tag" style={{ borderColor: "#fff8", color: "#fff" }}>Demo</span>}
