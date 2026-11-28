@@ -9,7 +9,9 @@ Euro's coaching app: adaptive programs, set-by-set logging, form checks, and a c
 | Before a session | 30-second check-in: sleep, energy, soreness, time, gym/hotel/home | Builds today's version: lighter on a low day, shorter when time is short, travel swaps away from the gym, pain swaps |
 | Every set | Logs weight, reps, RPE; ✓ or ✗ | A failed set opens a drop set; the weaker side sets the weight on single-arm and single-leg moves |
 | Something hurts | Taps **Something hurts?** (or **Pain** if the coach turned pain tracking on) | Inside the limit: keep going. Over it: swap to a pre-approved move, or stop that move today |
-| After the session | Rates pump, soreness and workload per muscle | Suggests next week's weights and sets |
+| Between sets | Taps ✓ on a set | Rest timer starts from the exercise's `restSec` (in a superset, it waits until the last move); +15s or skip; buzzes when it's time |
+| After the session | Rates pump, soreness and workload per muscle | Suggests next week's weights and sets; shows any new PRs |
+| A lift stops moving | Nothing | After 3 sessions with no new best estimated max, suggests a deload week: about 10% lighter, 1 less set |
 
 **Nothing changes the program until Euro approves it.** Every suggestion lands in **Coach → Approvals**, where it can be approved, edited, or declined. Today's check-in changes can apply right away (default) or wait for approval too, set per client. Locked exercises are never touched. Every change gets a dated line in the change log.
 
@@ -38,6 +40,8 @@ With no Supabase keys it runs in **demo mode**: a sample client, everything save
 
 5. **Exercise library** (one time): run `supabase/migrations/002_exercise_library.sql` in the SQL Editor, and create an R2 bucket named `twe-videos` (Cloudflare → R2 → Create bucket). Demo videos upload to R2 through `worker/index.ts`; only the coach can upload.
 
+Coach → Clients shows each client's week, 4-week adherence, last workout and recent pain, with anyone slipping at the top. Open a client to **copy their program** to someone else or run it again from a new start date.
+
 Clients sign in with a link sent to their email. They appear under **Coach → Clients**; open one and paste their program under **Add a program**.
 
 ## Program format
@@ -49,6 +53,7 @@ Programs are JSON so Claude can write them from any log or plan. See the example
 ## Code map
 
 - `src/lib/engine.ts`: the adaptive rules (pure functions, tested in `engine.test.ts`)
+- `src/lib/adherence.ts`: who's on track, who's missing sessions (coach → Clients)
 - `src/lib/actions.ts`: start/finish session, approve/decline
 - `src/lib/store.ts`: Supabase + demo storage
 - `src/ui/client/*`, `src/ui/coach/*`: screens
@@ -59,5 +64,5 @@ Programs are JSON so Claude can write them from any log or plan. See the example
 ## Next up
 
 - AI form-check ratings and meal macro estimates (needs an Anthropic API key in a Cloudflare Pages Function)
-- Auto-deload after stalls, retest weeks
+- Retest weeks
 - Payments (Stripe) and group program sign-ups

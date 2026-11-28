@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import type {
-  ClientSettings, Exercise as LibExercise, MuscleFeedback, Profile, Readiness, Rx, Session, SetLog, Suggestion, Workout,
+  Block, ClientSettings, Exercise as LibExercise, MuscleFeedback, Profile, Readiness, Rx, Session, SetLog, Suggestion, Workout,
 } from "../../lib/types";
 import { exKey, store } from "../../lib/store";
 import ExerciseDemo from "../ExerciseDemo";
 import { finishSession, startSession } from "../../lib/actions";
-import { painSwap, trainedMuscles } from "../../lib/engine";
+import { painSwap, trainedMuscles, type PR } from "../../lib/engine";
 import { extractFrames } from "../../lib/frames";
 import { fmtDate, uid, workoutDate } from "../../lib/util";
 import { Chips, Err, Loading, useLoad } from "../common";
@@ -33,6 +33,7 @@ export default function WorkoutPage({ me }: { me: Profile }) {
   const [session, setSession] = useState<Session | null>(null);
   const [stage, setStage] = useState<"check" | "train" | "feedback" | "done">("check");
   const [filed, setFiled] = useState<Suggestion[]>([]);
+  const [prs, setPrs] = useState<PR[]>([]);
 
   useEffect(() => {
     if (!data) return;
@@ -67,11 +68,11 @@ export default function WorkoutPage({ me }: { me: Profile }) {
       {stage === "feedback" && session && (
         <Feedback session={session} onDone={async fb => {
           const s = { ...session, feedback: fb };
-          const sugs = await finishSession(s, w);
-          setSession(s); setFiled(sugs); setStage("done");
+          const out = await finishSession(s, w);
+          setSession(s); setFiled(out.suggestions); setPrs(out.prs); setStage("done");
         }} />
       )}
-      {stage === "done" && session && <Done session={session} filed={filed} onReopen={() => setStage("train")} />}
+      {stage === "done" && session && <Done session={session} filed={filed} prs={prs} units={settings.units} onReopen={() => setStage("train")} />}
     </div>
   );
 }
@@ -136,6 +137,14 @@ function Train({ session, setSession, settings, prev, prevW, lib, onFinish }: {
     timer.current = window.setTimeout(() => store.saveSession(next).then(() => setSaved(true)), 500);
   };
   useEffect(() => () => window.clearTimeout(timer.current), []);
+  const [rest, setRest] = useState<{ until: number; total: number; label: string } | null>(null);
+  const startRest = (rx: Rx, b: Block) => {
+    // in a superset, go straight to the next move; rest after the last one
+    const last = b.items[b.items.length - 1];
+    const src = b.superset && last.id !== rx.id ? null : b.superset ? (b.items.find(i => i.restSec)?.restSec ?? rx.restSec) : rx.restSec;
+    if (!src) { if (b.superset) setRest(null); return; }
+    setRest({ until: Date.now() + src * 1000, total: src, label: b.superset ? b.title || "Superset" : rx.name });
+  };
   const painOn = settings.painEnabled || !!session.painOpened;
 
   const lastLogs = (rx: Rx): SetLog[] | undefined => {
@@ -156,7 +165,8 @@ function Train({ session, setSession, settings, prev, prevW, lib, onFinish }: {
         <section key={bi}>
           <div className="block-h"><h3>{b.title}</h3>{b.superset && <span className="tag">Superset</span>}</div>
           {b.items.map(rx => (
-            <Exercise key={rx.id} rx={rx} session={session} update={update} last={lastLogs(rx)} settings={settings} painOn={painOn} libEx={lib.get(exKey(rx.name))} />
+            <Exercise key={rx.id} rx={rx} session={session} update={update} last={lastLogs(rx)} settings={settings} painOn={painOn} libEx={lib.get(exKey(rx.name))}
+              onSetDone={() => startRest(rx, b)} />
           ))}
         </section>
       ))}
@@ -165,13 +175,50 @@ function Train({ session, setSession, settings, prev, prevW, lib, onFinish }: {
       </label>
       <p className="small mute center">{saved ? "Saved" : "Saving…"}</p>
       <button className="btn block" onClick={() => store.saveSession(session).then(onFinish)}>Finish workout</button>
+      {rest && <RestTimer rest={rest} onChange={setRest} />}
     </div>
   );
 }
 
-function Exercise({ rx, session, update, last, settings, painOn, libEx }: {
+function RestTimer({ rest, onChange }: {
+  rest: { until: number; total: number; label: string };
+  onChange: (r: { until: number; total: number; label: string } | null) => void;
+}) {
+  const [now, setNow] = useState(Date.now());
+  const buzzed = useRef(false);
+  useEffect(() => {
+    buzzed.current = false;
+    const t = window.setInterval(() => setNow(Date.now()), 250);
+    return () => window.clearInterval(t);
+  }, [rest.until]);
+  const left = Math.max(0, Math.ceil((rest.until - now) / 1000));
+  useEffect(() => {
+    if (left > 0 || buzzed.current) return;
+    buzzed.current = true;
+    try { navigator.vibrate?.([200, 100, 200]); } catch { /* not supported */ }
+    const t = window.setTimeout(() => onChange(null), 4000);
+    return () => window.clearTimeout(t);
+  }, [left, onChange]);
+  const pct = Math.min(100, 100 - (left / rest.total) * 100);
+  const mmss = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}`;
+  return (
+    <div className={`resttimer${left === 0 ? " go" : ""}`} role="timer" aria-live={left === 0 ? "assertive" : "off"}>
+      <div className="bar" style={{ width: pct + "%" }} />
+      <div className="row">
+        <div className="grow">
+          <div className="small">{left === 0 ? "Rest's up" : "Rest"} · {rest.label}</div>
+          <b className="clock">{left === 0 ? "Go" : mmss}</b>
+        </div>
+        <button className="chip" onClick={() => onChange({ ...rest, until: rest.until + 15000, total: rest.total + 15 })}>+15s</button>
+        <button className="chip" onClick={() => onChange(null)}>{left === 0 ? "Close" : "Skip"}</button>
+      </div>
+    </div>
+  );
+}
+
+function Exercise({ rx, session, update, last, settings, painOn, libEx, onSetDone }: {
   rx: Rx; session: Session; update: (fn: (s: Session) => Session) => void; last?: SetLog[]; settings: ClientSettings; painOn: boolean;
-  libEx?: LibExercise;
+  libEx?: LibExercise; onSetDone: () => void;
 }) {
   const [open, setOpen] = useState(false);
   const [pain, setPain] = useState(false);
@@ -233,7 +280,8 @@ function Exercise({ rx, session, update, last, settings, painOn, libEx }: {
             const state = l.failed ? "fail" : l.reps != null && l.weight != null ? "ok" : "";
             return [
               <span key={i + "n"} className="n">{side ? `${Math.floor(i / 2) + 1}${side}` : i + 1}</span>,
-              <input key={i + "w"} inputMode="decimal" aria-label={`Set ${i + 1} weight`} value={l.weight ?? ""} placeholder={String(lastW ?? rx.load ?? "")}
+              <input key={i + "w"} inputMode="decimal" aria-label={`Set ${i + 1} weight`} value={l.weight ?? ""}
+                className={oddWeight(l.weight, lastW ?? rx.load) ? "odd" : undefined} title={oddWeight(l.weight, lastW ?? rx.load) ? "That's more than double last time. Typo?" : undefined} placeholder={String(lastW ?? rx.load ?? "")}
                 onFocus={e => { const el = e.target; if (!el.value && el.placeholder) setLog(i, { weight: Number(el.placeholder) }, side); setTimeout(() => el.select(), 0); }}
                 onChange={e => setLog(i, { weight: e.target.value === "" ? undefined : Number(e.target.value) }, side)} />,
               <input key={i + "r"} inputMode="numeric" aria-label={`Set ${i + 1} reps`} value={l.reps ?? ""} placeholder={lastR != null ? String(lastR) : rx.reps}
@@ -241,7 +289,10 @@ function Exercise({ rx, session, update, last, settings, painOn, libEx }: {
               <input key={i + "p"} inputMode="decimal" aria-label={`Set ${i + 1} RPE`} value={l.rpe ?? ""} placeholder={rx.rpe ? String(rx.rpe) : "RPE"}
                 onChange={e => setLog(i, { rpe: e.target.value === "" ? undefined : Math.min(10, Number(e.target.value)) }, side)} />,
               <button key={i + "x"} className="x" data-on={state} aria-label={`Set ${i + 1}: tap for done, tap again for failed`}
-                onClick={() => setLog(i, state === "fail" ? { failed: false } : state === "ok" ? { failed: true } : { weight: l.weight ?? lastW ?? rx.load, reps: l.reps ?? (lastR ?? undefined), failed: false }, side)}>
+                onClick={() => {
+                  if (state === "") onSetDone();
+                  setLog(i, state === "fail" ? { failed: false } : state === "ok" ? { failed: true } : { weight: l.weight ?? lastW ?? rx.load, reps: l.reps ?? (lastR ?? undefined), failed: false }, side);
+                }}>
                 {state === "fail" ? "✗" : state === "ok" ? "✓" : ""}
               </button>,
               l.failed ? (
@@ -255,6 +306,7 @@ function Exercise({ rx, session, update, last, settings, painOn, libEx }: {
           })}
         </div>
       )}
+      {rows.some(({ i }) => oddWeight(logs[i]?.weight, last?.[i]?.weight ?? rx.load)) && <p className="small" role="status" style={{ color: "var(--warn)", margin: "8px 0 0" }}>One weight is more than double last time. Typo?</p>}
       {last && last.length > 0 && <p className="small mute" style={{ margin: "8px 0 0" }}>Last time: {last.filter(x => x?.weight != null).map(x => `${x.weight}×${x.reps ?? "?"}`).join(", ")}</p>}
       <div className="row" style={{ marginTop: 10 }}>
         <button className="btn ghost small" onClick={() => setFc(!fc)}>📹 Form check</button>
@@ -280,6 +332,9 @@ function Exercise({ rx, session, update, last, settings, painOn, libEx }: {
     </div>
   );
 }
+
+/** A weight more than double the reference is probably a typo (e.g. "1616"). */
+const oddWeight = (w?: number, ref?: number) => w != null && ref != null && ref > 0 && w > ref * 2;
 
 function PainPanel({ rx, settings, onSubmit }: { rx: Rx; settings: ClientSettings; onSubmit: (area: string, score: number) => void }) {
   const opts = Array.from(new Set([...(rx.painAreas || []), ...(settings.painLimits || []).map(p => p.area), ...AREAS]));
@@ -365,7 +420,7 @@ function Feedback({ session, onDone }: { session: Session; onDone: (fb: MuscleFe
   );
 }
 
-function Done({ session, filed, onReopen }: { session: Session; filed: Suggestion[]; onReopen: () => void }) {
+function Done({ session, filed, prs, units, onReopen }: { session: Session; filed: Suggestion[]; prs: PR[]; units: string; onReopen: () => void }) {
   const sets = Object.values(session.logs).flat().filter(l => l && l.reps != null).length;
   return (
     <div className="stack">
@@ -374,6 +429,16 @@ function Done({ session, filed, onReopen }: { session: Session; filed: Suggestio
         <h2>Workout done</h2>
         <p className="mute">{sets} sets logged</p>
       </div>
+      {prs.length > 0 && (
+        <div className="card pr">
+          <div className="eyebrow">New personal record{prs.length > 1 ? "s" : ""}</div>
+          <ul className="small" style={{ margin: "8px 0 0" }}>
+            {prs.map(p => (
+              <li key={p.name}><b>{p.name}</b>: {p.kind === "weight" ? `heaviest yet, ${p.value} ${units} (was ${p.prev})` : `best estimated max, ${p.value} ${units} (was ${p.prev})`}</li>
+            ))}
+          </ul>
+        </div>
+      )}
       {filed.length > 0 && (
         <div className="card">
           <h3>Sent to Euro for approval</h3>

@@ -1,9 +1,11 @@
 import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import type { ClientSettings, Program, Rx, Workout } from "../../lib/types";
+import type { ClientSettings, Profile, Program, Rx, Workout } from "../../lib/types";
 import { store } from "../../lib/store";
-import { fmtDate, uid, workoutDate } from "../../lib/util";
+import { addDays, fmtDate, uid, workoutDate, ymd } from "../../lib/util";
 import { Empty, Err, Loading, useLoad } from "../common";
+import { adherence } from "../../lib/adherence";
+import { AdherenceStats, FlagTag } from "./CoachHome";
 
 export default function ClientDetail() {
   const { id = "" } = useParams();
@@ -11,7 +13,7 @@ export default function ClientDetail() {
     const [clients, settings, programs, workouts, sessions] = await Promise.all([
       store.listClients(), store.getSettings(id), store.listPrograms(id), store.listWorkouts(id), store.listSessions(id),
     ]);
-    return { client: clients.find(c => c.id === id), settings, programs, workouts, sessions };
+    return { client: clients.find(c => c.id === id), clients, settings, programs, workouts, sessions };
   }, [id]);
   if (error) return <Err msg={error} />;
   if (!data) return <Loading />;
@@ -25,11 +27,22 @@ export default function ClientDetail() {
         <h1 style={{ marginTop: 12 }}>{data.client.name}</h1>
         <p className="mute" style={{ margin: "4px 0 0" }}>{data.client.email}</p>
       </div>
+      {program && (() => {
+        const a = adherence(program, data.workouts, data.sessions);
+        return (
+          <div className="card flat" style={{ marginBottom: 16 }}>
+            <div className="row"><h3 className="grow">Training</h3><FlagTag a={a} /></div>
+            <AdherenceStats a={a} />
+            {a.missed > 0 && <p className="small mute" style={{ margin: "8px 0 0" }}>{a.missed} workout{a.missed === 1 ? "" : "s"} missed in this program so far.</p>}
+          </div>
+        );
+      })()}
       <Settings s={data.settings} onSaved={reload} />
       <h2 style={{ marginTop: 28 }}>Program</h2>
       {program
         ? <ProgramView program={program} workouts={data.workouts.filter(w => w.programId === program.id)} sessions={data.sessions} units={data.settings.units} clientId={id} onChange={reload} />
         : <p className="mute">No program yet.</p>}
+      {program && <CopyProgram program={program} workouts={data.workouts.filter(w => w.programId === program.id)} from={data.client} clients={data.clients} onDone={reload} />}
       <ImportProgram clientId={id} onDone={reload} hasProgram={!!program} />
     </div>
   );
@@ -168,6 +181,50 @@ function WorkoutEditor({ w, units, clientId, onSaved }: { w: Workout; units: str
         </div>
       ))}
       <button className="btn small" onClick={save}>Save workout</button>
+    </div>
+  );
+}
+
+/* ---------- copy ---------- */
+
+function CopyProgram({ program, workouts, from, clients, onDone }: {
+  program: Program; workouts: Workout[]; from: Profile; clients: Profile[]; onDone: () => void;
+}) {
+  const nextMonday = (() => { const d = new Date(); d.setHours(0, 0, 0, 0); return addDays(d, ((8 - d.getDay()) % 7) || 7); })();
+  const [open, setOpen] = useState(false);
+  const [to, setTo] = useState(from.id);
+  const [start, setStart] = useState(ymd(nextMonday));
+  const [title, setTitle] = useState(program.title);
+  const [msg, setMsg] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const run = async () => {
+    setBusy(true); setMsg(null);
+    try {
+      const target = clients.find(c => c.id === to)!;
+      const ws = workouts.map(({ id: _id, programId: _p, ...w }) => ({
+        ...w, blocks: w.blocks.map(b => ({ ...b, items: b.items.map(i => ({ ...JSON.parse(JSON.stringify(i)), id: uid() })) })),
+      }));
+      await store.createProgram({ clientId: to, title: title.trim() || program.title, startDate: start, weeks: program.weeks }, ws);
+      await store.addLog({ clientId: to, by: "coach", text: `Added program ${title} (copied from ${target.id === from.id ? "their last program" : from.name}, starts ${start})` });
+      setMsg(to === from.id ? "Copied. The new program is now the one they see." : `Copied to ${target.name}.`);
+      setOpen(false); onDone();
+    } catch (e: any) { setMsg(e?.message || String(e)); } finally { setBusy(false); }
+  };
+  return (
+    <div className="card flat stack" style={{ marginTop: 20 }}>
+      <div className="row"><h3 className="grow">Copy this program</h3><button className="link" onClick={() => setOpen(!open)}>{open ? "Hide" : "Open"}</button></div>
+      {msg && <p className="small" role="status" style={{ margin: 0 }}>{msg}</p>}
+      {open && (<>
+        <p className="small mute" style={{ margin: 0 }}>Run it again with a new start date, or give it to another client. Weights and sets copy as they are now, including any changes you've approved.</p>
+        <label className="f">For
+          <select value={to} onChange={e => setTo(e.target.value)}>
+            {clients.map(c => <option key={c.id} value={c.id}>{c.name}{c.id === from.id ? " (this client)" : ""}</option>)}
+          </select>
+        </label>
+        <label className="f">Title <input type="text" value={title} onChange={e => setTitle(e.target.value)} /></label>
+        <label className="f">Starts <input type="date" value={start} onChange={e => setStart(e.target.value)} /></label>
+        <button className="btn small" disabled={busy || !start} onClick={run}>{busy ? "Copying…" : "Copy program"}</button>
+      </>)}
     </div>
   );
 }

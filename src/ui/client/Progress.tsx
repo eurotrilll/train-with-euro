@@ -1,6 +1,8 @@
 import { Link } from "react-router-dom";
 import type { Profile } from "../../lib/types";
 import { store } from "../../lib/store";
+import { exposures } from "../../lib/engine";
+import { fmtDate, fromYmd } from "../../lib/util";
 import { Empty, Err, Loading, Spark, useLoad } from "../common";
 
 export default function Progress({ me }: { me: Profile }) {
@@ -10,52 +12,74 @@ export default function Progress({ me }: { me: Profile }) {
   }, [me.id]);
   if (error) return <Err msg={error} />;
   if (!data) return <Loading />;
-
+  const unit = data.settings.units;
   const weeks = Math.max(0, ...data.workouts.map(w => w.week));
-  // best weight per exercise per week (by exercise name, so swaps and new weeks line up)
-  const best = new Map<string, (number | null)[]>();
-  const reps = new Map<string, number>();
-  for (const s of data.sessions) {
-    const w = data.workouts.find(x => x.id === s.workoutId);
-    if (!w) continue;
-    for (const rx of s.blocks.flatMap(b => b.items)) {
-      if (rx.warmup) continue;
-      const top = Math.max(...(s.logs[rx.id] || []).map(l => l?.weight ?? -1));
-      if (top < 0) continue;
-      const arr = best.get(rx.name) || Array(weeks).fill(null);
-      arr[w.week - 1] = Math.max(arr[w.week - 1] ?? 0, top);
-      best.set(rx.name, arr);
-      reps.set(rx.name, (reps.get(rx.name) || 0) + (s.logs[rx.id] || []).filter(l => l?.reps != null).length);
+
+  // every lift the client has logged, by name, so swaps and new weeks line up
+  const names = [...new Set(data.sessions.flatMap(s => s.blocks.flatMap(b => b.items)
+    .filter(rx => !rx.warmup && (s.logs[rx.id] || []).some(l => l?.weight != null)).map(rx => rx.name)))];
+  const lifts = names.map(name => {
+    const ex = exposures(name, data.sessions, data.workouts);
+    const byWeek: (number | null)[] = Array(weeks).fill(null);
+    for (const e of ex) {
+      const v = e.best ?? e.top;
+      if (v != null) byWeek[e.week - 1] = Math.max(byWeek[e.week - 1] ?? 0, v);
     }
-  }
-  const done = data.sessions.filter(s => s.done).length;
+    const bests = ex.map(e => e.best).filter((v): v is number => v != null);
+    const heaviest = Math.max(...ex.map(e => e.top ?? 0));
+    const first = bests[0], best = bests.length ? Math.max(...bests) : null;
+    const prThisWeek = ex.length > 1 && (ex[ex.length - 1].top ?? 0) >= heaviest && (ex[ex.length - 1].top ?? 0) > Math.max(...ex.slice(0, -1).map(e => e.top ?? 0));
+    return { name, ex, byWeek, heaviest, first, best, prThisWeek };
+  }).sort((a, b) => b.ex.length - a.ex.length || a.name.localeCompare(b.name));
+
+  const done = data.sessions.filter(s => s.done).sort((a, b) => b.date.localeCompare(a.date));
+  const wById = new Map(data.workouts.map(w => [w.id, w]));
 
   return (
     <div>
       <div className="hero">
         <Link to="/" className="link">← Back</Link>
         <h1 style={{ marginTop: 12 }}>Progress</h1>
-        <p className="mute">{done} workout{done === 1 ? "" : "s"} done</p>
+        <p className="mute">{done.length} workout{done.length === 1 ? "" : "s"} done</p>
       </div>
-      {best.size === 0 ? <Empty>Log a few sets and your progress shows up here.</Empty> : (
+      {lifts.length === 0 ? <Empty>Log a few sets and your progress shows up here.</Empty> : (
         <div className="stack">
-          {[...best.entries()].map(([name, arr]) => {
-            const vals = arr.filter((v): v is number => v != null);
-            const first = vals[0], last = vals[vals.length - 1];
-            return (
-              <div key={name} className="card flat">
-                <div className="row">
-                  <h3 className="grow">{name}</h3>
-                  <b>{last} {data.settings.units}</b>
-                </div>
-                <p className="small mute" style={{ margin: "2px 0 6px" }}>
-                  {vals.length > 1 ? `${first} → ${last} ${data.settings.units} · ` : ""}{reps.get(name)} sets logged
-                </p>
-                <Spark values={arr} />
+          <p className="small mute" style={{ margin: 0 }}>“Est. max” is what you could likely lift once, worked out from your best set. It goes up when you add weight or reps.</p>
+          {lifts.map(l => (
+            <div key={l.name} className="card flat">
+              <div className="row">
+                <h3 className="grow">{l.name}</h3>
+                {l.prThisWeek && <span className="tag ok">PR</span>}
               </div>
-            );
-          })}
+              <div className="stat3">
+                <div><b>{l.heaviest} {unit}</b><span>Heaviest</span></div>
+                <div><b>{l.best ?? "—"}{l.best ? " " + unit : ""}</b><span>Est. max</span></div>
+                <div><b>{l.first && l.best ? (l.best - l.first >= 0 ? "+" : "") + Math.round((l.best - l.first) * 10) / 10 : "—"}</b><span>Since start</span></div>
+              </div>
+              <Spark values={l.byWeek} />
+            </div>
+          ))}
         </div>
+      )}
+      {done.length > 0 && (
+        <>
+          <h2 style={{ marginTop: 28 }}>Recent workouts</h2>
+          <div className="stack" style={{ marginTop: 10 }}>
+            {done.slice(0, 12).map(s => {
+              const w = wById.get(s.workoutId);
+              const sets = Object.values(s.logs).flat().filter(l => l && l.reps != null).length;
+              return (
+                <Link key={s.id} to={`/w/${s.workoutId}`} className="card flat tap row">
+                  <div className="grow">
+                    <div className="eyebrow">{fmtDate(fromYmd(s.date))}{w ? ` · Week ${w.week}` : ""}</div>
+                    <h3 style={{ marginTop: 4 }}>{w?.title || "Workout"}</h3>
+                  </div>
+                  <span className="small mute">{sets} sets</span>
+                </Link>
+              );
+            })}
+          </div>
+        </>
       )}
     </div>
   );

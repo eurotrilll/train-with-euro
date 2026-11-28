@@ -154,7 +154,7 @@ export type Patch =
   /** Today's adjusted session, used when the coach wants to OK today's changes first. */
   | { type: "today"; sessionId: string; mode: SessionMode; blocks: Block[] };
 
-export type SuggestionKind = "load" | "volume" | "swap" | "today";
+export type SuggestionKind = "load" | "volume" | "swap" | "today" | "deload";
 
 export interface Suggestion {
   id: string;

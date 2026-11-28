@@ -1,0 +1,67 @@
+/* Who's training, who's slipping: numbers for the coach's client list. Pure functions. */
+import type { Program, Session, Workout } from "./types";
+import { addDays, workoutDate, ymd } from "./util";
+
+export interface Adherence {
+  /** Workouts due in the last 28 days (through today) */
+  due: number;
+  done: number;
+  /** done / due, 0–100, or null when nothing was due yet */
+  pct: number | null;
+  /** Due before today and not done */
+  missed: number;
+  /** This program week */
+  weekDone: number;
+  weekTotal: number;
+  lastDone?: string;      // YYYY-MM-DD
+  daysSince?: number;
+  /** Pain reports in the last 14 days */
+  pain: { area: string; score: number; date: string }[];
+  /** Consecutive missed workouts, most recent first */
+  missStreak: number;
+  flag: "ok" | "watch" | "off";
+}
+
+export function adherence(program: Program | undefined, workouts: Workout[], sessions: Session[], today = new Date()): Adherence {
+  const t = new Date(today); t.setHours(0, 0, 0, 0);
+  const from = addDays(t, -27);
+  const doneIds = new Set(sessions.filter(s => s.done).map(s => s.workoutId));
+  const ws = program ? workouts.filter(w => w.programId === program.id) : [];
+  const dated = ws.map(w => ({ w, d: workoutDate(program!.startDate, w.week, w.day) }))
+    .sort((a, b) => a.d.getTime() - b.d.getTime());
+
+  const window = dated.filter(x => x.d >= from && x.d <= t);
+  const due = window.length;
+  const done = window.filter(x => doneIds.has(x.w.id)).length;
+  const missed = dated.filter(x => x.d < t && !doneIds.has(x.w.id)).length;
+
+  let missStreak = 0;
+  for (const x of dated.filter(x => x.d < t).reverse()) {
+    if (doneIds.has(x.w.id)) break;
+    missStreak++;
+  }
+
+  const weekStart = program ? (() => {
+    const n = Math.floor((t.getTime() - workoutDate(program.startDate, 1, 1).getTime()) / 864e5);
+    return Math.max(1, Math.min(program.weeks, Math.floor(n / 7) + 1));
+  })() : 1;
+  const thisWeek = ws.filter(w => w.week === weekStart);
+
+  const doneSessions = sessions.filter(s => s.done).sort((a, b) => b.date.localeCompare(a.date));
+  const lastDone = doneSessions[0]?.date;
+  const daysSince = lastDone ? Math.round((t.getTime() - new Date(lastDone + "T00:00:00").getTime()) / 864e5) : undefined;
+
+  const cut = ymd(addDays(t, -13));
+  const pain = sessions.filter(s => s.date >= cut)
+    .flatMap(s => [...(s.pain || []).map(p => ({ area: p.area, score: p.score })), ...(s.readiness?.pain || []).filter(p => p.score > 0)]
+      .map(p => ({ ...p, date: s.date })));
+
+  const pct = due ? Math.round((done / due) * 100) : null;
+  const flag: Adherence["flag"] = missStreak >= 3 || (pct != null && pct < 50 && due >= 3) ? "off"
+    : missStreak >= 1 || (pct != null && pct < 80) || pain.some(p => p.score >= 4) ? "watch" : "ok";
+
+  return {
+    due, done, pct, missed, weekDone: thisWeek.filter(w => doneIds.has(w.id)).length, weekTotal: thisWeek.length,
+    lastDone, daysSince, pain, missStreak, flag,
+  };
+}
