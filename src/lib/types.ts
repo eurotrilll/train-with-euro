@@ -95,6 +95,8 @@ export interface Program {
   title: string;
   startDate: string; // YYYY-MM-DD
   weeks: number;
+  /** When it was added: workouts dated before this don't count as missed (clients who join mid-program) */
+  createdAt?: string;
 }
 
 export interface Readiness {
@@ -238,4 +240,18 @@ export interface Activity {
   intensity: 1 | 2 | 3;  // easy · moderate · hard
   note?: string;
   createdAt?: string;
+}
+
+/** A client invite: a code/link the coach shares; the client's setup is applied when they join. */
+export interface Invite {
+  id: string;
+  code: string;            // e.g. 7LFN-LB6A
+  email?: string;
+  name: string;
+  settings: Partial<ClientSettings>;
+  program?: { title: string; startDate: string; weeks: number; workouts: Omit<Workout, "id" | "programId">[] };
+  status: "pending" | "accepted" | "cancelled";
+  createdAt: string;
+  acceptedBy?: string;
+  acceptedAt?: string;
 }

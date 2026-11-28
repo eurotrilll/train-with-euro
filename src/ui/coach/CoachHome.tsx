@@ -7,6 +7,7 @@ import { describePatch } from "../../lib/engine";
 import { Empty, Err, Loading, useLoad } from "../common";
 import Library from "./Library";
 import Programs from "./Programs";
+import Invites from "./Invites";
 import { refreshCounts } from "./CoachShell";
 import { adherence, type Adherence } from "../../lib/adherence";
 
@@ -137,6 +138,7 @@ function Clients({ clients }: { clients: Profile[] }) {
 
   return (
     <div className="stack">
+      <Invites />
       <input type="search" placeholder="Search name, email or tag" value={q} onChange={e => setQ(e.target.value)} aria-label="Search clients" />
       {allTags.length > 0 && (
         <div className="chips" role="group" aria-label="Filter by tag">
@@ -179,12 +181,7 @@ function Clients({ clients }: { clients: Profile[] }) {
       </div>
       {!shown.length && <Empty>No clients match.</Empty>}
 
-      <div className="card flat small">
-        <b>Adding a client</b>
-        <p style={{ margin: "6px 0 0" }}>{store.mode === "demo"
-          ? "In demo mode there's one sample client. Once the app is connected, clients appear here after they sign in."
-          : "Send them your app link. They sign in with their email and show up here. Then open them and add their program."}</p>
-      </div>
+
     </div>
   );
 }

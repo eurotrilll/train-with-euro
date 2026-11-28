@@ -36,6 +36,13 @@ describe("adherence", () => {
     expect(a.pain).toEqual([{ area: "knee", score: 5, date: "2026-11-16" }]);
   });
 
+  it("doesn't count workouts from before the program was added", () => {
+    const a = adherence({ ...P, createdAt: "2026-11-16T15:00:00Z" }, ws, [], today);
+    expect(a.missed).toBe(1);       // only w3-1 (Nov 16, the day it was added); w3-3 is today, weeks 1–2 aren't owed
+    expect(a.missStreak).toBe(1);
+    expect(a.due).toBe(2);
+  });
+
   it("handles no program", () => {
     expect(adherence(undefined, [], [], today)).toMatchObject({ due: 0, pct: null, flag: "ok" });
   });

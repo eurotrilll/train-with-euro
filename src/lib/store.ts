@@ -5,7 +5,7 @@
 
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import type {
-  Activity, ChangeLogEntry, ClientSettings, Exercise, FormCheck, Profile, Program, Session, Suggestion, Workout,
+  Activity, ChangeLogEntry, Invite, ClientSettings, Exercise, FormCheck, Profile, Program, Session, Suggestion, Workout,
 } from "./types";
 import { DEMO_CLIENT, DEMO_COACH, DEMO_LIBRARY, defaultSettings, demoProgram } from "./seed";
 import { uid } from "./util";
@@ -14,7 +14,8 @@ export interface Store {
   mode: "demo" | "cloud";
   me(): Promise<Profile | null>;
   onAuthChange(cb: () => void): () => void;
-  sendLoginLink(email: string): Promise<void>;
+  /** `path` = where the sign-in link lands, e.g. "/join?code=ABCD-EFGH" */
+  sendLoginLink(email: string, path?: string): Promise<void>;
   demoSignIn?(role: "coach" | "client"): Promise<void>;
   signOut(): Promise<void>;
   updateProfile(p: Profile): Promise<void>;
@@ -49,6 +50,20 @@ export interface Store {
   saveActivity(a: Activity): Promise<void>;
   deleteActivity(id: string): Promise<void>;
 
+  /* invites */
+  listInvites(): Promise<Invite[]>;
+  createInvite(i: Omit<Invite, "id" | "code" | "status" | "createdAt">): Promise<Invite>;
+  cancelInvite(id: string): Promise<void>;
+  /** Before sign-in: is this code valid, and for whom? */
+  previewInvite(code: string): Promise<{ name: string; email?: string } | null>;
+  setInviteEmail(code: string, email: string): Promise<void>;
+  /** Signed-in client: apply an invite (by code, or the one sent to their email). Returns the name, or null. */
+  claimInvite(code?: string): Promise<string | null>;
+  /** Coach: email the client their sign-in link for an invite. Doesn't touch the coach's own session. */
+  emailInvite(inv: Invite): Promise<void>;
+  /** Demo only: join as a new client from an invite. */
+  demoJoin?(code: string, email: string): Promise<void>;
+
   listExercises(): Promise<Exercise[]>;
   saveExercise(e: Exercise): Promise<Exercise>;
   deleteExercise(id: string): Promise<void>;
@@ -68,6 +83,27 @@ export function youtubeEmbed(url: string): string | null {
   return `https://www.youtube-nocookie.com/embed/${id}?playlist=${id}&loop=1&mute=1&playsinline=1&rel=0&modestbranding=1`;
 }
 
+/** Invite codes: 8 letters/digits without look-alikes (0/O, 1/I/L), shown as ABCD-EFGH */
+export function inviteCode(): string {
+  const abc = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
+  const bytes = new Uint8Array(8);
+  (globalThis.crypto?.getRandomValues ? globalThis.crypto.getRandomValues(bytes) : bytes.forEach((_, i) => { bytes[i] = Math.floor(Math.random() * 256); }));
+  const s = Array.from(bytes, b => abc[b % abc.length]).join("");
+  return s.slice(0, 4) + "-" + s.slice(4);
+}
+/** What people type: "7lfn lb6a", "7LFNLB6A" → "7LFN-LB6A" */
+export const normCode = (c: string) => {
+  const s = c.toUpperCase().replace(/[^A-Z0-9]/g, "");
+  return s.length === 8 ? s.slice(0, 4) + "-" + s.slice(4) : c.trim().toUpperCase();
+};
+export const inviteLink = (code: string) => `${window.location.origin}/join?code=${code}`;
+
+/** Supabase's email rate limit message, in plain words */
+function friendlyAuthError(m: string): string {
+  if (/rate limit|too many|seconds/i.test(m)) return "Too many emails just now. Wait a minute and try again, or copy the invite link and text it instead.";
+  return m;
+}
+
 /** Library lookup by exercise name (case/space-insensitive) */
 export const exKey = (name: string) => name.trim().toLowerCase().replace(/\s+/g, " ");
 
@@ -85,6 +121,7 @@ interface DemoDB {
   formChecks: FormCheck[];
   exercises?: Exercise[];
   activities?: Activity[];
+  invites?: Invite[];
 }
 
 const LS = "twe-demo-v1";
@@ -132,7 +169,7 @@ export function demoStore(): Store {
     },
     saveWorkout: async w => { upsert(db.workouts, c(w)); return ok(); },
     createProgram: async (p, ws) => {
-      const prog: Program = { ...p, id: uid() };
+      const prog: Program = { ...p, id: uid(), createdAt: new Date().toISOString() };
       db.programs.push(prog);
       for (const w of ws) db.workouts.push({ ...c(w), id: uid(), programId: prog.id } as Workout);
       await ok(); return c(prog);
@@ -166,6 +203,45 @@ export function demoStore(): Store {
     saveActivity: async a => { db.activities = db.activities || []; upsert(db.activities, c({ ...a, createdAt: a.createdAt || new Date().toISOString() })); return ok(); },
     deleteActivity: async id => { db.activities = (db.activities || []).filter(a => a.id !== id); return ok(); },
 
+    listInvites: async () => c((db.invites || []).slice().sort((a, b) => b.createdAt.localeCompare(a.createdAt))),
+    createInvite: async i => {
+      db.invites = db.invites || [];
+      let code = inviteCode();
+      while (db.invites.some(x => x.code === code)) code = inviteCode();
+      const inv: Invite = { ...c(i), id: uid(), code, status: "pending", createdAt: new Date().toISOString() };
+      db.invites.push(inv); await ok(); return c(inv);
+    },
+    cancelInvite: async id => { const x = (db.invites || []).find(i => i.id === id); if (x) x.status = "cancelled"; return ok(); },
+    previewInvite: async code => {
+      const x = (db.invites || []).find(i => i.code === normCode(code) && i.status === "pending");
+      return x ? { name: x.name, email: x.email } : null;
+    },
+    setInviteEmail: async (code, email) => { const x = (db.invites || []).find(i => i.code === normCode(code) && i.status === "pending"); if (x && !x.email) x.email = email.toLowerCase(); return ok(); },
+    claimInvite: async code => {
+      const me = db.profiles.find(p => p.id === db.me);
+      if (!me || me.role !== "client") return null;
+      const x = (db.invites || []).find(i => i.status === "pending" && (code ? i.code === normCode(code) : !!i.email && i.email === me.email?.toLowerCase()));
+      if (!x) return null;
+      if (x.name) me.name = x.name;
+      db.settings[me.id] = { ...(db.settings[me.id] || defaultSettings(me.id)), ...c(x.settings), clientId: me.id };
+      if (x.program) {
+        const prog: Program = { id: uid(), clientId: me.id, title: x.program.title, startDate: x.program.startDate, weeks: x.program.weeks, createdAt: new Date().toISOString() };
+        db.programs.push(prog);
+        for (const w of x.program.workouts) db.workouts.push({ ...c(w), id: uid(), programId: prog.id } as Workout);
+      }
+      Object.assign(x, { status: "accepted", acceptedBy: me.id, acceptedAt: new Date().toISOString(), email: x.email || me.email });
+      db.log.push({ id: uid(), clientId: me.id, at: new Date().toISOString(), by: "client", text: `Joined from invite ${x.code}${x.program ? ` · program ${x.program.title} starts ${x.program.startDate}` : ""}` });
+      await ok(); return x.name || "ok";
+    },
+    emailInvite: async () => { throw new Error("Demo mode can't send email. Copy the link instead."); },
+    demoJoin: async (code, email) => {
+      const x = (db.invites || []).find(i => i.code === normCode(code) && i.status === "pending");
+      if (!x) throw new Error("This invite isn't valid anymore.");
+      const me: Profile = { id: uid(), name: email.split("@")[0], role: "client", email: email.toLowerCase() };
+      db.profiles.push(me); db.me = me.id; save();
+      subs.forEach(f => f());
+    },
+
     listExercises: async () => c((db.exercises || (db.exercises = DEMO_LIBRARY)).slice().sort((a, b) => a.name.localeCompare(b.name))),
     saveExercise: async e => {
       db.exercises = db.exercises || [];
@@ -192,13 +268,14 @@ export function cloudStore(url: string, key: string): Store {
   };
 
   const toProfile = (r: any): Profile => ({ id: r.id, name: r.name, role: r.role, email: r.email });
-  const toProgram = (r: any): Program => ({ id: r.id, clientId: r.client_id, title: r.title, startDate: r.start_date, weeks: r.weeks });
+  const toProgram = (r: any): Program => ({ id: r.id, clientId: r.client_id, title: r.title, startDate: r.start_date, weeks: r.weeks, createdAt: r.created_at || undefined });
   const toWorkout = (r: any): Workout => ({ id: r.id, programId: r.program_id, week: r.week, day: r.day, title: r.title, minutes: r.minutes, note: r.note || undefined, blocks: r.blocks || [] });
   const toSession = (r: any): Session => ({ ...(r.data || {}), id: r.id, clientId: r.client_id, workoutId: r.workout_id, date: r.date, done: r.done });
   const toSugg = (r: any): Suggestion => ({ id: r.id, clientId: r.client_id, createdAt: r.created_at, kind: r.kind, summary: r.summary, reason: r.reason, patches: r.patches || [], status: r.status, autoApplied: r.auto_applied, decidedAt: r.decided_at || undefined });
   const toLog = (r: any): ChangeLogEntry => ({ id: r.id, clientId: r.client_id, at: r.at, by: r.by, text: r.text });
   const toFC = (r: any): FormCheck => ({ id: r.id, clientId: r.client_id, sessionId: r.session_id, rxId: r.rx_id, exercise: r.exercise, frames: r.frames || [], note: r.note, status: r.status, coachNote: r.coach_note || undefined, createdAt: r.created_at });
 
+  const toInvite = (r: any): Invite => ({ id: r.id, code: r.code, email: r.email || undefined, name: r.name, settings: r.settings || {}, program: r.program || undefined, status: r.status, createdAt: r.created_at, acceptedBy: r.accepted_by || undefined, acceptedAt: r.accepted_at || undefined });
   const toEx = (r: any): Exercise => ({ id: r.id, name: r.name, primary: r.primary_muscles || [], secondary: r.secondary_muscles || [], equipment: r.equipment, cues: r.cues || "", videoKey: r.video_key || undefined, youtubeUrl: r.youtube_url || undefined, tags: r.tags || [] });
   const authHeaders = async () => {
     const { data } = await sb.auth.getSession();
@@ -223,9 +300,9 @@ export function cloudStore(url: string, key: string): Store {
       const { data } = sb.auth.onAuthStateChange(() => cb());
       return () => data.subscription.unsubscribe();
     },
-    sendLoginLink: async email => {
-      const { error } = await sb.auth.signInWithOtp({ email, options: { emailRedirectTo: window.location.origin } });
-      if (error) throw new Error(error.message);
+    sendLoginLink: async (email, path = "") => {
+      const { error } = await sb.auth.signInWithOtp({ email, options: { emailRedirectTo: window.location.origin + path } });
+      if (error) throw new Error(friendlyAuthError(error.message));
     },
     signOut: async () => { await sb.auth.signOut(); },
     updateProfile: async p => { must(await sb.from("profiles").update({ name: p.name }).eq("id", p.id)); },
@@ -303,6 +380,41 @@ export function cloudStore(url: string, key: string): Store {
       must(r);
     },
     deleteActivity: async id => { must(await sb.from("activities").delete().eq("id", id)); },
+
+    listInvites: async () => {
+      const r = await sb.from("invites").select("*").order("created_at", { ascending: false }).limit(200);
+      if (r.error && /invites/.test(r.error.message)) return []; // 004_invites.sql not run yet
+      return must(r).map(toInvite);
+    },
+    createInvite: async i => {
+      for (let tries = 0; tries < 5; tries++) {
+        const r = await sb.from("invites").insert({ code: inviteCode(), email: i.email?.trim().toLowerCase() || null, name: i.name.trim(), settings: i.settings, program: i.program ?? null }).select().single();
+        if (r.error?.code === "23505") continue; // code collision: try another
+        if (r.error && /invites/.test(r.error.message) && /exist|schema/.test(r.error.message)) throw new Error("Invites aren't switched on yet: run supabase/migrations/004_invites.sql in Supabase.");
+        return toInvite(must(r));
+      }
+      throw new Error("Couldn't make a unique code. Try again.");
+    },
+    cancelInvite: async id => { must(await sb.from("invites").update({ status: "cancelled" }).eq("id", id)); },
+    previewInvite: async code => {
+      const r = await sb.rpc("invite_preview", { p_code: normCode(code) });
+      if (r.error) throw new Error(r.error.message);
+      const row = (r.data as any[])?.[0];
+      return row ? { name: row.name, email: row.email || undefined } : null;
+    },
+    setInviteEmail: async (code, email) => { await sb.rpc("invite_set_email", { p_code: normCode(code), p_email: email }); },
+    claimInvite: async code => {
+      const r = await sb.rpc("claim_invite", { p_code: code ? normCode(code) : null });
+      if (r.error) { if (/claim_invite/.test(r.error.message)) return null; throw new Error(r.error.message); }
+      return (r.data as string | null) || null;
+    },
+    emailInvite: async inv => {
+      if (!inv.email) throw new Error("Add their email first.");
+      // a throwaway client so sending their link never signs the coach out
+      const tmp = createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false, storageKey: "twe-invite-mailer" } });
+      const { error } = await tmp.auth.signInWithOtp({ email: inv.email, options: { emailRedirectTo: `${window.location.origin}/join?code=${inv.code}` } });
+      if (error) throw new Error(friendlyAuthError(error.message));
+    },
 
     listExercises: async () => must(await sb.from("exercises").select("*").order("name")).map(toEx),
     saveExercise: async e => {

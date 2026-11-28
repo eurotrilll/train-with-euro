@@ -29,7 +29,11 @@ export function adherence(program: Program | undefined, workouts: Workout[], ses
   const from = addDays(t, -27);
   const doneIds = new Set(sessions.filter(s => s.done).map(s => s.workoutId));
   const ws = program ? workouts.filter(w => w.programId === program.id) : [];
+  // workouts dated before the program was added (a client joining mid-program) aren't owed
+  const added = program?.createdAt ? new Date(program.createdAt) : null;
+  if (added) added.setHours(0, 0, 0, 0);
   const dated = ws.map(w => ({ w, d: workoutDate(program!.startDate, w.week, w.day) }))
+    .filter(x => !added || x.d >= added || doneIds.has(x.w.id))
     .sort((a, b) => a.d.getTime() - b.d.getTime());
 
   const window = dated.filter(x => x.d >= from && x.d <= t);

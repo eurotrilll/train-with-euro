@@ -44,9 +44,12 @@ With no Supabase keys it runs in **demo mode**: a sample client, everything save
 
 6. **Activity outside the gym** (one time): run `supabase/migrations/003_activities.sql` in the SQL Editor.
 
+7. **Client invites** (one time): run `supabase/migrations/004_invites.sql` in the SQL Editor. Then in **Supabase → Authentication → URL Configuration → Redirect URLs**, add `https://trainwitheuro.app/**` (with the two stars) so sign-in links can land on the invite page.
+   Supabase's built-in email sender only allows a few emails an hour. For more, connect your own sender under **Authentication → Emails → SMTP Settings** (Resend, Postmark and others work). Until then, the invite link and code can be texted or DM'd from the app.
+
 Coach → Clients shows each client's week, 4-week adherence, last workout and recent pain, with anyone slipping at the top. Open a client to see **what they did** in each workout (check-in, every set, feedback, their note), or to **copy their program** to someone else or run it again from a new start date.
 
-Clients sign in with a link sent to their email. They appear under **Coach → Clients**; open one and paste their program under **Add a program**.
+**Inviting clients:** Coach → Clients → **+ Invite client**. Add their name, and optionally their email, tags and a program from your library with a start date. You get a link and a code (like `7LFN-LB6A`) to text or DM, and if you added their email the app emails them the sign-in link too. They open the link, enter their email, tap the sign-in link, and land on their program: name, tags, settings and program are already set up. Pending invites stay listed until they join; copy, resend or cancel them there. Someone can also type the code on the sign-in screen.
 
 ## Program library
 
