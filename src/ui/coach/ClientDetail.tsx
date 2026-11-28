@@ -8,6 +8,7 @@ import { Empty, Err, Loading, useLoad } from "../common";
 import { adherence } from "../../lib/adherence";
 import { AdherenceStats, FlagTag } from "./CoachHome";
 import { fmtClock } from "../../lib/engine";
+import { CheckinHistory, DAYS } from "./CheckIns";
 import { assignProgram, nextMonday } from "../../lib/library";
 import { programStats, useLibrary } from "./Programs";
 
@@ -43,6 +44,9 @@ export default function ClientDetail() {
         );
       })()}
       {(data.settings.trackActivities || data.activities.length > 0) && <ActivitySummary sessions={data.sessions} workouts={data.workouts} activities={data.activities} />}
+      <h2 style={{ marginTop: 8 }}>Check-ins</h2>
+      <CheckinHistory clientId={id} settings={data.settings} />
+      <div style={{ height: 20 }} />
       <Settings key={JSON.stringify(data.settings)} s={data.settings} onSaved={reload} />
       <h2 style={{ marginTop: 28 }}>Program</h2>
       {program
@@ -107,6 +111,7 @@ function Settings({ s, onSaved }: { s: ClientSettings; onSaved: () => void }) {
     if (x.units !== s.units) diff.push(`units ${x.units}`);
     if (x.rules !== s.rules) diff.push("rules updated");
     if ((x.tags || []).join() !== (s.tags || []).join()) diff.push(`tags: ${(x.tags || []).join(", ") || "none"}`);
+    if ((x.checkinDay ?? 0) !== (s.checkinDay ?? 0) || !!x.checkinsOff !== !!s.checkinsOff) diff.push(x.checkinsOff ? "weekly check-in off" : `weekly check-in on ${DAYS[x.checkinDay ?? 0]}`);
     if (!!x.trackActivities !== !!s.trackActivities) diff.push(`activity outside the gym ${x.trackActivities ? "shown" : "hidden"}`);
     if (diff.length) await store.addLog({ clientId: x.clientId, by: "coach", text: "Settings · " + diff.join("; ") });
     setMsg("Saved"); onSaved();
@@ -134,6 +139,13 @@ function Settings({ s, onSaved }: { s: ClientSettings; onSaved: () => void }) {
           <button className="btn ghost small" style={{ alignSelf: "flex-start" }} onClick={() => set({ painLimits: [...x.painLimits, { area: "knee", max: 3 }] })}>+ Pain limit</button>
         </div>
       )}
+      <label className="f">Weekly check-in
+        <select value={x.checkinsOff ? "off" : String(x.checkinDay ?? 0)} onChange={e => set(e.target.value === "off" ? { checkinsOff: true } : { checkinsOff: false, checkinDay: Number(e.target.value) })}>
+          {DAYS.map((d, i) => <option key={d} value={i}>{d}</option>)}
+          <option value="off">Off</option>
+        </select>
+      </label>
+      <p className="small mute" style={{ margin: 0 }}>Pops up when they open the app that day; a catch-up card for two days after.</p>
       <label className="switch"><input type="checkbox" checked={!!x.trackActivities} onChange={e => set({ trackActivities: e.target.checked })} /> Track activity outside the gym</label>
       <p className="small mute" style={{ margin: 0 }}>For clients who also do pilates, yoga, climbing, swimming, boxing, dance and so on. On: an "Outside the gym" log on their home screen. Off: they only see a small link, and it turns on by itself once they log something.</p>
       <label className="switch"><input type="checkbox" checked={x.autoApplyToday} onChange={e => set({ autoApplyToday: e.target.checked })} /> Apply today's check-in changes right away</label>

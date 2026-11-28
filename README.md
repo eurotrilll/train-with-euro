@@ -13,6 +13,7 @@ Euro's coaching app: adaptive programs, set-by-set logging, form checks, and a c
 | After the session | Rates pump, soreness and workload per muscle | Suggests next week's weights and sets; shows any new PRs |
 | A run is logged | Time, distance, heart rate, effort per run or interval (pace worked out) | Runs progress on their own track: about 10% more time or one more interval when it felt easy, hold the build when it felt much harder. Low-energy days shorten runs ~20% |
 | Life outside the gym | Logs pilates, yoga, climbing, swimming, boxing, MMA, dance… with minutes and Easy / Moderate / Hard | The coach sees total weekly activity (program + outside). Hidden for gym-only clients until they log something or the coach turns it on |
+| Weekly check-in | Pops up on their check-in day (Sunday by default): weight, sleep, energy, stress, recovery, eating (1–5), wins, what was hard, notes. "Later" brings it back next open; a catch-up card for 2 days after | The coach sees it under **Check-ins** with the change from last week, flags (poor sleep, high stress, big drops) and who hasn't checked in, and replies; the reply shows on the client's home screen. Day or off per client |
 | A lift stops moving | Nothing | After 3 sessions with no new best estimated max, suggests a deload week: about 10% lighter, 1 less set |
 
 **Nothing changes the program until Euro approves it.** Every suggestion lands in **Coach → Approvals**, where it can be approved, edited, or declined. Today's check-in changes can apply right away (default) or wait for approval too, set per client. Locked exercises are never touched. Every change gets a dated line in the change log.
@@ -46,6 +47,8 @@ With no Supabase keys it runs in **demo mode**: a sample client, everything save
 
 7. **Client invites** (one time): run `supabase/migrations/004_invites.sql` in the SQL Editor. Then in **Supabase → Authentication → URL Configuration → Redirect URLs**, add `https://trainwitheuro.app/**` (with the two stars) so sign-in links can land on the invite page.
    Supabase's built-in email sender only allows a few emails an hour. For more, connect your own sender under **Authentication → Emails → SMTP Settings** (Resend, Postmark and others work). Until then, the invite link and code can be texted or DM'd from the app.
+
+8. **Weekly check-ins** (one time): run `supabase/migrations/005_checkins.sql` in the SQL Editor.
 
 Coach → Clients shows each client's week, 4-week adherence, last workout and recent pain, with anyone slipping at the top. Open a client to see **what they did** in each workout (check-in, every set, feedback, their note), or to **copy their program** to someone else or run it again from a new start date.
 

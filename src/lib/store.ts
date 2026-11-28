@@ -5,7 +5,7 @@
 
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import type {
-  Activity, ChangeLogEntry, Invite, ClientSettings, Exercise, FormCheck, Profile, Program, Session, Suggestion, Workout,
+  Activity, ChangeLogEntry, CheckIn, Invite, ClientSettings, Exercise, FormCheck, Profile, Program, Session, Suggestion, Workout,
 } from "./types";
 import { DEMO_CLIENT, DEMO_COACH, DEMO_LIBRARY, defaultSettings, demoProgram } from "./seed";
 import { uid } from "./util";
@@ -49,6 +49,13 @@ export interface Store {
   listActivities(clientId: string, since?: string): Promise<Activity[]>;
   saveActivity(a: Activity): Promise<void>;
   deleteActivity(id: string): Promise<void>;
+
+  /* weekly check-ins */
+  listCheckins(f?: { clientId?: string; since?: string }): Promise<CheckIn[]>;
+  /** Client files this week's check-in (once per week). */
+  addCheckin(c: CheckIn): Promise<void>;
+  /** Coach marks it reviewed, with an optional reply the client sees. */
+  reviewCheckin(id: string, coachNote?: string): Promise<void>;
 
   /* invites */
   listInvites(): Promise<Invite[]>;
@@ -122,6 +129,7 @@ interface DemoDB {
   exercises?: Exercise[];
   activities?: Activity[];
   invites?: Invite[];
+  checkins?: CheckIn[];
 }
 
 const LS = "twe-demo-v1";
@@ -202,6 +210,20 @@ export function demoStore(): Store {
       .sort((a, b) => b.date.localeCompare(a.date) || (b.createdAt || "").localeCompare(a.createdAt || ""))),
     saveActivity: async a => { db.activities = db.activities || []; upsert(db.activities, c({ ...a, createdAt: a.createdAt || new Date().toISOString() })); return ok(); },
     deleteActivity: async id => { db.activities = (db.activities || []).filter(a => a.id !== id); return ok(); },
+
+    listCheckins: async (f = {}) => c((db.checkins || [])
+      .filter(x => (!f.clientId || x.clientId === f.clientId) && (!f.since || x.weekOf >= f.since))
+      .sort((a, b) => b.weekOf.localeCompare(a.weekOf) || b.createdAt.localeCompare(a.createdAt))),
+    addCheckin: async x => {
+      db.checkins = db.checkins || [];
+      if (db.checkins.some(y => y.clientId === x.clientId && y.weekOf === x.weekOf)) throw new Error("This week's check-in is already in.");
+      db.checkins.push(c(x)); return ok();
+    },
+    reviewCheckin: async (id, note) => {
+      const x = (db.checkins || []).find(y => y.id === id);
+      if (x) Object.assign(x, { status: "reviewed", coachNote: note || undefined, reviewedAt: new Date().toISOString() });
+      return ok();
+    },
 
     listInvites: async () => c((db.invites || []).slice().sort((a, b) => b.createdAt.localeCompare(a.createdAt))),
     createInvite: async i => {
@@ -380,6 +402,22 @@ export function cloudStore(url: string, key: string): Store {
       must(r);
     },
     deleteActivity: async id => { must(await sb.from("activities").delete().eq("id", id)); },
+
+    listCheckins: async (f = {}) => {
+      let q = sb.from("checkins").select("*").order("week_of", { ascending: false }).order("created_at", { ascending: false }).limit(400);
+      if (f.clientId) q = q.eq("client_id", f.clientId);
+      if (f.since) q = q.gte("week_of", f.since);
+      const r = await q;
+      if (r.error && /checkins/.test(r.error.message)) return []; // 005_checkins.sql not run yet
+      return must(r).map((x: any): CheckIn => ({ id: x.id, clientId: x.client_id, weekOf: x.week_of, answers: x.answers || {}, status: x.status, coachNote: x.coach_note || undefined, createdAt: x.created_at, reviewedAt: x.reviewed_at || undefined }));
+    },
+    addCheckin: async x => {
+      const r = await sb.from("checkins").insert({ id: x.id, client_id: x.clientId, week_of: x.weekOf, answers: x.answers });
+      if (r.error?.code === "23505") throw new Error("This week's check-in is already in.");
+      if (r.error && /checkins/.test(r.error.message) && /exist|schema/.test(r.error.message)) throw new Error("Check-ins aren't switched on yet. Euro needs to run supabase/migrations/005_checkins.sql.");
+      must(r);
+    },
+    reviewCheckin: async (id, note) => { must(await sb.from("checkins").update({ status: "reviewed", coach_note: note?.trim() || null, reviewed_at: new Date().toISOString() }).eq("id", id)); },
 
     listInvites: async () => {
       const r = await sb.from("invites").select("*").order("created_at", { ascending: false }).limit(200);

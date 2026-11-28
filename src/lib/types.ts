@@ -38,6 +38,10 @@ export interface ClientSettings {
   tags?: string[];
   /** Show the "Outside the gym" activity log on the client's home screen */
   trackActivities?: boolean;
+  /** Weekly check-in day, 0 = Sunday … 6 = Saturday (default Sunday) */
+  checkinDay?: number;
+  /** Turn the weekly check-in off for this client */
+  checkinsOff?: boolean;
 }
 
 /** One prescribed exercise inside a workout. */
@@ -254,4 +258,29 @@ export interface Invite {
   createdAt: string;
   acceptedBy?: string;
   acceptedAt?: string;
+}
+
+/** Weekly check-in answers. Scales are 1 (bad) – 5 (great), except stress: 1 calm – 5 very stressed. */
+export interface CheckInAnswers {
+  weight?: number;        // client's units
+  sleep?: number;
+  energy?: number;
+  stress?: number;
+  recovery?: number;
+  nutrition?: number;
+  wins?: string;
+  hard?: string;
+  note?: string;
+}
+
+export interface CheckIn {
+  id: string;
+  clientId: string;
+  /** The check-in day this belongs to (YYYY-MM-DD), e.g. that week's Sunday */
+  weekOf: string;
+  answers: CheckInAnswers;
+  status: "new" | "reviewed";
+  coachNote?: string;
+  createdAt: string;
+  reviewedAt?: string;
 }

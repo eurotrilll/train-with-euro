@@ -5,6 +5,7 @@ import { store } from "../../lib/store";
 import { fmtDate, programPos, workoutDate } from "../../lib/util";
 import { Empty, Err, Loading, useLoad } from "../common";
 import ActivityCard from "./Activities";
+import WeeklyCheckin from "./CheckIn";
 
 export default function ClientHome({ me }: { me: Profile }) {
   const { data, error } = useLoad(async () => {
@@ -18,7 +19,7 @@ export default function ClientHome({ me }: { me: Profile }) {
   if (error) return <Err msg={error} />;
   if (!data) return <Loading />;
   const program = data.programs[data.programs.length - 1];
-  if (!program) return <><Empty>Euro hasn't added your program yet. Check back soon.</Empty><ActivityCard me={me} settings={data.settings} /></>;
+  if (!program) return <><WeeklyCheckin me={me} settings={data.settings} workoutsDone={0} workoutsDue={0} /><Empty>Euro hasn't added your program yet. Check back soon.</Empty><ActivityCard me={me} settings={data.settings} /></>;
 
   const today = new Date(); today.setHours(0, 0, 0, 0);
   const pos = programPos(program.startDate, program.weeks, today);
@@ -37,6 +38,13 @@ export default function ClientHome({ me }: { me: Profile }) {
         <h1>Hi {me.name.split(" ")[0]}</h1>
         <p className="mute" style={{ margin: "6px 0 0" }}>{pos ? `Week ${pos.week} of ${program.weeks}` : today < workoutDate(program.startDate, 1, 1) ? `Starts ${fmtDate(workoutDate(program.startDate, 1, 1))}` : "Program finished"}</p>
       </div>
+
+      {(() => {
+        // workouts in the 7 days ending today, for the check-in summary
+        const wkFrom = new Date(today); wkFrom.setDate(wkFrom.getDate() - 6);
+        const inWk = ws.filter(w => { const d = workoutDate(program.startDate, w.week, w.day); return d >= wkFrom && d <= today; });
+        return <WeeklyCheckin me={me} settings={data.settings} workoutsDone={inWk.filter(w => sessOf(w)?.done).length} workoutsDue={inWk.length} />;
+      })()}
 
       {(todays || next) && (() => {
         const w = todays && !sessOf(todays)?.done ? todays : next;

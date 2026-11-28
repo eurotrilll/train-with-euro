@@ -12,6 +12,7 @@ const I = {
   book: "M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3zM5 17a3 3 0 0 1 3-3h11",
   cal: "M4 6h16v14H4zM4 10h16M8 3v5M16 3v5",
   clock: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 7v5l3 2",
+  check: "M5 4h14v16H5zM9 9l2 2 4-4M9 15h6",
   menu: "M4 7h16M4 12h16M4 17h16",
   close: "M6 6l12 12M18 6 6 18",
   out: "M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10",
@@ -36,14 +37,16 @@ export default function CoachShell({ me, onSignOut, children }: { me: Profile; o
   }, [open]);
   // badge counts, refreshed whenever the coach moves between sections
   const { data: counts, reload } = useLoad(async () => {
-    const [pending, forms] = await Promise.all([store.listSuggestions({ status: "pending" }), store.listFormChecks()]);
-    return { approvals: pending.length, forms: forms.filter(f => f.status === "new").length };
+    const [pending, forms, checkins] = await Promise.all([
+      store.listSuggestions({ status: "pending" }), store.listFormChecks(), store.listCheckins().catch(() => []),
+    ]);
+    return { approvals: pending.length, forms: forms.filter(f => f.status === "new").length, checkins: checkins.filter(c => c.status === "new").length };
   }, [loc.pathname, loc.key]);
   useEffect(() => {
     window.addEventListener(COUNTS_EVENT, reload);
     return () => window.removeEventListener(COUNTS_EVENT, reload);
   }, [reload]);
-  const total = (counts?.approvals || 0) + (counts?.forms || 0);
+  const total = (counts?.approvals || 0) + (counts?.forms || 0) + (counts?.checkins || 0);
 
   const item = (to: string, icon: string, label: string, count?: number, end = false) => (
     <NavLink to={to} end={end} className={({ isActive }) => (isActive ? "on" : undefined)}>
@@ -71,6 +74,7 @@ export default function CoachShell({ me, onSignOut, children }: { me: Profile; o
           {item("/", I.inbox, "Approvals", counts?.approvals, true)}
           {item("/coach/clients", I.people, "Clients")}
           {item("/coach/form", I.video, "Form checks", counts?.forms)}
+          {item("/coach/checkins", I.check, "Check-ins", counts?.checkins)}
           <div className="grp">Library</div>
           {item("/coach/library", I.book, "Exercises")}
           {item("/coach/programs", I.cal, "Programs")}
