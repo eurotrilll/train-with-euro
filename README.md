@@ -40,9 +40,9 @@ With no Supabase keys it runs in **demo mode**: a sample client, everything save
    - Settings → Build → **Build variables**: `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` (from Supabase → Project Settings → API), and `NODE_VERSION` = `20`. These must be *build* variables: Vite bakes them in at build time.
 4. Settings → Domains & Routes → add your custom domain.
 
-6. **Activity outside the gym** (one time): run `supabase/migrations/003_activities.sql` in the SQL Editor.
-
 5. **Exercise library** (one time): run `supabase/migrations/002_exercise_library.sql` in the SQL Editor, and create an R2 bucket named `twe-videos` (Cloudflare → R2 → Create bucket). Demo videos upload to R2 through `worker/index.ts`; only the coach can upload.
+
+6. **Activity outside the gym** (one time): run `supabase/migrations/003_activities.sql` in the SQL Editor.
 
 Coach → Clients shows each client's week, 4-week adherence, last workout and recent pain, with anyone slipping at the top. Open a client to see **what they did** in each workout (check-in, every set, feedback, their note), or to **copy their program** to someone else or run it again from a new start date.
 
