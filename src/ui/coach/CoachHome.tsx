@@ -6,6 +6,7 @@ import { approve, reject } from "../../lib/actions";
 import { describePatch } from "../../lib/engine";
 import { Empty, Err, Loading, useLoad } from "../common";
 import Library from "./Library";
+import Programs from "./Programs";
 import { refreshCounts } from "./CoachShell";
 import { adherence, type Adherence } from "../../lib/adherence";
 
@@ -14,6 +15,7 @@ const TABS = [
   { k: "clients", t: "Clients" },
   { k: "form", t: "Form checks" },
   { k: "library", t: "Exercises" },
+  { k: "programs", t: "Programs" },
   { k: "log", t: "Change log" },
 ] as const;
 
@@ -43,6 +45,7 @@ export default function CoachHome() {
       {tab === "form" && <FormChecks forms={data.forms} clients={data.clients} onChange={reload} />}
       {tab === "log" && <Log clients={data.clients} />}
       {tab === "library" && <Library />}
+      {tab === "programs" && <Programs clients={data.clients} />}
     </div>
   );
 }

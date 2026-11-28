@@ -1,0 +1,8 @@
+# Relay template "Mars · Range Over Ego 3-Day" (prog_d8364291). All 4 weeks are identical in Relay. Loads in lb.
+W1:
+  D1: Day 1 · Empty the Clip: Mini Band KB Swing → Lateral Shuffle → Clean + Front Squat 4x8+2+2 @30lb, Leg Press 4x15 @135lb, Lat Pulldown (Over) 4x6 @95lb, Goblet Deficit Curtsy Reverse Lunge 6x6 @35lb, Incline Push-Up · Chest to Bar 3x15-20 @bw, KB Walking Lunge 3x20 @20lb, Roman Chair Straight Leg Raise 3xAMRAP, DB Biceps Curl 3x10 @15lb
+  D3: Day 2 · Reload: ATG Split Squat 6x6 @25lb, Lunge Hold + Calf Raise 6x6-8 dur=20s, Trap Bar Deadlift 4x9 @145lb, BW Hand Release Push-Up 1x10 @bw + 1x9 @bw + 1x8 @bw + 1x7 @bw, Band-Assisted Pull-up 4x5, Cable Straight-Arm Pulldown 3x12 @40lb, 45° Back Extension 3x12 @25lb, DB Tuck-Up to Shins 3 sets @10lb dur=40s, Lying Psoas March · DB Over Chest 3 sets @10lb dur=40s, Single-Leg Straight Leg Raise · Back Supported 3 sets dur=40s, Alternating V-Raise 3 sets dur=40s, Active Dead Hang 2 sets dur=30s
+  D5: Day 3 · Back It Up: Deadstop KB Swing 4x8 @30lb, BB Hip Thrust 4x10 @155lb, Supported Single-Leg RDL 8x8 @35lb, DB Step-up 6x10 @15lb, Cable Glute Kickback 6x12 @15lb, Banded Frog Pump 3x20, DB Hug a Tree 2x12 @3lb, DB Zip-Up · Sumo Hold 2x12 @3lb, DB Chest Expansion · Sumo Hold 2x10 @3lb, DB Triceps Kickback 2x12 @3lb, DB Curl to Press 2x10 @3lb, Arm Circles Burnout 2 sets @2lb dur=30s, DB Side-Lying Leg Series 4x15 @3-5lb, DB Pilates Hundred 2x100 @1-2lb, DB Glute Bridge Pulses 2 sets @10-15lb dur=30s
+W2: same as W1
+W3: same as W1
+W4: same as W1

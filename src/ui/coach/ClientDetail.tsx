@@ -6,6 +6,8 @@ import { addDays, fmtDate, uid, workoutDate, ymd } from "../../lib/util";
 import { Empty, Err, Loading, useLoad } from "../common";
 import { adherence } from "../../lib/adherence";
 import { AdherenceStats, FlagTag } from "./CoachHome";
+import { assignProgram, nextMonday } from "../../lib/library";
+import { programStats, useLibrary } from "./Programs";
 
 export default function ClientDetail() {
   const { id = "" } = useParams();
@@ -37,7 +39,7 @@ export default function ClientDetail() {
           </div>
         );
       })()}
-      <Settings s={data.settings} onSaved={reload} />
+      <Settings key={JSON.stringify(data.settings)} s={data.settings} onSaved={reload} />
       <h2 style={{ marginTop: 28 }}>Program</h2>
       {program
         ? <ProgramView program={program} workouts={data.workouts.filter(w => w.programId === program.id)} sessions={data.sessions} units={data.settings.units} clientId={id} onChange={reload} />
@@ -301,39 +303,52 @@ const EXAMPLE = `{
 
 function ImportProgram({ clientId, onDone, hasProgram }: { clientId: string; onDone: () => void; hasProgram: boolean }) {
   const [open, setOpen] = useState(!hasProgram);
+  const [mode, setMode] = useState<"library" | "paste">("library");
   const [text, setText] = useState("");
+  const [slug, setSlug] = useState("");
+  const [start, setStart] = useState(nextMonday());
   const [err, setErr] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const { data: lib } = useLibrary();
+  const picked = lib?.find(x => x.slug === slug)?.p;
   const run = async () => {
-    setErr(null);
+    setErr(null); setBusy(true);
     try {
-      const j = JSON.parse(text);
-      if (!j.title || !j.startDate || !Array.isArray(j.workouts)) throw new Error("Needs title, startDate and workouts.");
-      const workouts = j.workouts.map((w: any) => {
-        if (!w.week || !w.day || !Array.isArray(w.blocks)) throw new Error("Each workout needs week, day and blocks.");
-        return {
-          week: Number(w.week), day: Number(w.day), title: String(w.title || "Workout"), minutes: Number(w.minutes || 60), note: w.note,
-          blocks: w.blocks.map((b: any) => ({
-            title: String(b.title || ""), superset: !!b.superset,
-            items: (b.items || []).map((i: any) => ({
-              equipment: "other", muscles: [], sets: 3, reps: "10", ...i, id: uid(),
-            })),
-          })),
-        };
-      });
-      const weeks = Number(j.weeks) || Math.max(...workouts.map((w: Workout) => w.week));
-      await store.createProgram({ clientId, title: j.title, startDate: j.startDate, weeks }, workouts);
-      await store.addLog({ clientId, by: "coach", text: `Added program ${j.title} (${weeks} weeks, ${workouts.length} workouts)` });
-      setText(""); setOpen(false); onDone();
-    } catch (e: any) { setErr(e?.message || String(e)); }
+      if (mode === "library") {
+        if (!picked) throw new Error("Pick a program.");
+        await assignProgram(clientId, picked, { startDate: start, setUnits: true, from: "your library" });
+      } else {
+        const j = JSON.parse(text);
+        await assignProgram(clientId, j, { startDate: j.startDate || start, setUnits: !!j.units });
+        setText("");
+      }
+      setOpen(false); onDone();
+    } catch (e: any) { setErr(e?.message || String(e)); } finally { setBusy(false); }
   };
   return (
     <div className="card flat stack" style={{ marginTop: 20 }}>
       <div className="row"><h3 className="grow">Add a program</h3><button className="link" onClick={() => setOpen(!open)}>{open ? "Hide" : "Open"}</button></div>
       {open && (<>
-        <p className="small mute" style={{ margin: 0 }}>Paste a program in this format. Claude can write it for you from any log or plan. The newest program is the one the client sees.</p>
-        <textarea style={{ minHeight: 200, fontFamily: "ui-monospace, monospace", fontSize: 12 }} value={text} onChange={e => setText(e.target.value)} placeholder={EXAMPLE} />
+        <div className="chips" role="group" aria-label="Where from">
+          <button className="chip" aria-pressed={mode === "library"} onClick={() => setMode("library")}>From your library</button>
+          <button className="chip" aria-pressed={mode === "paste"} onClick={() => setMode("paste")}>Paste</button>
+        </div>
+        {mode === "library" ? (<>
+          <label className="f">Program
+            <select value={slug} onChange={e => setSlug(e.target.value)}>
+              <option value="">{lib ? "Choose…" : "Loading…"}</option>
+              {lib?.map(({ slug: s, p }) => { const st = programStats(p); return <option key={s} value={s}>{p.title} · {st.weeks} wk · {st.perWeek}/wk</option>; })}
+            </select>
+          </label>
+          {picked?.description && <p className="small mute" style={{ margin: 0 }}>{picked.description}</p>}
+          <label className="f">Starts <input type="date" value={start} onChange={e => setStart(e.target.value)} /></label>
+          {picked?.units && <p className="small mute" style={{ margin: 0 }}>Weights are in {picked.units}; this client's units switch to match.</p>}
+        </>) : (<>
+          <p className="small mute" style={{ margin: 0 }}>Paste a program in this format. Claude can write it for you from any log or plan. The newest program is the one the client sees.</p>
+          <textarea style={{ minHeight: 200, fontFamily: "ui-monospace, monospace", fontSize: 12 }} value={text} onChange={e => setText(e.target.value)} placeholder={EXAMPLE} />
+        </>)}
         {err && <p className="small" style={{ color: "var(--warn)" }}>{err}</p>}
-        <button className="btn small" disabled={!text.trim()} onClick={run}>Add program</button>
+        <button className="btn small" disabled={busy || (mode === "paste" ? !text.trim() : !slug)} onClick={run}>{busy ? "Adding…" : "Add program"}</button>
       </>)}
     </div>
   );

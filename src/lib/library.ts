@@ -1,0 +1,64 @@
+/* Program library: the coach's saved programs (programs/*.json in the repo, built into the app),
+   plus the parser for pasted programs. Assigning one copies it to a client with a start date. */
+import type { Block, Program, Workout } from "./types";
+import { store } from "./store";
+import { uid } from "./util";
+
+export interface ProgramFile {
+  title: string;
+  startDate?: string;
+  weeks?: number;
+  units?: "kg" | "lb";
+  description?: string;
+  workouts: { week: number; day: number; title: string; minutes?: number; note?: string; blocks: Block[] }[];
+}
+
+export interface LibraryEntry { slug: string; load: () => Promise<ProgramFile> }
+
+// Vite bundles each file separately and only downloads it when the coach opens it.
+const files = import.meta.glob<ProgramFile>("/programs/*.json", { import: "default" });
+
+export const LIBRARY: LibraryEntry[] = Object.entries(files)
+  .map(([path, load]) => ({ slug: path.split("/").pop()!.replace(/\.json$/, ""), load }))
+  .sort((a, b) => a.slug.localeCompare(b.slug));
+
+/** Check a program (pasted or from the library) and turn it into workouts ready to save. */
+export function parseProgram(j: any): { title: string; startDate?: string; weeks: number; units?: "kg" | "lb"; workouts: Omit<Workout, "id" | "programId">[] } {
+  if (!j || !j.title || !Array.isArray(j.workouts)) throw new Error("Needs a title and workouts.");
+  const workouts = j.workouts.map((w: any) => {
+    if (!w.week || !w.day || !Array.isArray(w.blocks)) throw new Error("Each workout needs week, day and blocks.");
+    return {
+      week: Number(w.week), day: Number(w.day), title: String(w.title || "Workout"), minutes: Number(w.minutes || 60), note: w.note,
+      blocks: w.blocks.map((b: any) => ({
+        title: String(b.title || ""), superset: !!b.superset,
+        items: (b.items || []).map((i: any) => ({ equipment: "other", muscles: [], sets: 3, reps: "10", ...i, id: uid() })),
+      })),
+    };
+  });
+  if (!workouts.length) throw new Error("The program has no workouts.");
+  const weeks = Number(j.weeks) || Math.max(...workouts.map((w: Workout) => w.week));
+  return { title: String(j.title), startDate: j.startDate, weeks, units: j.units, workouts };
+}
+
+/** Give a program to a client: a fresh copy with its own ids, starting on `startDate`. */
+export async function assignProgram(clientId: string, src: any, opts: { startDate: string; title?: string; setUnits?: boolean; from?: string }): Promise<Program> {
+  const p = parseProgram(src);
+  const title = opts.title?.trim() || p.title;
+  if (opts.setUnits && p.units) {
+    const s = await store.getSettings(clientId);
+    if (s.units !== p.units) {
+      await store.saveSettings({ ...s, units: p.units });
+      await store.addLog({ clientId, by: "coach", text: `Settings · units ${p.units} (to match ${title})` });
+    }
+  }
+  const prog = await store.createProgram({ clientId, title, startDate: opts.startDate, weeks: p.weeks }, p.workouts);
+  await store.addLog({ clientId, by: "coach", text: `Added program ${title} (${p.weeks} weeks, ${p.workouts.length} workouts, starts ${opts.startDate})${opts.from ? " from " + opts.from : ""}` });
+  return prog;
+}
+
+/** Next Monday (or today if it's Monday), as YYYY-MM-DD. */
+export function nextMonday(from = new Date()): string {
+  const d = new Date(from); d.setHours(0, 0, 0, 0);
+  d.setDate(d.getDate() + ((8 - d.getDay()) % 7));
+  return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+}

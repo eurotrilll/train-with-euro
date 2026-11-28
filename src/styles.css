@@ -206,3 +206,4 @@ input[type="search"] { width: 100%; }
   .members { display: none; }
   .members-cards { display: block; }
 }
+.wk summary { cursor: pointer; padding: 8px 0; border-top: 1px solid var(--soft); }

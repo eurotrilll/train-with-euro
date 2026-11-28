@@ -10,6 +10,7 @@ const I = {
   people: "M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM2.5 20c.6-3.6 3.2-6 6.5-6s5.9 2.4 6.5 6M16 4.3a3.5 3.5 0 0 1 0 6.4M18 14.4c2 .9 3.2 2.9 3.5 5.6",
   video: "M3 6h12v12H3zM15 10l6-3v10l-6-3",
   book: "M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3zM5 17a3 3 0 0 1 3-3h11",
+  cal: "M4 6h16v14H4zM4 10h16M8 3v5M16 3v5",
   clock: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 7v5l3 2",
   menu: "M4 7h16M4 12h16M4 17h16",
   close: "M6 6l12 12M18 6 6 18",
@@ -72,6 +73,7 @@ export default function CoachShell({ me, onSignOut, children }: { me: Profile; o
           {item("/coach/form", I.video, "Form checks", counts?.forms)}
           <div className="grp">Library</div>
           {item("/coach/library", I.book, "Exercises")}
+          {item("/coach/programs", I.cal, "Programs")}
           <div className="grp">History</div>
           {item("/coach/log", I.clock, "Change log")}
         </nav>

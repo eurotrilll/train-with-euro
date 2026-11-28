@@ -1,0 +1,82 @@
+# Relay template "Euro's Winter Hypertrophy" (prog_2efc8490). Week runs Tue → Mon. Loads in kg.
+W1:
+  D1: Lower Athletic: Push-up 1x50 @bw rpe=7, Lunge Hold + Calf Raise 4x6 @bw rpe=6 dur=30s, KB Goblet Cossack Squat 6x6 @12-16kg rpe=6, Tibialis Raise 2x20 @bw rpe=6, Pogo Hops 3x20 rpe=6, A-Skip 2 sets rpe=5 dist=20m, Lateral Hop to Stick 6x4 rpe=7, Skater Bound to Stick 6x6 rpe=8, Depth Drop Landing 3x3 rpe=6, Broad Jump 3x3 rpe=9, Sprint to Stop 4 sets rpe=8 dist=10m, 5-10-5 Shuttle 4 sets rpe=9, DB RFE Split Squat 8x8 @10-14kg rpe=7, KB One-Arm Single-Leg RDL 6x8 @16-20kg rpe=7, Nordic Hamstring Curl 3x4 rpe=8, Copenhagen Plank 4 sets rpe=7 dur=20s, Push-up 1xAMRAP @bw rpe=10
+  D2: Upper Push: Push-up 1x100 @bw rpe=7, DB Incline Bench Press 4x8-10 @14-18kg rpe=7, Box Pike Push-Up + HSPU Negative 3x6-10 rpe=8, Cable One-Arm Lateral Raise 6x15 @2.5-5kg rpe=8, Dips 3 sets @bw rpe=8 rir=1-2, DB Goblet Overhead Triceps Extension 3x12 @12-16kg rpe=8, Push-up 1xAMRAP @bw rpe=10
+  D2: Easy Run · 30 min: Easy Run (Zone 2) 1 set rpe=3-4 dur=1800s
+  D3: Upper Pull: Band Pull-Apart 2x15 rpe=5, Thread the Needle 2x5, Band External Rotation 4x12, Scapular Pull-up 2x8, Pull-up (Over) 2x3 rpe=5, Pull-up (Over) 4 sets @bw rpe=8 rir=1, DB One-Arm Row 8x10 @18-22kg rpe=7, KB One-Arm High Pull 6x8 @16-20kg rpe=8, DB Reverse Fly 3x15 @4-6kg rpe=8, EZ Bar Biceps Curl 3x12 @18-22kg rpe=8, Passive Hang 1 set rpe=10 dur=max
+  D4: Lower Hypertrophy: Push-up 1x50 @bw rpe=7, ATG Split Squat 6x8 @4-6kg rpe=6, Deep Goblet Squat Hold 2 sets @16-20kg rpe=6 dur=45s, V-Squat Machine (Hammer Strength MTS) 4x8-10 @70-75kg rpe=8, BB Hip Thrust 4x10 @60-85kg rpe=8, Zercher Lunge 6x5-6 @20-25kg rpe=8, Seated Leg Extension 3x15 rpe=8-9, Leg Curl 3x12 rpe=8-9, Standing Calf Raise 4x12 rpe=8, Push-up 1xAMRAP @bw rpe=10
+  D4: Speed Run · 4 × 400 m: Easy Jog Warm-Up / Cooldown 1 set dur=300s, Strides 2 sets dur=20s, 400 m Repeats 4 sets rpe=7-8 dist=400m, Easy Jog Warm-Up / Cooldown 1 set dur=300s
+  D5: Full-Body Power: Depth Drop Push-Up 3x5 rpe=8, Pogo Hops 3 sets rpe=6 dur=20s, BW Box Jump 4x4 rpe=7, Skater Bound to Stick 6x5 rpe=8, MB Rotational Hip Throw 8x5 @3-5kg rpe=8, KB Swing 5x10 @24-28kg rpe=8, KB One-Arm Clean to Press 8x5 @16-20kg rpe=8, 10 Push-Ups + 10 KB Swings 1 set @24kg rpe=9
+  D6: Arms & Weak Points: Push-up 1x100 @bw rpe=7, EZ Bar Preacher Curl 3x12 @18-22kg rpe=8, Cable Triceps Pushdown 3x12 @14-18kg rpe=8, DB Hammer Curl (Parallel) 3x12 @8-12kg rpe=8, Diamond Push-up 3x10 rpe=8, DB Lateral Raise 3x15 @4-6kg rpe=8, Hip Airplane 6x5 rpe=6, Copenhagen Plank 6 sets rpe=7 dur=20s, Push-up 1xAMRAP @bw rpe=10
+  D6: Long Run · 45 min: Easy Run (Zone 2) 1 set rpe=3-4 dur=2700s
+  D7: Front Split · Hips + Ankles: Knee-Over-Toe Ankle Rock 4x15, Tibialis Raise 2x20, Half-Kneeling Hip Flexor Stretch 6 sets dur=45s, Couch Stretch 4 sets dur=60s, Half Split Stretch 6 sets dur=45s, Front Split Hold on Blocks 6 sets dur=45s, Split Squat Iso Hold 4 sets @4-6kg rpe=6 dur=30s, Front Split Gap Measurement 2 sets, Hip Airplane 4x5
+W2:
+  D1 = W1
+  D2: Upper Push = W1
+  D3: Upper Pull = W1
+  D3: Easy Run · 35 min: Easy Run (Zone 2) 1 set rpe=3-4 dur=2100s
+  D4 = W1
+  D5 = W1
+  D6: Arms & Weak Points = W1
+  D6: Long Run · 50 min: Easy Run (Zone 2) 1 set rpe=3-4 dur=3000s
+  D7 = W1
+W3:
+  D1: Lower Athletic: Push-up 1x50 @bw rpe=7, Lunge Hold + Calf Raise 6x6 @bw rpe=6 dur=30s, KB Goblet Cossack Squat 6x6 @12-16kg rpe=6, Tibialis Raise 2x20 @bw rpe=6, Pogo Hops 3x20 rpe=6, A-Skip 2 sets rpe=5 dist=20m, Lateral Hop to Stick 6x4 rpe=7, Skater Bound to Stick 6x6 rpe=8, Depth Drop Landing 3x3 rpe=6, Broad Jump 3x3 rpe=9, Sprint to Stop 4 sets rpe=8 dist=10m, 5-10-5 Shuttle 4 sets rpe=9, DB RFE Split Squat 8x8 @10-14kg rpe=7, KB One-Arm Single-Leg RDL 6x8 @16-20kg rpe=7, Nordic Hamstring Curl 3x4 rpe=8, Copenhagen Plank 4 sets rpe=7 dur=20s, Push-up 1xAMRAP @bw rpe=10
+  D2: Upper Push: Push-up 1x100 @bw rpe=7, DB Incline Bench Press 4x8-10 @14-18kg rpe=7, Box Pike Push-Up + HSPU Negative 3x6-10 rpe=8, Cable One-Arm Lateral Raise 8x15 @2.5-5kg rpe=8, Dips 3 sets @bw rpe=8 rir=1-2, DB Goblet Overhead Triceps Extension 3x12 @12-16kg rpe=8, Push-up 1xAMRAP @bw rpe=10
+  D3 = W2
+  D4 = W1
+  D5: Power + Arms: Depth Drop Push-Up 3x5 rpe=8, Pogo Hops 3 sets rpe=6 dur=20s, BW Box Jump 4x4 rpe=7, Skater Bound to Stick 6x5 rpe=8, MB Rotational Hip Throw 8x5 @3-5kg rpe=8, KB Swing 5x10 @24-28kg rpe=8, KB One-Arm Clean to Press 8x5 @16-20kg rpe=8, EZ Bar Preacher Curl 3x12 @18-22kg rpe=8, Cable Triceps Pushdown 3x12 @14-18kg rpe=8, DB Hammer Curl (Parallel) 3x12 @8-12kg rpe=8, Diamond Push-up 3x10 rpe=8, DB Lateral Raise 3x15 @4-6kg rpe=8, 10 Push-Ups + 10 KB Swings 1 set @24kg rpe=9
+  D6: Weak Points: Push-up 1x100 @bw rpe=7, Hip Airplane 6x5 rpe=6, Copenhagen Plank 6 sets rpe=7 dur=20s, Push-up 1xAMRAP @bw rpe=10
+  D6: Long Run · 50 min = W2
+  D7: Rest Day · optional front split at home: Knee-Over-Toe Ankle Rock 4x15, Couch Stretch 4 sets dur=60s, Half Split Stretch 6 sets dur=45s, Front Split Hold on Blocks 6 sets dur=45s, Hip Airplane 4x5
+W4:
+  D1: Lower Athletic + Front Split: Knee-Over-Toe Ankle Rock 2x15 rpe=4, Half-Kneeling Hip Flexor Stretch 4 sets dur=45s, Half Split Stretch 4 sets dur=45s, Front Split Hold on Blocks 4 sets dur=45s, Front Split Gap Measurement 2 sets, Push-up 1x50 @bw rpe=7, Lunge Hold + Calf Raise 6x6 @bw rpe=6 dur=30s, KB Goblet Cossack Squat 6x6 @12-16kg rpe=6, Tibialis Raise 2x20 @bw rpe=6, Pogo Hops 3x20 rpe=6, A-Skip 2 sets rpe=5 dist=20m, Lateral Hop to Stick 6x4 rpe=7, Skater Bound to Stick 6x6 rpe=8, Depth Drop Landing 3x3 rpe=6, Broad Jump 3x3 rpe=9, Sprint to Stop 4 sets rpe=8 dist=10m, 5-10-5 Shuttle 4 sets rpe=9, DB RFE Split Squat 8x8 @10-14kg rpe=7, KB One-Arm Single-Leg RDL 6x8 @16-20kg rpe=7, Nordic Hamstring Curl 3x4 rpe=8, Copenhagen Plank 4 sets rpe=7 dur=20s, Push-up 1xAMRAP @bw rpe=10
+  D2 = W3
+  D3 = W2
+  D4: Lower Hypertrophy = W1
+  D5 = W3
+  D6 = W3
+  D7 = W3
+W5:
+  D1 = W4
+  D2: Upper Push · Part 2: Push-up 1x100 @bw rpe=7, DB Incline Bench Press 4x6-8 @16-20kg rpe=8, Box Pike Push-Up + HSPU Negative 3x6-10 rpe=8, Seated Machine Lateral Raise 1x10 @34.5kg rpe=8 + 1x5 @29.5kg + 1x10 @34.5kg rpe=8 + 1x5 @29.5kg + 1x10 @34.5kg rpe=8 + 1x5 @29.5kg + 1x10 @34.5kg rpe=8 + 1x5 @29.5kg, Dips 4x6-10 rpe=8, DB Goblet Overhead Triceps Extension 3x12 @12-16kg rpe=8, Push-up 1xAMRAP @bw rpe=10
+  D2: Speed Run · 4 × 400 m: Easy Jog Warm-Up / Cooldown 1 set dur=300s, Strides 2 sets dur=20s, 400 m Repeats 4 sets rpe=7-8 dist=400m, Easy Jog Warm-Up / Cooldown 1 set dur=300s
+  D3: Upper Pull · Part 2: Band Pull-Apart 2x15 rpe=5, Thread the Needle 2x5, Band External Rotation 4x12, Scapular Pull-up 2x8, Pull-up (Over) 2x3 rpe=5, Pull-up (Over) 4x5-8 @bw+12.5kg rpe=8, DB One-Arm Row 8x8-10 @18-22kg rpe=7, KB One-Arm High Pull 6x8 @16-20kg rpe=8, DB Reverse Fly 3x15 @4-6kg rpe=8, EZ Bar Biceps Curl 3x12 @18-22kg rpe=8, Passive Hang 1 set rpe=10 dur=max
+  D3: Easy Run · 40 min: Easy Run (Zone 2) 1 set rpe=3-4 dur=2400s
+  D4: Lower Hypertrophy · Part 2: Push-up 1x50 @bw rpe=7, ATG Split Squat 6x8 @20-24kg rpe=6, Deep Goblet Squat Hold 2 sets @16-20kg rpe=6 dur=45s, V-Squat Machine (Hammer Strength MTS) 4x6-8 @90-100kg rpe=8-9, BB Hip Thrust 4x8 @80-100kg rpe=8, Zercher Lunge 6x6-8 @25kg rpe=8, Seated Leg Extension 3x15 rpe=8-9, Leg Curl 3x12 rpe=8-9, Standing Calf Raise 4x10 @35-45kg rpe=8, Push-up 1xAMRAP @bw rpe=10
+  D4: Speed Run · 4 × 400 m = W1
+  D5: Power + Arms · Part 2: Depth Drop Push-Up 3x5 rpe=8, Pogo Hops 3 sets rpe=6 dur=20s, BW Box Jump 4x3 rpe=7, Skater Bound to Stick 6x5 rpe=8, MB Rotational Hip Throw 8x5 @3-5kg rpe=8, KB Swing 5x10 @28-32kg rpe=8, KB One-Arm Clean to Press 8x5 @16-20kg rpe=8, EZ Bar Preacher Curl 3x12 @18-22kg rpe=8, Cable Triceps Pushdown 3x12 @14-18kg rpe=8, DB Hammer Curl (Parallel) 3x12 @8-12kg rpe=8, Diamond Push-up 3x10 rpe=8, Seated Machine Lateral Raise 1x10 @34.5kg rpe=8 + 1x5 @29.5kg + 1x10 @34.5kg rpe=8 + 1x5 @29.5kg + 1x10 @34.5kg rpe=8 + 1x5 @29.5kg, 10 Push-Ups + 10 KB Swings 1 set @24kg rpe=9
+  D6: Weak Points = W3
+  D6: Long Run · 55 min: Easy Run (Zone 2) 1 set rpe=3-4 dur=3300s
+  D7 = W3
+W6:
+  D1 = W4
+  D2: Upper Push · Part 2: Push-up 1x100 @bw rpe=7, DB Incline Bench Press 4x6-8 @16-20kg rpe=8, Straddle-Sit Single-Arm DB Press 1x6-8 @12.5kg rpe=8 + 1x6-8 @12.5kg rpe=7 + 1x6-8 @12.5kg rpe=8 + 1x6-8 @12.5kg rpe=7 + 1x6-8 @12.5kg rpe=8 + 1x6-8 @12.5kg rpe=7 + 1x6-8 @12.5kg rpe=8, Seated Machine Lateral Raise 1x10 @34.5kg rpe=8 + 1x5 @29.5kg + 1x10 @34.5kg rpe=8 + 1x5 @29.5kg + 1x10 @34.5kg rpe=8 + 1x5 @29.5kg + 1x10 @34.5kg rpe=8 + 1x5 @29.5kg, Dips 4x6-10 rpe=8, DB Goblet Overhead Triceps Extension 3x12 @12-16kg rpe=8, Push-up 1xAMRAP @bw rpe=10
+  D3: Easy Run · 40 min = W5
+  D4: Lower Hypertrophy · Part 2 = W5
+  D4: Speed Run · 5 × 400 m: Easy Jog Warm-Up / Cooldown 1 set dur=300s, Strides 2 sets dur=20s, 400 m Repeats 5 sets rpe=7-8 dist=400m, Easy Jog Warm-Up / Cooldown 1 set dur=300s
+  D5 = W5
+  D6: Weak Points = W3
+  D6: Long Run · 60 min: Easy Run (Zone 2) 1 set rpe=3-4 dur=3600s
+  D7: Upper Pull · Part 2: Lying Band Pull-Over 1x10, Wrist Rocks 1x10, Thread the Needle 2x5, Puppy Pose 2 sets dur=30s, Bench Lat Stretch 2 sets dur=30s, Band Pass-Through 2x10, Scapular Pull-up 2x8, Pull-up (Over) 2x3 rpe=5, Pull-up (Over) 4x5-8 @bw+12.5kg rpe=8, DB One-Arm Row 8x8-10 @18-22kg rpe=7, KB One-Arm High Pull 6x8 @16-20kg rpe=8, DB Reverse Fly 3x15 @4-6kg rpe=8, EZ Bar Biceps Curl 3x12 @18-22kg rpe=8, Passive Hang 1 set rpe=10 dur=max
+W7:
+  D1 = W4
+  D2: Upper Push · Peak: Push-up 1x100 @bw rpe=7, DB Incline Bench Press 4x6-8 @16-20kg rpe=8-9, Straddle-Sit Single-Arm DB Press 1x6-8 @12.5kg rpe=8 + 1x6-8 @12.5kg rpe=7 + 1x6-8 @12.5kg rpe=8 + 1x6-8 @12.5kg rpe=7 + 1x6-8 @12.5kg rpe=8 + 1x6-8 @12.5kg rpe=7 + 1x6-8 @12.5kg rpe=8, Cable One-Arm Lateral Raise 8x15 @2.5-5kg rpe=8, Dips 4x6-10 rpe=8-9, DB Goblet Overhead Triceps Extension 3x12 @12-16kg rpe=8, Push-up 1xAMRAP @bw rpe=10
+  D2: Easy Run · 45 min: Easy Run (Zone 2) 1 set rpe=3-4 dur=2700s
+  D3: Rest Day · optional front split at home: Knee-Over-Toe Ankle Rock 4x15, Couch Stretch 4 sets dur=60s, Half Split Stretch 6 sets dur=45s, Front Split Hold on Blocks 6 sets dur=45s, Hip Airplane 4x5
+  D4: Lower Hypertrophy · Part 2 = W5
+  D4: Speed Run · 6 × 400 m: Easy Jog Warm-Up / Cooldown 1 set dur=300s, Strides 2 sets dur=20s, 400 m Repeats 6 sets rpe=7-8 dist=400m, Easy Jog Warm-Up / Cooldown 1 set dur=300s
+  D5: Power + Arms · Part 2: Depth Drop Push-Up 3x5 rpe=8, Pogo Hops 3 sets rpe=6 dur=20s, BW Box Jump 4x3 rpe=7, Skater Bound to Stick 6x5 rpe=8, MB Rotational Hip Throw 8x5 @3-5kg rpe=8, KB Swing 5x10 @28-32kg rpe=8, KB One-Arm Clean to Press 8x5 @16-20kg rpe=8, EZ Bar Preacher Curl 3x12 @18-22kg rpe=8, Cable Triceps Pushdown 3x12 @14-18kg rpe=8, DB Hammer Curl (Parallel) 3x12 @8-12kg rpe=8, Diamond Push-up 3x10 rpe=8, DB Lateral Raise 3x15 @4-6kg rpe=8, 10 Push-Ups + 10 KB Swings 1 set @24kg rpe=9
+  D6 = W6
+  D7 = W6
+W8:
+  D1 = W4
+  D2: Upper Push · Deload: Push-up 1x100 @bw rpe=7, DB Incline Bench Press 3x8 @16-20kg rpe=7, Straddle-Sit Single-Arm DB Press 6x6 @12.5kg rpe=7, Cable One-Arm Lateral Raise 8x15 @2.5-5kg rpe=8, Dips 3x8 @bw+12kg rpe=7, DB Goblet Overhead Triceps Extension 3x12 @12-16kg rpe=8, Push-up 1xAMRAP @bw rpe=10
+  D2: Easy Run · 35 min: Easy Run (Zone 2) 1 set rpe=3-4 dur=2100s
+  D3 = W7
+  D4: Lower Hypertrophy · Deload: Push-up 1x50 @bw rpe=7, ATG Split Squat 6x8 @20-24kg rpe=6, Deep Goblet Squat Hold 2 sets @16-20kg dur=45s, V-Squat Machine (Hammer Strength MTS) 3x8 @90-100kg rpe=8, BB Hip Thrust 3x8 @80-100kg rpe=7, Zercher Lunge 6x6-8 @25-30kg rpe=8, Seated Leg Extension 3x15 rpe=8, Leg Curl 3x12 rpe=8, Standing Calf Raise 4x10 @35-45kg rpe=8, Push-up 1xAMRAP @bw rpe=10
+  D4: Speed Run · 4 × 400 m Retest: Easy Jog Warm-Up / Cooldown 1 set dur=300s, Strides 2 sets dur=20s, 400 m Repeats 4 sets rpe=9 dist=400m, Easy Jog Warm-Up / Cooldown 1 set dur=300s
+  D5 = W7
+  D6: Weak Points = W3
+  D6: Long Run · 45 min: Easy Run (Zone 2) 1 set rpe=3-4 dur=2700s
+  D7: Upper Pull · Deload + Final Retest: Lying Band Pull-Over 1x10, Wrist Rocks 1x10, Thread the Needle 2x5, Puppy Pose 2 sets dur=30s, Bench Lat Stretch 2 sets dur=30s, Band Pass-Through 2x10, Scapular Pull-up 2x8, Pull-up (Over) 2x3 rpe=5, Pull-up (Over) 3x5 @bw+12.5kg rpe=7, DB One-Arm Row 8x8-10 @18-22kg rpe=7, KB One-Arm High Pull 6x8 @16-20kg rpe=8, DB Reverse Fly 3x15 @4-6kg rpe=8, EZ Bar Biceps Curl 3x12 @18-22kg rpe=8, Passive Hang 1 set rpe=10 dur=max
