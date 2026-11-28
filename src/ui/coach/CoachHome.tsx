@@ -5,11 +5,13 @@ import { store } from "../../lib/store";
 import { approve, reject } from "../../lib/actions";
 import { describePatch } from "../../lib/engine";
 import { Empty, Err, Loading, useLoad } from "../common";
+import Library from "./Library";
 
 const TABS = [
   { k: "approvals", t: "Approvals" },
   { k: "clients", t: "Clients" },
   { k: "form", t: "Form checks" },
+  { k: "library", t: "Library" },
   { k: "log", t: "Change log" },
 ] as const;
 
@@ -44,6 +46,7 @@ export default function CoachHome() {
       {tab === "clients" && <Clients clients={data.clients} />}
       {tab === "form" && <FormChecks forms={data.forms} clients={data.clients} onChange={reload} />}
       {tab === "log" && <Log clients={data.clients} />}
+      {tab === "library" && <Library />}
     </div>
   );
 }

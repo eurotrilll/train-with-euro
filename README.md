@@ -36,6 +36,8 @@ With no Supabase keys it runs in **demo mode**: a sample client, everything save
    - Settings → Build → **Build variables**: `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` (from Supabase → Project Settings → API), and `NODE_VERSION` = `20`. These must be *build* variables: Vite bakes them in at build time.
 4. Settings → Domains & Routes → add your custom domain.
 
+5. **Exercise library** (one time): run `supabase/migrations/002_exercise_library.sql` in the SQL Editor, and create an R2 bucket named `twe-videos` (Cloudflare → R2 → Create bucket). Demo videos upload to R2 through `worker/index.ts`; only the coach can upload.
+
 Clients sign in with a link sent to their email. They appear under **Coach → Clients**; open one and paste their program under **Add a program**.
 
 ## Program format
@@ -50,6 +52,8 @@ Programs are JSON so Claude can write them from any log or plan. See the example
 - `src/lib/actions.ts`: start/finish session, approve/decline
 - `src/lib/store.ts`: Supabase + demo storage
 - `src/ui/client/*`, `src/ui/coach/*`: screens
+- `worker/index.ts`: video API (upload / stream / delete, backed by R2)
+- `src/ui/coach/Library.tsx`, `src/ui/ExerciseDemo.tsx`, `src/ui/MuscleMap.tsx`: exercise library, client demo view, anatomical muscle map
 - `supabase/migrations/001_init.sql`: tables and row-level security (clients only see their own data)
 
 ## Next up

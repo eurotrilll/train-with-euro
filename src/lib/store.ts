@@ -5,9 +5,9 @@
 
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import type {
-  ChangeLogEntry, ClientSettings, FormCheck, Profile, Program, Session, Suggestion, Workout,
+  ChangeLogEntry, ClientSettings, Exercise, FormCheck, Profile, Program, Session, Suggestion, Workout,
 } from "./types";
-import { DEMO_CLIENT, DEMO_COACH, defaultSettings, demoProgram } from "./seed";
+import { DEMO_CLIENT, DEMO_COACH, DEMO_LIBRARY, defaultSettings, demoProgram } from "./seed";
 import { uid } from "./util";
 
 export interface Store {
@@ -43,7 +43,28 @@ export interface Store {
   addFormCheck(fc: FormCheck): Promise<void>;
   listFormChecks(clientId?: string): Promise<FormCheck[]>;
   updateFormCheck(fc: FormCheck): Promise<void>;
+
+  listExercises(): Promise<Exercise[]>;
+  saveExercise(e: Exercise): Promise<Exercise>;
+  deleteExercise(id: string): Promise<void>;
+  /** Upload a demo video; returns its storage key. Coach only. */
+  uploadVideo(file: File, onProgress?: (pct: number) => void): Promise<string>;
+  deleteVideo(key: string): Promise<void>;
 }
+
+/** Where a library video plays from */
+export const videoSrc = (key: string) => `/api/videos/${key}`;
+
+/** YouTube link → privacy-friendly embed that loops, muted, inline. */
+export function youtubeEmbed(url: string): string | null {
+  const m = url.match(/(?:youtu\.be\/|youtube\.com\/(?:shorts\/|embed\/|watch\?(?:.*&)?v=))([A-Za-z0-9_-]{11})/);
+  if (!m) return null;
+  const id = m[1];
+  return `https://www.youtube-nocookie.com/embed/${id}?playlist=${id}&loop=1&mute=1&playsinline=1&rel=0&modestbranding=1`;
+}
+
+/** Library lookup by exercise name (case/space-insensitive) */
+export const exKey = (name: string) => name.trim().toLowerCase().replace(/\s+/g, " ");
 
 /* ---------- demo store ---------- */
 
@@ -57,6 +78,7 @@ interface DemoDB {
   suggestions: Suggestion[];
   log: ChangeLogEntry[];
   formChecks: FormCheck[];
+  exercises?: Exercise[];
 }
 
 const LS = "twe-demo-v1";
@@ -68,6 +90,7 @@ function seedDB(): DemoDB {
     profiles: [DEMO_COACH, DEMO_CLIENT],
     settings: { [DEMO_CLIENT.id]: defaultSettings(DEMO_CLIENT.id) },
     programs: [program], workouts, sessions: [], suggestions: [], log: [], formChecks: [],
+    exercises: DEMO_LIBRARY,
   };
 }
 
@@ -130,6 +153,18 @@ export function demoStore(): Store {
     addFormCheck: async fc => { db.formChecks.push(c(fc)); return ok(); },
     listFormChecks: async cid => c(db.formChecks.filter(f => !cid || f.clientId === cid).sort((a, b) => b.createdAt.localeCompare(a.createdAt))),
     updateFormCheck: async fc => { upsert(db.formChecks, c(fc)); return ok(); },
+
+    listExercises: async () => c((db.exercises || (db.exercises = DEMO_LIBRARY)).slice().sort((a, b) => a.name.localeCompare(b.name))),
+    saveExercise: async e => {
+      db.exercises = db.exercises || [];
+      const dupe = db.exercises.find(x => x.id !== e.id && exKey(x.name) === exKey(e.name));
+      if (dupe) throw new Error(`"${dupe.name}" is already in your library.`);
+      const out = { ...c(e), id: e.id || uid() };
+      upsert(db.exercises, out); await ok(); return c(out);
+    },
+    deleteExercise: async id => { db.exercises = (db.exercises || []).filter(e => e.id !== id); return ok(); },
+    uploadVideo: async () => { throw new Error("Video uploads work on the live app, not in demo mode."); },
+    deleteVideo: async () => {},
   };
 }
 
@@ -151,6 +186,13 @@ export function cloudStore(url: string, key: string): Store {
   const toSugg = (r: any): Suggestion => ({ id: r.id, clientId: r.client_id, createdAt: r.created_at, kind: r.kind, summary: r.summary, reason: r.reason, patches: r.patches || [], status: r.status, autoApplied: r.auto_applied, decidedAt: r.decided_at || undefined });
   const toLog = (r: any): ChangeLogEntry => ({ id: r.id, clientId: r.client_id, at: r.at, by: r.by, text: r.text });
   const toFC = (r: any): FormCheck => ({ id: r.id, clientId: r.client_id, sessionId: r.session_id, rxId: r.rx_id, exercise: r.exercise, frames: r.frames || [], note: r.note, status: r.status, coachNote: r.coach_note || undefined, createdAt: r.created_at });
+
+  const toEx = (r: any): Exercise => ({ id: r.id, name: r.name, primary: r.primary_muscles || [], secondary: r.secondary_muscles || [], equipment: r.equipment, cues: r.cues || "", videoKey: r.video_key || undefined, youtubeUrl: r.youtube_url || undefined, tags: r.tags || [] });
+  const authHeaders = async () => {
+    const { data } = await sb.auth.getSession();
+    if (!data.session) throw new Error("Please sign in again.");
+    return { authorization: `Bearer ${data.session.access_token}`, apikey: key };
+  };
 
   const clientOf = async (workoutProgramId: string) => {
     const r = must(await sb.from("programs").select("client_id").eq("id", workoutProgramId).single()) as any;
@@ -234,6 +276,42 @@ export function cloudStore(url: string, key: string): Store {
       return must(await q).map(toFC);
     },
     updateFormCheck: async fc => { must(await sb.from("form_checks").update({ status: fc.status, coach_note: fc.coachNote ?? null }).eq("id", fc.id)); },
+
+    listExercises: async () => must(await sb.from("exercises").select("*").order("name")).map(toEx),
+    saveExercise: async e => {
+      const row = { name: e.name.trim(), primary_muscles: e.primary, secondary_muscles: e.secondary, equipment: e.equipment, cues: e.cues, video_key: e.videoKey ?? null, youtube_url: e.youtubeUrl ?? null, tags: e.tags, updated_at: new Date().toISOString() };
+      const r = e.id
+        ? await sb.from("exercises").update(row).eq("id", e.id).select().single()
+        : await sb.from("exercises").insert(row).select().single();
+      if (r.error?.code === "23505") throw new Error(`"${e.name.trim()}" is already in your library.`);
+      return toEx(must(r));
+    },
+    deleteExercise: async id => { must(await sb.from("exercises").delete().eq("id", id)); },
+    uploadVideo: async (file, onProgress) => {
+      const headers = await authHeaders();
+      const ext = file.name.split(".").pop()?.toLowerCase();
+      const type = file.type || (ext === "mov" ? "video/quicktime" : ext === "webm" ? "video/webm" : "video/mp4");
+      return new Promise<string>((resolve, reject) => {
+        const x = new XMLHttpRequest();
+        x.open("POST", "/api/videos");
+        x.setRequestHeader("authorization", headers.authorization);
+        x.setRequestHeader("apikey", headers.apikey);
+        x.setRequestHeader("content-type", type);
+        x.upload.onprogress = ev => { if (ev.lengthComputable && onProgress) onProgress(Math.round((ev.loaded / ev.total) * 100)); };
+        x.onload = () => {
+          let body: any = {};
+          try { body = JSON.parse(x.responseText); } catch { /* not JSON */ }
+          if (x.status >= 200 && x.status < 300 && body.key) resolve(body.key);
+          else reject(new Error(body.error || `Upload failed (${x.status}). Check your connection and try again.`));
+        };
+        x.onerror = () => reject(new Error("Upload failed. Check your connection and try again."));
+        x.send(file);
+      });
+    },
+    deleteVideo: async k => {
+      const headers = await authHeaders();
+      await fetch(videoSrc(k), { method: "DELETE", headers }).catch(() => undefined);
+    },
   };
 }
 

@@ -190,3 +190,20 @@ export interface FormCheck {
   coachNote?: string;
   createdAt: string;
 }
+
+/** One move in Euro's exercise library: demo video, plain-language cues, muscle map. */
+export interface Exercise {
+  id: string;
+  name: string;
+  /** Doing most of the work (red on the muscle map) */
+  primary: Muscle[];
+  /** Helping or holding position (light red) */
+  secondary: Muscle[];
+  equipment: Equipment;
+  /** One cue per line, plain words */
+  cues: string;
+  /** Uploaded demo video, served from /api/videos/<videoKey> */
+  videoKey?: string;
+  youtubeUrl?: string;
+  tags: string[];
+}

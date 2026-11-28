@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import type {
-  ClientSettings, MuscleFeedback, Profile, Readiness, Rx, Session, SetLog, Suggestion, Workout,
+  ClientSettings, Exercise as LibExercise, MuscleFeedback, Profile, Readiness, Rx, Session, SetLog, Suggestion, Workout,
 } from "../../lib/types";
-import { store } from "../../lib/store";
+import { exKey, store } from "../../lib/store";
+import ExerciseDemo from "../ExerciseDemo";
 import { finishSession, startSession } from "../../lib/actions";
 import { painSwap, trainedMuscles } from "../../lib/engine";
 import { extractFrames } from "../../lib/frames";
@@ -15,9 +16,11 @@ const AREAS = ["knee", "shoulder", "low back", "hip", "elbow", "wrist", "ankle",
 export default function WorkoutPage({ me }: { me: Profile }) {
   const { id } = useParams();
   const { data, error } = useLoad(async () => {
-    const [workouts, settings, programs, sessions] = await Promise.all([
+    const [workouts, settings, programs, sessions, library] = await Promise.all([
       store.listWorkouts(me.id), store.getSettings(me.id), store.listPrograms(me.id), store.listSessions(me.id),
+      store.listExercises().catch(() => [] as LibExercise[]), // library is optional: workouts still load without it
     ]);
+    const lib = new Map(library.map(e => [exKey(e.name), e]));
     const w = workouts.find(x => x.id === id);
     if (!w) throw new Error("Workout not found");
     const program = programs.find(p => p.id === w.programId)!;
@@ -25,7 +28,7 @@ export default function WorkoutPage({ me }: { me: Profile }) {
     const prevW = workouts.filter(x => x.week < w.week && (x.day === w.day || x.title === w.title)).sort((a, b) => b.week - a.week)[0];
     const prev = prevW ? sessions.find(s => s.workoutId === prevW.id) : undefined;
     const session = sessions.find(s => s.workoutId === w.id) || null;
-    return { w, settings, program, prev, session, prevW };
+    return { w, settings, program, prev, session, prevW, lib };
   }, [id, me.id]);
   const [session, setSession] = useState<Session | null>(null);
   const [stage, setStage] = useState<"check" | "train" | "feedback" | "done">("check");
@@ -39,7 +42,7 @@ export default function WorkoutPage({ me }: { me: Profile }) {
 
   if (error) return <Err msg={error} />;
   if (!data) return <Loading />;
-  const { w, settings, program, prev, prevW } = data;
+  const { w, settings, program, prev, prevW, lib } = data;
   const date = workoutDate(program.startDate, w.week, w.day);
 
   return (
@@ -58,7 +61,7 @@ export default function WorkoutPage({ me }: { me: Profile }) {
         }} />
       )}
       {stage === "train" && session && (
-        <Train session={session} setSession={setSession} settings={settings} prev={prev} prevW={prevW}
+        <Train session={session} setSession={setSession} settings={settings} prev={prev} prevW={prevW} lib={lib}
           onFinish={() => setStage(session.done ? "done" : "feedback")} />
       )}
       {stage === "feedback" && session && (
@@ -120,9 +123,9 @@ function ReadinessForm({ w, settings, onDone }: { w: Workout; settings: ClientSe
 
 /* ---------- training ---------- */
 
-function Train({ session, setSession, settings, prev, prevW, onFinish }: {
+function Train({ session, setSession, settings, prev, prevW, lib, onFinish }: {
   session: Session; setSession: (s: Session) => void; settings: ClientSettings;
-  prev?: Session; prevW?: Workout; onFinish: () => void;
+  prev?: Session; prevW?: Workout; lib: Map<string, LibExercise>; onFinish: () => void;
 }) {
   const timer = useRef<number>();
   const [saved, setSaved] = useState(true);
@@ -153,7 +156,7 @@ function Train({ session, setSession, settings, prev, prevW, onFinish }: {
         <section key={bi}>
           <div className="block-h"><h3>{b.title}</h3>{b.superset && <span className="tag">Superset</span>}</div>
           {b.items.map(rx => (
-            <Exercise key={rx.id} rx={rx} session={session} update={update} last={lastLogs(rx)} settings={settings} painOn={painOn} />
+            <Exercise key={rx.id} rx={rx} session={session} update={update} last={lastLogs(rx)} settings={settings} painOn={painOn} libEx={lib.get(exKey(rx.name))} />
           ))}
         </section>
       ))}
@@ -166,8 +169,9 @@ function Train({ session, setSession, settings, prev, prevW, onFinish }: {
   );
 }
 
-function Exercise({ rx, session, update, last, settings, painOn }: {
+function Exercise({ rx, session, update, last, settings, painOn, libEx }: {
   rx: Rx; session: Session; update: (fn: (s: Session) => Session) => void; last?: SetLog[]; settings: ClientSettings; painOn: boolean;
+  libEx?: LibExercise;
 }) {
   const [open, setOpen] = useState(false);
   const [pain, setPain] = useState(false);
@@ -201,8 +205,8 @@ function Exercise({ rx, session, update, last, settings, painOn }: {
         <div className="grow">
           <div className="name" style={{ fontSize: 16 }}>{rx.name}</div>
           <div className="rx">{rx.reps}</div>
-          {open && rx.cue && <div className="cue">{rx.cue}</div>}
-          {rx.cue && <button className="link small" onClick={() => setOpen(!open)}>{open ? "Hide how-to" : "How to"}</button>}
+          {open && (libEx ? <ExerciseDemo ex={libEx} extraCue={rx.cue} /> : rx.cue && <div className="cue">{rx.cue}</div>)}
+          {(rx.cue || libEx) && <button className="link small" onClick={() => setOpen(!open)}>{open ? "Hide how-to" : libEx?.videoKey || libEx?.youtubeUrl ? "▶ Watch how" : "How to"}</button>}
         </div>
         <button className="chip" aria-pressed={done} onClick={() => setLog(0, { reps: done ? undefined : 1 })}>{done ? "Done ✓" : "Done?"}</button>
       </div>
@@ -218,8 +222,8 @@ function Exercise({ rx, session, update, last, settings, painOn }: {
         </div>
         {rx.locked && <span className="tag">Set by Euro</span>}
       </div>
-      {rx.cue && (open ? <div className="cue">{rx.cue}</div> : null)}
-      {rx.cue && <button className="link small" onClick={() => setOpen(!open)}>{open ? "Hide how-to" : "How to"}</button>}
+      {open && (libEx ? <ExerciseDemo ex={libEx} extraCue={rx.cue} /> : rx.cue && <div className="cue">{rx.cue}</div>)}
+      {(rx.cue || libEx) && <button className="link small" onClick={() => setOpen(!open)}>{open ? "Hide how-to" : libEx?.videoKey || libEx?.youtubeUrl ? "▶ Watch how" : "How to"}</button>}
       {skipped ? <p className="small" style={{ color: "var(--warn)" }}>Stopped today because of pain. Euro has a note.</p> : (
         <div className="sets">
           <span className="h">Set</span><span className="h">{unit}</span><span className="h">Reps</span><span className="h">RPE</span><span className="h">✓</span>

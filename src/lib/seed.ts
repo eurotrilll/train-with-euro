@@ -1,5 +1,5 @@
 /* Demo data so the app works before Supabase is connected. Fictional client. */
-import type { Block, ClientSettings, Profile, Program, Rx, Workout } from "./types";
+import type { Block, ClientSettings, Exercise, Profile, Program, Rx, Workout } from "./types";
 import { addDays, ymd } from "./util";
 
 export const DEMO_COACH: Profile = { id: "coach-euro", name: "Euro", role: "coach", email: "eurotrilll@gmail.com" };
@@ -106,3 +106,17 @@ export function demoProgram(clientId: string, today = new Date()): { program: Pr
   for (const wk of workouts) for (const b of wk.blocks) for (const it of b.items) it.id = `${wk.id}-${it.id}`;
   return { program, workouts };
 }
+
+/** Sample library entries for demo mode (no videos: uploads need the live app). */
+export const DEMO_LIBRARY: Exercise[] = [
+  {
+    id: "lib-goblet", name: "Goblet squat", equipment: "kettlebell", tags: [],
+    primary: ["quads", "glutes"], secondary: ["adductors", "core"],
+    cues: "Hold the bell against your chest, elbows pointing down\nFeet a bit wider than your hips, toes turned out a little\nSit down between your heels until your elbows touch your knees\nPush the floor away to stand up tall",
+  },
+  {
+    id: "lib-hipthrust", name: "Hip thrust", equipment: "barbell", tags: [],
+    primary: ["glutes"], secondary: ["hamstrings", "core"],
+    cues: "Upper back on the bench, bar across your hip crease\nFeet flat, shins straight up and down at the top\nTuck your chin and drive your hips up until your body is a straight line\nSqueeze your butt for one second, then lower slowly",
+  },
+];

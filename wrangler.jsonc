@@ -1,6 +1,8 @@
 {
-  // Cloudflare Workers config: serves the built app from dist/ on trainwitheuro.app
+  // Cloudflare Workers config: serves the built app from dist/ on trainwitheuro.app,
+  // plus the video API in worker/index.ts (exercise demo uploads, stored in R2).
   "name": "train-with-euro",
+  "main": "worker/index.ts",
   "compatibility_date": "2025-09-01",
   // Attach the app to Euro's domain (Cloudflare creates the DNS records on deploy)
   "routes": [
@@ -9,7 +11,18 @@
   ],
   "assets": {
     "directory": "./dist",
+    "binding": "ASSETS",
     // Any app route (e.g. /coach, /workout/123) loads the app instead of a 404
-    "not_found_handling": "single-page-application"
+    "not_found_handling": "single-page-application",
+    // Only the video API runs worker code; everything else is served straight from dist/
+    "run_worker_first": ["/api/*"]
+  },
+  // Create this bucket once: Cloudflare → R2 → Create bucket → "twe-videos"
+  "r2_buckets": [
+    { "binding": "VIDEOS", "bucket_name": "twe-videos" }
+  ],
+  "vars": {
+    // Public project address (not a secret); used to check who's uploading
+    "SUPABASE_URL": "https://ejzbipofxncmmiaoyjmu.supabase.co"
   }
 }
