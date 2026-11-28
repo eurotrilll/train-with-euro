@@ -6,6 +6,7 @@ Euro's coaching app: adaptive programs, set-by-set logging, form checks, and a c
 
 | When | What the client does | What the app does |
 |---|---|---|
+| Opening a workout | Sees the overview first: blocks (A, B, C), each move with its video thumbnail and prescription at a glance, ⓘ for the how-to, expand for every set, equipment needed, total exercises and sets. **Start workout** | Coach sees the same screen in a phone preview (client page and Programs → Preview), with a kg/lb switch |
 | Before a session | 30-second check-in: sleep, energy, soreness, time, gym/hotel/home | Builds today's version: lighter on a low day, shorter when time is short, travel swaps away from the gym, pain swaps |
 | Every set | Logs weight, reps, RPE; ✓ or ✗ | A failed set opens a drop set; the weaker side sets the weight on single-arm and single-leg moves |
 | Something hurts | Taps **Something hurts?** (or **Pain** if the coach turned pain tracking on) | Inside the limit: keep going. Over it: swap to a pre-approved move, or stop that move today |

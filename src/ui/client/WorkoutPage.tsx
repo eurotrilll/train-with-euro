@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams } from "react-router-dom";
 import type {
   Block, ClientSettings, Exercise as LibExercise, MuscleFeedback, Profile, Readiness, Rx, Session, SetLog, Suggestion, Workout,
 } from "../../lib/types";
 import { exKey, store } from "../../lib/store";
 import ExerciseDemo from "../ExerciseDemo";
+import WorkoutOverview from "../WorkoutOverview";
 import CardioLog from "./Cardio";
 import { finishSession, startSession } from "../../lib/actions";
 import { fmtClock, painSwap, trainedMuscles, type PR } from "../../lib/engine";
@@ -16,6 +17,7 @@ const AREAS = ["knee", "shoulder", "low back", "hip", "elbow", "wrist", "ankle",
 
 export default function WorkoutPage({ me }: { me: Profile }) {
   const { id } = useParams();
+  const nav = useNavigate();
   const { data, error } = useLoad(async () => {
     const [workouts, settings, programs, sessions, library] = await Promise.all([
       store.listWorkouts(me.id), store.getSettings(me.id), store.listPrograms(me.id), store.listSessions(me.id),
@@ -32,20 +34,27 @@ export default function WorkoutPage({ me }: { me: Profile }) {
     return { w, settings, program, prev, session, prevW, lib };
   }, [id, me.id]);
   const [session, setSession] = useState<Session | null>(null);
-  const [stage, setStage] = useState<"check" | "train" | "feedback" | "done">("check");
+  const [stage, setStage] = useState<"overview" | "check" | "train" | "feedback" | "done">("overview");
   const [filed, setFiled] = useState<Suggestion[]>([]);
   const [prs, setPrs] = useState<PR[]>([]);
 
   useEffect(() => {
     if (!data) return;
     setSession(data.session);
-    setStage(data.session?.done ? "done" : data.session?.readiness || data.session?.logs && Object.keys(data.session.logs).length ? "train" : "check");
+    setStage(data.session?.done ? "done" : data.session ? "train" : "overview"); // a session only exists once they've started
   }, [data]);
 
   if (error) return <Err msg={error} />;
   if (!data) return <Loading />;
   const { w, settings, program, prev, prevW, lib } = data;
   const date = workoutDate(program.startDate, w.week, w.day);
+
+  if (stage === "overview") {
+    return (
+      <WorkoutOverview title={w.title} minutes={w.minutes} blocks={w.blocks} units={settings.units} lib={lib} note={w.note}
+        eyebrow={`Week ${w.week} · ${fmtDate(date)}`} onBack={() => nav("/")} onStart={() => setStage("check")} />
+    );
+  }
 
   return (
     <div>

@@ -9,6 +9,7 @@ import { adherence } from "../../lib/adherence";
 import { AdherenceStats, FlagTag } from "./CoachHome";
 import { fmtClock } from "../../lib/engine";
 import { CheckinHistory, DAYS } from "./CheckIns";
+import PhonePreview from "./PhonePreview";
 import { assignProgram, nextMonday } from "../../lib/library";
 import { programStats, useLibrary } from "./Programs";
 
@@ -170,6 +171,7 @@ function ProgramView({ program, workouts, sessions, units, clientId, onChange }:
   const [week, setWeek] = useState(1);
   const [editing, setEditing] = useState<string | null>(null);
   const [viewing, setViewing] = useState<string | null>(null);
+  const [preview, setPreview] = useState<Workout | null>(null);
   const ws = workouts.filter(w => w.week === week).sort((a, b) => a.day - b.day);
   return (
     <div className="stack" style={{ marginTop: 10 }}>
@@ -187,6 +189,7 @@ function ProgramView({ program, workouts, sessions, units, clientId, onChange }:
           <button key={i} className="chip" aria-pressed={week === i + 1} onClick={() => setWeek(i + 1)}>W{i + 1}</button>
         ))}
       </div>
+      {preview && <PhonePreview w={{ ...preview, eyebrow: `Week ${preview.week} · ${fmtDate(workoutDate(program.startDate, preview.week, preview.day))}` }} units={units as "kg" | "lb"} onClose={() => setPreview(null)} />}
       {ws.map(w => {
         const s = sessions.find(x => x.workoutId === w.id);
         return (
@@ -197,6 +200,7 @@ function ProgramView({ program, workouts, sessions, units, clientId, onChange }:
                 <h3 style={{ marginTop: 4 }}>{w.title}</h3>
               </div>
               {s?.done ? <span className="tag dark">Done{s.mode !== "normal" ? " · " + s.mode : ""}</span> : null}
+              <button className="btn ghost small" onClick={() => setPreview(preview?.id === w.id ? null : w)} aria-pressed={preview?.id === w.id}>Preview</button>
               <button className="btn ghost small" onClick={() => { setViewing(null); setEditing(editing === w.id ? null : w.id); }}>{editing === w.id ? "Close" : "Edit"}</button>
             </div>
             {s?.pain?.length ? <p className="small" style={{ color: "var(--warn)" }}>Pain: {s.pain.map(p => `${p.area} ${p.score}/10`).join(", ")}</p> : null}

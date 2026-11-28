@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import type { Profile } from "../../lib/types";
 import { LIBRARY, assignProgram, nextMonday, type ProgramFile } from "../../lib/library";
 import { Empty, Err, Loading, useLoad } from "../common";
+import PhonePreview from "./PhonePreview";
 
 /** Load every library program (each is a separate small download). */
 export function useLibrary() {
@@ -50,14 +51,17 @@ export default function Programs({ clients }: { clients: Profile[] }) {
 
 function ProgramOpen({ slug, p, clients }: { slug: string; p: ProgramFile; clients: Profile[] }) {
   const [week, setWeek] = useState(1);
+  const [preview, setPreview] = useState<(ProgramFile["workouts"][number]) | null>(null);
   const st = programStats(p);
   const ws = p.workouts.filter(w => w.week === week).sort((a, b) => a.day - b.day);
   return (
     <div className="stack" style={{ marginTop: 12 }}>
       <div className="chips">{Array.from({ length: st.weeks }, (_, i) => <button key={i} className="chip" aria-pressed={week === i + 1} onClick={() => setWeek(i + 1)}>W{i + 1}</button>)}</div>
+      {preview && <PhonePreview w={{ ...preview, eyebrow: `Week ${preview.week} · Day ${preview.day}` }} units={p.units || "kg"} onClose={() => setPreview(null)} />}
       {ws.map((w, i) => (
         <details key={i} className="wk">
-          <summary><b>Day {w.day}</b> · {w.title} <span className="mute small">· ~{w.minutes} min</span></summary>
+          <summary><b>Day {w.day}</b> · {w.title} <span className="mute small">· ~{w.minutes} min</span>
+            <button className="link small" style={{ marginLeft: 10 }} onClick={e => { e.preventDefault(); setPreview(w as any); }}>Preview</button></summary>
           {w.blocks.map((b, bi) => (
             <div key={bi} className="small" style={{ marginTop: 6 }}>
               <div className="eyebrow">{b.title}</div>

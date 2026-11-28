@@ -243,3 +243,57 @@ input[type="search"] { width: 100%; }
 .cigrid span { font-size: 12px; color: var(--mute); }
 .citable th, .citable td { width: auto; text-align: center; padding: 6px 4px; font-size: 13px; }
 .citable th:first-child, .citable td:first-child { text-align: left; }
+
+/* ---------- workout overview (before starting), phone style ---------- */
+.ov { background: var(--ink); color: #fff; border-radius: 22px; padding: 18px 16px 0; margin-top: 8px; }
+.ovhead { display: flex; align-items: flex-start; gap: 6px; }
+.ovback { background: none; border: 0; color: #fff; font-size: 34px; line-height: .8; padding: 2px 8px 0 0; cursor: pointer; }
+.ov h2 { font-size: 24px; color: #fff; }
+.ovey { font: 700 11px/1.3 var(--head); letter-spacing: .14em; text-transform: uppercase; color: #a9a59d; margin-bottom: 4px; }
+.ovmeta { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 8px; font-size: 13px; color: #bdb9b1; }
+.ovequip { flex-basis: 100%; }
+.ovnote { font-size: 14px; color: #dcd8d0; margin: 10px 0 0; }
+.ovblock { margin-top: 20px; }
+.ovblock h3 { display: flex; align-items: center; gap: 8px; font-size: 15px; color: #bdb9b1; font-weight: 700; margin-bottom: 4px; }
+.ovletter { display: inline-flex; width: 22px; height: 22px; border-radius: 50%; border: 1.5px solid #6d6a64; align-items: center; justify-content: center; font: 800 11px/1 var(--head); color: #fff; }
+.ovtag { margin-left: auto; font: 700 10px/1 var(--head); letter-spacing: .1em; text-transform: uppercase; border: 1px solid #6d6a64; border-radius: 999px; padding: 4px 8px; }
+.ovrow { border-bottom: 1px solid #ffffff14; }
+.ovline { display: flex; align-items: center; gap: 12px; min-height: 64px; padding: 6px 0; }
+.ovthumb { position: relative; flex: none; width: 52px; height: 52px; border-radius: 10px; overflow: hidden; background: #2a2926; display: flex; align-items: center; justify-content: center; }
+.ovthumb video, .ovthumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.ovthumb i { position: absolute; inset: 0; margin: auto; width: 24px; height: 24px; border-radius: 50%; background: #0009; color: #fff; font: 10px/24px sans-serif; text-align: center; font-style: normal; }
+.ovthumb.empty { font: 800 13px/1 var(--head); color: #8d8a84; letter-spacing: .04em; }
+.ovname { flex: 1; min-width: 0; background: none; border: 0; color: #fff; text-align: left; padding: 0; cursor: pointer; font: inherit; }
+.ovname b { display: block; font-size: 15px; font-weight: 700; }
+.ovname span { display: block; font-size: 13px; color: #a9a59d; margin-top: 2px; }
+.ovicon { flex: none; width: 34px; height: 34px; border-radius: 50%; border: 1.5px solid #6d6a64; background: none; color: #dcd8d0; font: italic 700 14px/1 Georgia, serif; cursor: pointer; }
+.ovicon[aria-pressed="true"] { background: #fff; color: var(--ink); border-color: #fff; }
+.ovicon.chev { border: 0; font: 700 18px/1 var(--body); font-style: normal; transition: transform .15s; }
+.ovicon.chev.up { transform: rotate(180deg); }
+.ovsets { list-style: none; margin: 0 0 10px; padding: 0; font-size: 13px; color: #dcd8d0; }
+.ovrow:has(.ovthumb) .ovsets { padding-left: 64px; }
+.ovsets li { padding: 3px 0; white-space: pre; overflow: hidden; text-overflow: ellipsis; }
+.ovinfo { background: var(--paper); color: var(--ink); border-radius: 12px; padding: 4px 12px 12px; margin: 0 0 12px; }
+.ovstart { position: sticky; bottom: 0; padding: 14px 0 16px; background: linear-gradient(#0b0b0b00, var(--ink) 30%); margin-top: 8px; }
+.ovstart .btn { background: #fff; color: var(--ink); border-color: #fff; }
+
+/* ---------- coach phone preview ---------- */
+.phone-wrap { position: fixed; inset: 0; z-index: 45; background: #000c; display: flex; align-items: center; justify-content: center; padding: 16px; }
+.phone-col { display: flex; flex-direction: column; align-items: center; gap: 10px; max-height: 100%; }
+.phone-bar { width: 100%; color: #fff; }
+.phone-bar .iconbtn { color: #fff; }
+.phone { position: relative; width: min(360px, 88vw); height: min(740px, calc(100vh - 140px)); border-radius: 48px; background: #000; padding: 12px; box-shadow: 0 0 0 2px #5b5a57, 0 0 0 7px #1c1c1c, 0 24px 60px #0008; }
+.phone-notch { position: absolute; top: 20px; left: 50%; transform: translateX(-50%); width: 104px; height: 28px; border-radius: 999px; background: #000; z-index: 3; }
+/* status-bar strip: content scrolls under it instead of under the camera */
+.phone::after { content: ""; position: absolute; top: 12px; left: 12px; right: 12px; height: 50px; border-radius: 38px 38px 0 0; background: linear-gradient(var(--ink) 75%, #0b0b0b00); z-index: 2; pointer-events: none; }
+.phone-screen { height: 100%; border-radius: 38px; overflow-y: auto; background: var(--ink); scrollbar-width: none; }
+.phone-screen::-webkit-scrollbar { display: none; }
+.phone-screen .ov { margin: 0; border-radius: 0; padding-top: 58px; min-height: 100%; }
+.phone-units { color: #fff; }
+.phone-units .chip { color: #fff; border-color: #fff8; min-height: 34px; }
+.phone-units .chip[aria-pressed="true"] { background: #fff; color: var(--ink); }
+/* wide screens: dock it at the right, no dimming, page stays usable */
+@media (min-width: 1400px) {
+  .phone-wrap { inset: 0 0 0 auto; width: 420px; background: #1a1a19; padding: 16px 20px; box-shadow: -8px 0 30px #0003; }
+  .shell-main:has(.phone-wrap) { padding-right: 420px; }
+}
