@@ -164,7 +164,8 @@ export function loadCall(rx: Rx, logs: SetLog[] | undefined, s: ClientSettings):
   const groups = sides.size ? [...sides].map(sd => done.filter(l => l.side === sd)) : [done];
 
   const used = Math.min(...groups.map(g => Math.max(...g.map(l => l.weight!))));
-  const fails = done.filter(l => l.failed).length;
+  // failed sets, counted per side: a failed left + right on one set is one failed set
+  const fails = Math.max(...groups.map(g => g.filter(l => l.failed).length));
   const target = rx.rpe ?? 8;
   const rpes = done.map(l => l.rpe).filter((x): x is number => x != null);
   const maxRpe = rpes.length ? Math.max(...rpes) : target;

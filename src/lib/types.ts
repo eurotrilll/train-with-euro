@@ -120,6 +120,8 @@ export interface SetLog {
   rpe?: number;
   side?: "L" | "R";
   failed?: boolean;
+  /** Ticked ✓ by the client. Older logs have no flag: weight + reps counts as done. */
+  done?: boolean;
   drop?: { weight?: number; reps?: number };
   /** Cardio: time in seconds, distance in km (kg clients) or miles (lb clients), average heart rate */
   sec?: number;
