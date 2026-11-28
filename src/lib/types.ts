@@ -34,6 +34,14 @@ export interface ClientSettings {
   steps: Partial<Record<Equipment, number>>;
   /** Free-text rules shown to the coach, e.g. "no overhead pulling". */
   rules: string;
+  /** Coach's labels for grouping clients, e.g. "1:1", "3-Day", "Online" */
+  tags?: string[];
+  /** Show the "Outside the gym" activity log on the client's home screen */
+  trackActivities?: boolean;
+  /** Weekly check-in day, 0 = Sunday … 6 = Saturday (default Sunday) */
+  checkinDay?: number;
+  /** Turn the weekly check-in off for this client */
+  checkinsOff?: boolean;
 }
 
 /** One prescribed exercise inside a workout. */
@@ -61,6 +69,11 @@ export interface Rx {
   locked?: boolean;
   /** Warm-up / mobility items are not progressed. */
   warmup?: boolean;
+  /** Runs, rows, rides: logged as time, distance, heart rate and effort instead of weight and reps. */
+  kind?: "cardio";
+  /** Cardio target per rep/interval: seconds and/or meters (e.g. 30 min = 1800, 400 m repeat = 400). */
+  targetSec?: number;
+  targetM?: number;
 }
 
 export interface Block {
@@ -86,6 +99,8 @@ export interface Program {
   title: string;
   startDate: string; // YYYY-MM-DD
   weeks: number;
+  /** When it was added: workouts dated before this don't count as missed (clients who join mid-program) */
+  createdAt?: string;
 }
 
 export interface Readiness {
@@ -106,6 +121,10 @@ export interface SetLog {
   side?: "L" | "R";
   failed?: boolean;
   drop?: { weight?: number; reps?: number };
+  /** Cardio: time in seconds, distance in km (kg clients) or miles (lb clients), average heart rate */
+  sec?: number;
+  dist?: number;
+  hr?: number;
 }
 
 export interface PainReport {
@@ -151,10 +170,12 @@ export type Patch =
   | { type: "sets"; workoutId: string; rxId: string; from: number; to: number }
   | { type: "load"; workoutId: string; rxId: string; from?: number; to: number }
   | { type: "swap"; workoutId: string; rxId: string; from: string; to: string }
+  /** Cardio: change the time (seconds) and/or interval count of a run */
+  | { type: "cardio"; workoutId: string; rxId: string; fromSec?: number; toSec?: number; fromSets?: number; toSets?: number }
   /** Today's adjusted session, used when the coach wants to OK today's changes first. */
   | { type: "today"; sessionId: string; mode: SessionMode; blocks: Block[] };
 
-export type SuggestionKind = "load" | "volume" | "swap" | "today" | "deload";
+export type SuggestionKind = "load" | "volume" | "swap" | "today" | "deload" | "run";
 
 export interface Suggestion {
   id: string;
@@ -206,4 +227,60 @@ export interface Exercise {
   videoKey?: string;
   youtubeUrl?: string;
   tags: string[];
+}
+
+/** Training outside the program: a class, a climb, a swim. Kept simple: what, how long, how hard. */
+export const ACTIVITY_TYPES = [
+  "Pilates", "Yoga", "Rock climbing", "Swimming", "Boxing", "Kickboxing", "MMA", "Dance class",
+  "Run", "Bike", "Hike", "Team sport", "Other",
+] as const;
+
+export interface Activity {
+  id: string;
+  clientId: string;
+  date: string;          // YYYY-MM-DD
+  type: string;          // one of ACTIVITY_TYPES, or free text for "Other"
+  minutes: number;
+  intensity: 1 | 2 | 3;  // easy · moderate · hard
+  note?: string;
+  createdAt?: string;
+}
+
+/** A client invite: a code/link the coach shares; the client's setup is applied when they join. */
+export interface Invite {
+  id: string;
+  code: string;            // e.g. 7LFN-LB6A
+  email?: string;
+  name: string;
+  settings: Partial<ClientSettings>;
+  program?: { title: string; startDate: string; weeks: number; workouts: Omit<Workout, "id" | "programId">[] };
+  status: "pending" | "accepted" | "cancelled";
+  createdAt: string;
+  acceptedBy?: string;
+  acceptedAt?: string;
+}
+
+/** Weekly check-in answers. Scales are 1 (bad) – 5 (great), except stress: 1 calm – 5 very stressed. */
+export interface CheckInAnswers {
+  weight?: number;        // client's units
+  sleep?: number;
+  energy?: number;
+  stress?: number;
+  recovery?: number;
+  nutrition?: number;
+  wins?: string;
+  hard?: string;
+  note?: string;
+}
+
+export interface CheckIn {
+  id: string;
+  clientId: string;
+  /** The check-in day this belongs to (YYYY-MM-DD), e.g. that week's Sunday */
+  weekOf: string;
+  answers: CheckInAnswers;
+  status: "new" | "reviewed";
+  coachNote?: string;
+  createdAt: string;
+  reviewedAt?: string;
 }

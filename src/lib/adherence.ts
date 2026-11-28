@@ -20,6 +20,8 @@ export interface Adherence {
   /** Consecutive missed workouts, most recent first */
   missStreak: number;
   flag: "ok" | "watch" | "off";
+  /** The workout scheduled today, if any */
+  today?: { id: string; title: string; status: "done" | "started" | "todo" };
 }
 
 export function adherence(program: Program | undefined, workouts: Workout[], sessions: Session[], today = new Date()): Adherence {
@@ -27,7 +29,11 @@ export function adherence(program: Program | undefined, workouts: Workout[], ses
   const from = addDays(t, -27);
   const doneIds = new Set(sessions.filter(s => s.done).map(s => s.workoutId));
   const ws = program ? workouts.filter(w => w.programId === program.id) : [];
+  // workouts dated before the program was added (a client joining mid-program) aren't owed
+  const added = program?.createdAt ? new Date(program.createdAt) : null;
+  if (added) added.setHours(0, 0, 0, 0);
   const dated = ws.map(w => ({ w, d: workoutDate(program!.startDate, w.week, w.day) }))
+    .filter(x => !added || x.d >= added || doneIds.has(x.w.id))
     .sort((a, b) => a.d.getTime() - b.d.getTime());
 
   const window = dated.filter(x => x.d >= from && x.d <= t);
@@ -60,8 +66,15 @@ export function adherence(program: Program | undefined, workouts: Workout[], ses
   const flag: Adherence["flag"] = missStreak >= 3 || (pct != null && pct < 50 && due >= 3) ? "off"
     : missStreak >= 1 || (pct != null && pct < 80) || pain.some(p => p.score >= 4) ? "watch" : "ok";
 
+  const todayW = dated.find(x => x.d.getTime() === t.getTime())?.w;
+  const todaySess = todayW && sessions.find(s => s.workoutId === todayW.id);
+  const todayOut = todayW && {
+    id: todayW.id, title: todayW.title,
+    status: todaySess?.done ? "done" as const : todaySess && (todaySess.readiness || Object.keys(todaySess.logs).length) ? "started" as const : "todo" as const,
+  };
+
   return {
-    due, done, pct, missed, weekDone: thisWeek.filter(w => doneIds.has(w.id)).length, weekTotal: thisWeek.length,
+    today: todayOut, due, done, pct, missed, weekDone: thisWeek.filter(w => doneIds.has(w.id)).length, weekTotal: thisWeek.length,
     lastDone, daysSince, pain, missStreak, flag,
   };
 }

@@ -1,0 +1,64 @@
+W1:
+  D1: Lower Athletic and Strength: Pogo Hops 3 sets dur=20s, A-Skip 2 sets dist=20m, Lateral Hop to Stick 4x4, Broad Jump 3x3, Sprint to Stop 4 sets dist=10m, DB RFE Split Squat 4x8 @20-28lb rpe=7, BB Hip Thrust 4x8 @175-220lb rpe=7, KB One-Arm Single-Leg RDL 3x8 @35-45lb rpe=7, Nordic Hamstring Curl 3x4 rpe=8, Copenhagen Plank 3 sets dur=20s
+  D2: Easy Aerobic Run: Easy Run (Zone 2) 1 set rpe=3-4 dur=1800s
+  D3: Easy Aerobic Run 2: Easy Run (Zone 2) 1 set rpe=3-4 dur=1800s
+  D3: Upper Strength: DB Incline Bench Press 4x8 @35-45lb rpe=7, Dips 3x6-10 rpe=8, Cable One-Arm Lateral Raise 3x15 @5-10lb rpe=8, Pull-up (Over) 4x5-8 rpe=8, DB One-Arm Row 4x8-10 @40-50lb rpe=7, DB Reverse Fly 3x15 @10-15lb rpe=8, EZ Bar Biceps Curl 3x12 @40-50lb rpe=8, Cable Triceps Pushdown 3x12 @30-40lb rpe=8
+  D4: Speed and Change of Direction: Easy Run (Zone 2) 1 set dur=480s, 400 m Repeats 4 sets rpe=7-8 dist=400m, 5-10-5 Shuttle 4x1 rpe=8
+  D5: Power and Lower Strength 2: MB Rotational Hip Throw 4x4 @8-12lb rpe=7, KB One-Arm Clean to Press 4x5 @35-45lb rpe=7, KB Swing 4x10 @53-62lb rpe=8, V-Squat Machine (Hammer Strength MTS) 4x8 @200-220lb rpe=8, Zercher Lunge 3x6 @55-65lb rpe=8, Leg Curl 3x12 rpe=8, Standing Calf Raise 3x12 @75-100lb rpe=8
+  D6: Long Aerobic Run: Easy Run (Zone 2) 1 set rpe=3-4 dur=2700s
+W2:
+  D1: Lower Athletic and Strength: Pogo Hops 3 sets dur=20s, A-Skip 2 sets dist=20m, Lateral Hop to Stick 4x4, Broad Jump 3x3, Sprint to Stop 4 sets dist=10m, DB RFE Split Squat 4x8 @20-30lb rpe=7, BB Hip Thrust 4x8 @180-225lb rpe=7, KB One-Arm Single-Leg RDL 3x8 @35-45lb rpe=7, Nordic Hamstring Curl 3x4 rpe=8, Copenhagen Plank 3 sets dur=20s
+  D2: Easy Aerobic Run: Easy Run (Zone 2) 1 set rpe=3-4 dur=2100s
+  D3: Upper Strength: DB Incline Bench Press 4x8 @35-45lb rpe=7, Dips 3x8 rpe=8, Cable One-Arm Lateral Raise 3x15 @5-10lb rpe=8, Pull-up (Over) 4x6 rpe=8, DB One-Arm Row 4x8 @40-50lb rpe=7, DB Reverse Fly 3x15 @10-15lb rpe=8, EZ Bar Biceps Curl 3x12 @40-50lb rpe=8, Cable Triceps Pushdown 3x12 @30-40lb rpe=8
+  D3: Easy Aerobic Run 2: Easy Run (Zone 2) 1 set rpe=3-4 dur=2100s
+  D4: Speed and Change of Direction: Easy Run (Zone 2) 1 set dur=480s, 400 m Repeats 4 sets rpe=7-8 dist=400m, 5-10-5 Shuttle 4x1 rpe=8
+  D5: Power and Lower Strength 2: MB Rotational Hip Throw 4x4 @10lb rpe=7, KB One-Arm Clean to Press 4x5 @35-45lb rpe=7, KB Swing 4x10 @55-65lb rpe=8, V-Squat Machine (Hammer Strength MTS) 4x8 @205-225lb rpe=8, Zercher Lunge 3x6 @55-65lb rpe=8, Leg Curl 3x12 rpe=8, Standing Calf Raise 3x12 @75-105lb rpe=8
+  D6: Long Aerobic Run: Easy Run (Zone 2) 1 set rpe=3-4 dur=3000s
+W3:
+  D1: Lower Athletic and Strength: Pogo Hops 3 sets dur=20s, A-Skip 2 sets dist=20m, Lateral Hop to Stick 4x4, Broad Jump 3x3, Sprint to Stop 4 sets dist=10m, DB RFE Split Squat 4x8 @20-30lb rpe=7, BB Hip Thrust 4x8 @185-230lb rpe=7, KB One-Arm Single-Leg RDL 3x8 @35-45lb rpe=7, Nordic Hamstring Curl 3x4 rpe=8, Copenhagen Plank 3 sets dur=20s
+  D2: Easy Aerobic Run: Easy Run (Zone 2) 1 set rpe=3-4 dur=2100s
+  D3: Upper Strength: DB Incline Bench Press 4x8 @35-45lb rpe=7, Dips 3x8 rpe=8, Cable One-Arm Lateral Raise 3x15 @5-10lb rpe=8, Pull-up (Over) 4x6 rpe=8, DB One-Arm Row 4x8 @40-50lb rpe=7, DB Reverse Fly 3x15 @10-15lb rpe=8, EZ Bar Biceps Curl 3x12 @40-50lb rpe=8, Cable Triceps Pushdown 3x12 @30-40lb rpe=8
+  D3: Easy Aerobic Run 2: Easy Run (Zone 2) 1 set rpe=3-4 dur=2100s
+  D4: Speed and Change of Direction: Easy Run (Zone 2) 1 set dur=480s, 400 m Repeats 4 sets rpe=7-8 dist=400m, 5-10-5 Shuttle 4x1 rpe=8
+  D5: Power and Lower Strength 2: MB Rotational Hip Throw 4x4 @10-15lb rpe=7, KB One-Arm Clean to Press 4x5 @35-45lb rpe=7, KB Swing 4x10 @55-65lb rpe=8, V-Squat Machine (Hammer Strength MTS) 4x8 @210-230lb rpe=8, Zercher Lunge 3x6 @60-70lb rpe=8, Leg Curl 3x12 rpe=8, Standing Calf Raise 3x12 @80-105lb rpe=8
+  D6: Long Aerobic Run: Easy Run (Zone 2) 1 set rpe=3-4 dur=3000s
+W4:
+  D1: Lower Athletic and Strength: Pogo Hops 3 sets dur=20s, A-Skip 2 sets dist=20m, Lateral Hop to Stick 4x4, Broad Jump 3x3, Sprint to Stop 4 sets dist=10m, DB RFE Split Squat 4x8 @20-30lb rpe=7, BB Hip Thrust 4x8 @190-235lb rpe=7, KB One-Arm Single-Leg RDL 3x8 @40-50lb rpe=7, Nordic Hamstring Curl 3x4 rpe=8, Copenhagen Plank 3 sets dur=20s
+  D2: Easy Aerobic Run: Easy Run (Zone 2) 1 set rpe=3-4 dur=2100s
+  D3: Upper Strength: DB Incline Bench Press 4x8 @35-45lb rpe=7, Dips 3x8 rpe=8, Cable One-Arm Lateral Raise 3x15 @5-10lb rpe=8, Pull-up (Over) 4x6 rpe=8, DB One-Arm Row 4x8 @40-50lb rpe=7, DB Reverse Fly 3x15 @10-15lb rpe=8, EZ Bar Biceps Curl 3x12 @40-50lb rpe=8, Cable Triceps Pushdown 3x12 @30-40lb rpe=8
+  D3: Easy Aerobic Run 2: Easy Run (Zone 2) 1 set rpe=3-4 dur=2100s
+  D4: Speed and Change of Direction: Easy Run (Zone 2) 1 set dur=480s, 400 m Repeats 4 sets rpe=7-8 dist=400m, 5-10-5 Shuttle 4x1 rpe=8
+  D5: Power and Lower Strength 2: MB Rotational Hip Throw 4x4 @10-15lb rpe=7, KB One-Arm Clean to Press 4x5 @40-50lb rpe=7, KB Swing 4x10 @55-65lb rpe=8, V-Squat Machine (Hammer Strength MTS) 4x8 @215-235lb rpe=8, Zercher Lunge 3x6 @60-70lb rpe=8, Leg Curl 3x12 rpe=8, Standing Calf Raise 3x12 @80-110lb rpe=8
+  D6: Long Aerobic Run: Easy Run (Zone 2) 1 set rpe=3-4 dur=3000s
+W5:
+  D1: Lower Athletic and Strength: Pogo Hops 3 sets dur=20s, A-Skip 2 sets dist=20m, Lateral Hop to Stick 4x4, Broad Jump 3x3, Sprint to Stop 4 sets dist=10m, DB RFE Split Squat 4x8 @20-30lb rpe=7, BB Hip Thrust 4x8 @195-240lb rpe=7, KB One-Arm Single-Leg RDL 3x8 @40-50lb rpe=7, Nordic Hamstring Curl 3x4 rpe=8, Copenhagen Plank 3 sets dur=20s
+  D2: Easy Aerobic Run: Easy Run (Zone 2) 1 set rpe=3-4 dur=2100s
+  D3: Upper Strength: DB Incline Bench Press 4x8 @35-45lb rpe=7, Dips 3x8 rpe=8, Cable One-Arm Lateral Raise 3x15 @5-10lb rpe=8, Pull-up (Over) 4x6 rpe=8, DB One-Arm Row 4x8 @40-50lb rpe=7, DB Reverse Fly 3x15 @10-15lb rpe=8, EZ Bar Biceps Curl 3x12 @40-50lb rpe=8, Cable Triceps Pushdown 3x12 @30-40lb rpe=8
+  D3: Easy Aerobic Run 2: Easy Run (Zone 2) 1 set rpe=3-4 dur=2100s
+  D4: Speed and Change of Direction: Easy Run (Zone 2) 1 set dur=480s, 400 m Repeats 4 sets rpe=7-8 dist=400m, 5-10-5 Shuttle 4x1 rpe=8
+  D5: Power and Lower Strength 2: MB Rotational Hip Throw 4x4 @10-15lb rpe=7, KB One-Arm Clean to Press 4x5 @40-50lb rpe=7, KB Swing 4x10 @60-70lb rpe=8, V-Squat Machine (Hammer Strength MTS) 4x8 @220-240lb rpe=8, Zercher Lunge 3x6 @60-70lb rpe=8, Leg Curl 3x12 rpe=8, Standing Calf Raise 3x12 @85-110lb rpe=8
+  D6: Long Aerobic Run: Easy Run (Zone 2) 1 set rpe=3-4 dur=3000s
+W6:
+  D1: Lower Athletic and Strength: Pogo Hops 3 sets dur=20s, A-Skip 2 sets dist=20m, Lateral Hop to Stick 4x4, Broad Jump 3x3, Sprint to Stop 4 sets dist=10m, DB RFE Split Squat 4x8 @25-30lb rpe=7, BB Hip Thrust 4x8 @195-250lb rpe=7, KB One-Arm Single-Leg RDL 3x8 @40-50lb rpe=7, Nordic Hamstring Curl 3x4 rpe=8, Copenhagen Plank 3 sets dur=20s
+  D2: Easy Aerobic Run: Easy Run (Zone 2) 1 set rpe=3-4 dur=2100s
+  D3: Upper Strength: DB Incline Bench Press 4x8 @35-45lb rpe=7, Dips 3x8 rpe=8, Cable One-Arm Lateral Raise 3x15 @5-10lb rpe=8, Pull-up (Over) 4x6 rpe=8, DB One-Arm Row 4x8 @40-50lb rpe=7, DB Reverse Fly 3x15 @10-15lb rpe=8, EZ Bar Biceps Curl 3x12 @40-50lb rpe=8, Cable Triceps Pushdown 3x12 @30-40lb rpe=8
+  D3: Easy Aerobic Run 2: Easy Run (Zone 2) 1 set rpe=3-4 dur=2100s
+  D4: Speed and Change of Direction: Easy Run (Zone 2) 1 set dur=480s, 400 m Repeats 4 sets rpe=7-8 dist=400m, 5-10-5 Shuttle 4x1 rpe=8
+  D5: Power and Lower Strength 2: MB Rotational Hip Throw 4x4 @10-15lb rpe=7, KB One-Arm Clean to Press 4x5 @40-50lb rpe=7, KB Swing 4x10 @60-70lb rpe=8, V-Squat Machine (Hammer Strength MTS) 4x8 @225-250lb rpe=8, Zercher Lunge 3x6 @60-75lb rpe=8, Leg Curl 3x12 rpe=8, Standing Calf Raise 3x12 @85-115lb rpe=8
+  D6: Long Aerobic Run: Easy Run (Zone 2) 1 set rpe=3-4 dur=3000s
+W7:
+  D1: Lower Athletic and Strength: Pogo Hops 3 sets dur=20s, A-Skip 2 sets dist=20m, Lateral Hop to Stick 4x4, Broad Jump 3x3, Sprint to Stop 4 sets dist=10m, DB RFE Split Squat 4x8 @25-30lb rpe=7, BB Hip Thrust 4x8 @200-255lb rpe=7, KB One-Arm Single-Leg RDL 3x8 @40-50lb rpe=7, Nordic Hamstring Curl 3x4 rpe=8, Copenhagen Plank 3 sets dur=20s
+  D2: Easy Aerobic Run: Easy Run (Zone 2) 1 set rpe=3-4 dur=2100s
+  D3: Upper Strength: DB Incline Bench Press 4x8 @35-45lb rpe=7, Dips 3x8 rpe=8, Cable One-Arm Lateral Raise 3x15 @5-10lb rpe=8, Pull-up (Over) 4x6 rpe=8, DB One-Arm Row 4x8 @40-50lb rpe=7, DB Reverse Fly 3x15 @10-15lb rpe=8, EZ Bar Biceps Curl 3x12 @40-50lb rpe=8, Cable Triceps Pushdown 3x12 @30-40lb rpe=8
+  D3: Easy Aerobic Run 2: Easy Run (Zone 2) 1 set rpe=3-4 dur=2100s
+  D4: Speed and Change of Direction: Easy Run (Zone 2) 1 set dur=480s, 400 m Repeats 4 sets rpe=7-8 dist=400m, 5-10-5 Shuttle 4x1 rpe=8
+  D5: Power and Lower Strength 2: MB Rotational Hip Throw 4x4 @10-15lb rpe=7, KB One-Arm Clean to Press 4x5 @40-50lb rpe=7, KB Swing 4x10 @60-70lb rpe=8, V-Squat Machine (Hammer Strength MTS) 4x8 @230-255lb rpe=8, Zercher Lunge 3x6 @65-75lb rpe=8, Leg Curl 3x12 rpe=8, Standing Calf Raise 3x12 @85-115lb rpe=8
+  D6: Long Aerobic Run: Easy Run (Zone 2) 1 set rpe=3-4 dur=3000s
+W8:
+  D1: Lower Athletic and Strength: Pogo Hops 2 sets dur=17s, A-Skip 1 set dist=20m, Lateral Hop to Stick 3x4, Broad Jump 2x3, Sprint to Stop 3 sets dist=10m, DB RFE Split Squat 3x8 @20-28lb rpe=7, BB Hip Thrust 3x8 @175-220lb rpe=7, KB One-Arm Single-Leg RDL 2x8 @35-45lb rpe=7, Nordic Hamstring Curl 2x4 rpe=8, Copenhagen Plank 2 sets dur=17s
+  D2: Easy Aerobic Run: Easy Run (Zone 2) 1 set rpe=3-4 dur=1530s
+  D3: Upper Strength: DB Incline Bench Press 3x8 @35-45lb rpe=7, Dips 2x6-10 rpe=8, Cable One-Arm Lateral Raise 2x15 @5-10lb rpe=8, Pull-up (Over) 3x5-8 rpe=8, DB One-Arm Row 3x8-10 @40-50lb rpe=7, DB Reverse Fly 2x15 @10-15lb rpe=8, EZ Bar Biceps Curl 2x12 @40-50lb rpe=8, Cable Triceps Pushdown 2x12 @30-40lb rpe=8
+  D3: Easy Aerobic Run 2: Easy Run (Zone 2) 1 set rpe=3-4 dur=1530s
+  D4: Speed and Change of Direction: Easy Run (Zone 2) 1 set dur=408s, 400 m Repeats 3 sets rpe=7-8 dist=400m, 5-10-5 Shuttle 3x1 rpe=8
+  D5: Power and Lower Strength 2: MB Rotational Hip Throw 3x4 @8-12lb rpe=7, KB One-Arm Clean to Press 3x5 @35-45lb rpe=7, KB Swing 3x10 @53-62lb rpe=8, V-Squat Machine (Hammer Strength MTS) 3x8 @200-220lb rpe=8, Zercher Lunge 2x6 @55-65lb rpe=8, Leg Curl 2x12 rpe=8, Standing Calf Raise 2x12 @75-100lb rpe=8
+  D6: Long Aerobic Run: Easy Run (Zone 2) 1 set rpe=3-4 dur=2295s

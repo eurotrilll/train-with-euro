@@ -1,12 +1,14 @@
 import { useEffect, useRef, useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams } from "react-router-dom";
 import type {
   Block, ClientSettings, Exercise as LibExercise, MuscleFeedback, Profile, Readiness, Rx, Session, SetLog, Suggestion, Workout,
 } from "../../lib/types";
 import { exKey, store } from "../../lib/store";
 import ExerciseDemo from "../ExerciseDemo";
+import WorkoutOverview from "../WorkoutOverview";
+import CardioLog from "./Cardio";
 import { finishSession, startSession } from "../../lib/actions";
-import { painSwap, trainedMuscles, type PR } from "../../lib/engine";
+import { fmtClock, painSwap, trainedMuscles, type PR } from "../../lib/engine";
 import { extractFrames } from "../../lib/frames";
 import { fmtDate, uid, workoutDate } from "../../lib/util";
 import { Chips, Err, Loading, useLoad } from "../common";
@@ -15,6 +17,7 @@ const AREAS = ["knee", "shoulder", "low back", "hip", "elbow", "wrist", "ankle",
 
 export default function WorkoutPage({ me }: { me: Profile }) {
   const { id } = useParams();
+  const nav = useNavigate();
   const { data, error } = useLoad(async () => {
     const [workouts, settings, programs, sessions, library] = await Promise.all([
       store.listWorkouts(me.id), store.getSettings(me.id), store.listPrograms(me.id), store.listSessions(me.id),
@@ -31,20 +34,27 @@ export default function WorkoutPage({ me }: { me: Profile }) {
     return { w, settings, program, prev, session, prevW, lib };
   }, [id, me.id]);
   const [session, setSession] = useState<Session | null>(null);
-  const [stage, setStage] = useState<"check" | "train" | "feedback" | "done">("check");
+  const [stage, setStage] = useState<"overview" | "check" | "train" | "feedback" | "done">("overview");
   const [filed, setFiled] = useState<Suggestion[]>([]);
   const [prs, setPrs] = useState<PR[]>([]);
 
   useEffect(() => {
     if (!data) return;
     setSession(data.session);
-    setStage(data.session?.done ? "done" : data.session?.readiness || data.session?.logs && Object.keys(data.session.logs).length ? "train" : "check");
+    setStage(data.session?.done ? "done" : data.session ? "train" : "overview"); // a session only exists once they've started
   }, [data]);
 
   if (error) return <Err msg={error} />;
   if (!data) return <Loading />;
   const { w, settings, program, prev, prevW, lib } = data;
   const date = workoutDate(program.startDate, w.week, w.day);
+
+  if (stage === "overview") {
+    return (
+      <WorkoutOverview title={w.title} minutes={w.minutes} blocks={w.blocks} units={settings.units} lib={lib} note={w.note}
+        eyebrow={`Week ${w.week} · ${fmtDate(date)}`} onBack={() => nav("/")} onStart={() => setStage("check")} />
+    );
+  }
 
   return (
     <div>
@@ -237,7 +247,11 @@ function Exercise({ rx, session, update, last, settings, painOn, libEx, onSetDon
     arr[i] = { ...(arr[i] || {}), ...p, ...(side ? { side } : {}) };
     return { ...s, logs: { ...s.logs, [rx.id]: arr } };
   });
-  const rxLine = [
+  const rxLine = rx.kind === "cardio" ? [
+    rx.sets > 1 ? `${rx.sets} × ${rx.reps}` : rx.reps,
+    rx.rpe ? `effort ${rx.rpe}/10` : null,
+    rx.restSec ? `rest ${rx.restSec}s` : null,
+  ].filter(Boolean).join(" · ") : [
     `${rx.sets} × ${rx.reps}${rx.eachSide ? "/side" : ""}`,
     rx.load != null ? `${rx.load} ${unit}` : null,
     rx.rpe ? `RPE ${rx.rpe}` : null,
@@ -271,7 +285,9 @@ function Exercise({ rx, session, update, last, settings, painOn, libEx, onSetDon
       </div>
       {open && (libEx ? <ExerciseDemo ex={libEx} extraCue={rx.cue} /> : rx.cue && <div className="cue">{rx.cue}</div>)}
       {(rx.cue || libEx) && <button className="link small" onClick={() => setOpen(!open)}>{open ? "Hide how-to" : libEx?.videoKey || libEx?.youtubeUrl ? "▶ Watch how" : "How to"}</button>}
-      {skipped ? <p className="small" style={{ color: "var(--warn)" }}>Stopped today because of pain. Euro has a note.</p> : (
+      {skipped ? <p className="small" style={{ color: "var(--warn)" }}>Stopped today because of pain. Euro has a note.</p> : rx.kind === "cardio" ? (
+        <CardioLog rx={rx} logs={logs} units={settings.units} setLog={(i, p) => setLog(i, p)} />
+      ) : (
         <div className="sets">
           <span className="h">Set</span><span className="h">{unit}</span><span className="h">Reps</span><span className="h">RPE</span><span className="h">✓</span>
           {rows.map(({ side, i }) => {
@@ -312,7 +328,8 @@ function Exercise({ rx, session, update, last, settings, painOn, libEx, onSetDon
         </div>
       )}
       {rows.some(({ i }) => oddWeight(logs[i]?.weight, last?.[i]?.weight ?? rx.load)) && <p className="small" role="status" style={{ color: "var(--warn)", margin: "8px 0 0" }}>One weight is more than double last time. Typo?</p>}
-      {last && last.length > 0 && <p className="small mute" style={{ margin: "8px 0 0" }}>Last time: {last.filter(x => x?.weight != null).map(x => `${x.weight}×${x.reps ?? "?"}`).join(", ")}</p>}
+      {rx.kind === "cardio" && last?.some(l => l?.sec) && <p className="small mute" style={{ margin: "8px 0 0" }}>Last time: {last.filter(l => l?.sec).map(l => fmtClock(l.sec) + (l.dist ? ` · ${l.dist} ${settings.units === "kg" ? "km" : "mi"}` : "") + (l.rpe ? ` @${l.rpe}` : "")).join(", ")}</p>}
+      {rx.kind !== "cardio" && last && last.length > 0 && <p className="small mute" style={{ margin: "8px 0 0" }}>Last time: {last.filter(x => x?.weight != null).map(x => `${x.weight}×${x.reps ?? "?"}`).join(", ")}</p>}
       <div className="row" style={{ marginTop: 10 }}>
         <button className="btn ghost small" onClick={() => setFc(!fc)}>📹 Form check</button>
         {painOn

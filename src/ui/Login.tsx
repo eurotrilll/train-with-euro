@@ -1,11 +1,12 @@
 import { useState } from "react";
-import { store } from "../lib/store";
+import { normCode, store } from "../lib/store";
 
 export default function Login() {
   const [email, setEmail] = useState("");
   const [sent, setSent] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [code, setCode] = useState("");
 
   const send = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -43,6 +44,11 @@ export default function Login() {
             {err && <p className="small" style={{ color: "#ffb4ab" }}>{err}</p>}
           </form>
         )}
+        <form className="row" style={{ marginTop: 28 }} onSubmit={e => { e.preventDefault(); if (code.trim()) location.href = `/join?code=${encodeURIComponent(normCode(code))}`; }}>
+          <input type="text" aria-label="Invite code" placeholder="Invite code, e.g. 7LFN-LB6A" value={code} onChange={e => setCode(e.target.value)}
+            style={{ flex: 1, width: "auto", color: "var(--ink)", textTransform: "uppercase" }} autoCapitalize="characters" autoComplete="off" />
+          <button className="btn ghost small" style={{ color: "#fff", borderColor: "#fff" }} disabled={!code.trim()}>Join</button>
+        </form>
       </div>
     </div>
   );

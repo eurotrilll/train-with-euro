@@ -1,19 +1,26 @@
 import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import type { ClientSettings, Profile, Program, Rx, Session, SetLog, Workout } from "../../lib/types";
+import type { Activity, ClientSettings, Profile, Program, Rx, Session, SetLog, Workout } from "../../lib/types";
 import { store } from "../../lib/store";
-import { addDays, fmtDate, uid, workoutDate, ymd } from "../../lib/util";
+import { addDays, fmtDate, fromYmd, uid, workoutDate, ymd } from "../../lib/util";
+import { INTENSITY, fmtMins, weekStart } from "../client/Activities";
 import { Empty, Err, Loading, useLoad } from "../common";
 import { adherence } from "../../lib/adherence";
 import { AdherenceStats, FlagTag } from "./CoachHome";
+import { fmtClock } from "../../lib/engine";
+import { CheckinHistory, DAYS } from "./CheckIns";
+import PhonePreview from "./PhonePreview";
+import { assignProgram, nextMonday } from "../../lib/library";
+import { programStats, useLibrary } from "./Programs";
 
 export default function ClientDetail() {
   const { id = "" } = useParams();
   const { data, error, reload } = useLoad(async () => {
-    const [clients, settings, programs, workouts, sessions] = await Promise.all([
+    const [clients, settings, programs, workouts, sessions, activities] = await Promise.all([
       store.listClients(), store.getSettings(id), store.listPrograms(id), store.listWorkouts(id), store.listSessions(id),
+      store.listActivities(id, ymd(addDays(new Date(), -34))).catch(() => [] as Activity[]),
     ]);
-    return { client: clients.find(c => c.id === id), clients, settings, programs, workouts, sessions };
+    return { client: clients.find(c => c.id === id), clients, settings, programs, workouts, sessions, activities };
   }, [id]);
   if (error) return <Err msg={error} />;
   if (!data) return <Loading />;
@@ -37,13 +44,55 @@ export default function ClientDetail() {
           </div>
         );
       })()}
-      <Settings s={data.settings} onSaved={reload} />
+      {(data.settings.trackActivities || data.activities.length > 0) && <ActivitySummary sessions={data.sessions} workouts={data.workouts} activities={data.activities} />}
+      <h2 style={{ marginTop: 8 }}>Check-ins</h2>
+      <CheckinHistory clientId={id} settings={data.settings} />
+      <div style={{ height: 20 }} />
+      <Settings key={JSON.stringify(data.settings)} s={data.settings} onSaved={reload} />
       <h2 style={{ marginTop: 28 }}>Program</h2>
       {program
         ? <ProgramView program={program} workouts={data.workouts.filter(w => w.programId === program.id)} sessions={data.sessions} units={data.settings.units} clientId={id} onChange={reload} />
         : <p className="mute">No program yet.</p>}
       {program && <CopyProgram program={program} workouts={data.workouts.filter(w => w.programId === program.id)} from={data.client} clients={data.clients} onDone={reload} />}
       <ImportProgram clientId={id} onDone={reload} hasProgram={!!program} />
+    </div>
+  );
+}
+
+/* ---------- total activity ---------- */
+
+function ActivitySummary({ sessions, workouts, activities }: { sessions: Session[]; workouts: Workout[]; activities: Activity[] }) {
+  const byW = new Map(workouts.map(w => [w.id, w]));
+  const weeks = [0, 1, 2, 3].map(k => {
+    const start = addDays(fromYmd(weekStart()), -7 * k), end = addDays(start, 7);
+    const inWk = (d: string) => d >= ymd(start) && d < ymd(end);
+    const gym = sessions.filter(s => s.done && inWk(s.date)).reduce((n, s) => n + (byW.get(s.workoutId)?.minutes || 0), 0);
+    const acts = activities.filter(a => inWk(a.date));
+    const other = acts.reduce((n, a) => n + a.minutes, 0);
+    const hard = acts.filter(a => a.intensity === 3).length;
+    return { label: k === 0 ? "This week" : k === 1 ? "Last week" : fmtDate(start, { month: "short", day: "numeric" }), gym, other, hard, acts };
+  });
+  const max = Math.max(60, ...weeks.map(w => w.gym + w.other));
+  const recent = activities.slice(0, 6);
+  return (
+    <div className="card flat" style={{ marginBottom: 16 }}>
+      <h3>Total activity</h3>
+      <p className="small mute" style={{ margin: "4px 0 10px" }}>Program workouts plus what they log outside the gym. Weigh hard classes when you approve heavier weeks.</p>
+      <div className="stack" style={{ marginTop: 0 }}>
+        {weeks.map(w => (
+          <div key={w.label} className="actweek">
+            <span className="small">{w.label}</span>
+            <span className="bar" aria-hidden="true"><i className="g" style={{ width: (w.gym / max) * 100 + "%" }} /><i className="o" style={{ width: (w.other / max) * 100 + "%" }} /></span>
+            <span className="small"><b>{fmtMins(w.gym + w.other)}</b>{w.other ? <span className="mute"> · {fmtMins(w.other)} outside{w.hard ? `, ${w.hard} hard` : ""}</span> : null}</span>
+          </div>
+        ))}
+      </div>
+      <p className="small mute" style={{ margin: "8px 0 0" }}><span className="key g" /> Program <span className="key o" style={{ marginLeft: 10 }} /> Outside the gym</p>
+      {recent.length > 0 && (
+        <ul className="actlist">
+          {recent.map(a => <li key={a.id}><b>{a.type}</b> · {fmtMins(a.minutes)} · {INTENSITY[a.intensity]}<span className="mute"> · {fmtDate(fromYmd(a.date))}</span>{a.note ? <div className="mute">“{a.note}”</div> : null}</li>)}
+        </ul>
+      )}
     </div>
   );
 }
@@ -62,12 +111,20 @@ function Settings({ s, onSaved }: { s: ClientSettings; onSaved: () => void }) {
     if (x.autoApplyToday !== s.autoApplyToday) diff.push(`today's changes ${x.autoApplyToday ? "apply right away" : "wait for approval"}`);
     if (x.units !== s.units) diff.push(`units ${x.units}`);
     if (x.rules !== s.rules) diff.push("rules updated");
+    if ((x.tags || []).join() !== (s.tags || []).join()) diff.push(`tags: ${(x.tags || []).join(", ") || "none"}`);
+    if ((x.checkinDay ?? 0) !== (s.checkinDay ?? 0) || !!x.checkinsOff !== !!s.checkinsOff) diff.push(x.checkinsOff ? "weekly check-in off" : `weekly check-in on ${DAYS[x.checkinDay ?? 0]}`);
+    if (!!x.trackActivities !== !!s.trackActivities) diff.push(`activity outside the gym ${x.trackActivities ? "shown" : "hidden"}`);
     if (diff.length) await store.addLog({ clientId: x.clientId, by: "coach", text: "Settings · " + diff.join("; ") });
     setMsg("Saved"); onSaved();
   };
   return (
     <div className="card stack">
       <h3>Settings</h3>
+      <label className="f">Tags
+        <input type="text" placeholder="e.g. 1:1, 3-Day, Online" defaultValue={(x.tags || []).join(", ")}
+          onChange={e => set({ tags: [...new Set(e.target.value.split(",").map(t => t.trim()).filter(Boolean))] })} />
+      </label>
+      <p className="small mute" style={{ margin: 0 }}>Comma-separated. Filter your client list by these.</p>
       <label className="switch"><input type="checkbox" checked={x.painEnabled} onChange={e => set({ painEnabled: e.target.checked })} /> Pain tracking</label>
       <p className="small mute" style={{ margin: 0 }}>Off: hidden. The client only sees a small "Something hurts?" link. On: pain check before each session and a Pain button on every exercise.</p>
       {x.painEnabled && (
@@ -83,6 +140,15 @@ function Settings({ s, onSaved }: { s: ClientSettings; onSaved: () => void }) {
           <button className="btn ghost small" style={{ alignSelf: "flex-start" }} onClick={() => set({ painLimits: [...x.painLimits, { area: "knee", max: 3 }] })}>+ Pain limit</button>
         </div>
       )}
+      <label className="f">Weekly check-in
+        <select value={x.checkinsOff ? "off" : String(x.checkinDay ?? 0)} onChange={e => set(e.target.value === "off" ? { checkinsOff: true } : { checkinsOff: false, checkinDay: Number(e.target.value) })}>
+          {DAYS.map((d, i) => <option key={d} value={i}>{d}</option>)}
+          <option value="off">Off</option>
+        </select>
+      </label>
+      <p className="small mute" style={{ margin: 0 }}>Pops up when they open the app that day; a catch-up card for two days after.</p>
+      <label className="switch"><input type="checkbox" checked={!!x.trackActivities} onChange={e => set({ trackActivities: e.target.checked })} /> Track activity outside the gym</label>
+      <p className="small mute" style={{ margin: 0 }}>For clients who also do pilates, yoga, climbing, swimming, boxing, dance and so on. On: an "Outside the gym" log on their home screen. Off: they only see a small link, and it turns on by itself once they log something.</p>
       <label className="switch"><input type="checkbox" checked={x.autoApplyToday} onChange={e => set({ autoApplyToday: e.target.checked })} /> Apply today's check-in changes right away</label>
       <p className="small mute" style={{ margin: 0 }}>Only affects that day's session (lighter, shorter, travel, pain swaps). You still see each one. Changes to the program always wait for your approval.</p>
       <label className="f">Units
@@ -105,6 +171,7 @@ function ProgramView({ program, workouts, sessions, units, clientId, onChange }:
   const [week, setWeek] = useState(1);
   const [editing, setEditing] = useState<string | null>(null);
   const [viewing, setViewing] = useState<string | null>(null);
+  const [preview, setPreview] = useState<Workout | null>(null);
   const ws = workouts.filter(w => w.week === week).sort((a, b) => a.day - b.day);
   return (
     <div className="stack" style={{ marginTop: 10 }}>
@@ -122,6 +189,7 @@ function ProgramView({ program, workouts, sessions, units, clientId, onChange }:
           <button key={i} className="chip" aria-pressed={week === i + 1} onClick={() => setWeek(i + 1)}>W{i + 1}</button>
         ))}
       </div>
+      {preview && <PhonePreview w={{ ...preview, eyebrow: `Week ${preview.week} · ${fmtDate(workoutDate(program.startDate, preview.week, preview.day))}` }} units={units as "kg" | "lb"} onClose={() => setPreview(null)} />}
       {ws.map(w => {
         const s = sessions.find(x => x.workoutId === w.id);
         return (
@@ -132,6 +200,7 @@ function ProgramView({ program, workouts, sessions, units, clientId, onChange }:
                 <h3 style={{ marginTop: 4 }}>{w.title}</h3>
               </div>
               {s?.done ? <span className="tag dark">Done{s.mode !== "normal" ? " · " + s.mode : ""}</span> : null}
+              <button className="btn ghost small" onClick={() => setPreview(preview?.id === w.id ? null : w)} aria-pressed={preview?.id === w.id}>Preview</button>
               <button className="btn ghost small" onClick={() => { setViewing(null); setEditing(editing === w.id ? null : w.id); }}>{editing === w.id ? "Close" : "Edit"}</button>
             </div>
             {s?.pain?.length ? <p className="small" style={{ color: "var(--warn)" }}>Pain: {s.pain.map(p => `${p.area} ${p.score}/10`).join(", ")}</p> : null}
@@ -155,7 +224,10 @@ function ProgramView({ program, workouts, sessions, units, clientId, onChange }:
 }
 
 const SCALE = ["", "1", "2", "3", "4", "5"];
-const fmtSet = (l: SetLog) => `${l.side ? l.side + " " : ""}${l.weight ?? "—"}×${l.reps ?? "?"}${l.rpe != null ? " @" + l.rpe : ""}${l.failed ? " ✗" : ""}${l.drop?.weight ? ` → drop ${l.drop.weight}×${l.drop.reps ?? "?"}` : ""}`;
+const fmtSet = (l: SetLog, units = "kg") => l.sec != null || l.dist != null
+  ? [l.sec != null ? fmtClock(l.sec) : null, l.dist != null ? `${l.dist} ${units === "kg" ? "km" : "mi"}` : null, l.hr ? `${l.hr} bpm` : null, l.rpe != null ? `effort ${l.rpe}` : null].filter(Boolean).join(" · ")
+  : fmtSetLift(l);
+const fmtSetLift = (l: SetLog) => `${l.side ? l.side + " " : ""}${l.weight ?? "—"}×${l.reps ?? "?"}${l.rpe != null ? " @" + l.rpe : ""}${l.failed ? " ✗" : ""}${l.drop?.weight ? ` → drop ${l.drop.weight}×${l.drop.reps ?? "?"}` : ""}`;
 const PUMP = ["none", "mild", "good", "amazing"], SORE = ["never sore", "healed early", "healed on time", "still sore"], LOADW = ["easy", "just right", "pushed limits", "too much"];
 
 function SessionView({ s, units }: { s: Session; units: string }) {
@@ -169,12 +241,12 @@ function SessionView({ s, units }: { s: Session; units: string }) {
       <table className="logt">
         <tbody>
           {s.blocks.flatMap(b => b.items).filter(i => !i.warmup).map(i => {
-            const logs = (s.logs[i.id] || []).filter(l => l && (l.weight != null || l.reps != null));
+            const logs = (s.logs[i.id] || []).filter(l => l && (l.weight != null || l.reps != null || l.sec != null || l.dist != null || l.rpe != null));
             const skipped = s.skipped?.includes(i.id);
             return (
               <tr key={i.id}>
                 <th>{i.name}<div className="mute">{i.sets}×{i.reps}{i.load != null ? ` @ ${i.load} ${units}` : ""}</div></th>
-                <td>{skipped ? <span style={{ color: "var(--warn)" }}>Stopped (pain)</span> : logs.length ? logs.map(fmtSet).join(", ") : <span className="mute">Not logged</span>}</td>
+                <td>{skipped ? <span style={{ color: "var(--warn)" }}>Stopped (pain)</span> : logs.length ? logs.map(l => fmtSet(l, units)).join(", ") : <span className="mute">Not logged</span>}</td>
               </tr>
             );
           })}
@@ -295,39 +367,52 @@ const EXAMPLE = `{
 
 function ImportProgram({ clientId, onDone, hasProgram }: { clientId: string; onDone: () => void; hasProgram: boolean }) {
   const [open, setOpen] = useState(!hasProgram);
+  const [mode, setMode] = useState<"library" | "paste">("library");
   const [text, setText] = useState("");
+  const [slug, setSlug] = useState("");
+  const [start, setStart] = useState(nextMonday());
   const [err, setErr] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const { data: lib } = useLibrary();
+  const picked = lib?.find(x => x.slug === slug)?.p;
   const run = async () => {
-    setErr(null);
+    setErr(null); setBusy(true);
     try {
-      const j = JSON.parse(text);
-      if (!j.title || !j.startDate || !Array.isArray(j.workouts)) throw new Error("Needs title, startDate and workouts.");
-      const workouts = j.workouts.map((w: any) => {
-        if (!w.week || !w.day || !Array.isArray(w.blocks)) throw new Error("Each workout needs week, day and blocks.");
-        return {
-          week: Number(w.week), day: Number(w.day), title: String(w.title || "Workout"), minutes: Number(w.minutes || 60), note: w.note,
-          blocks: w.blocks.map((b: any) => ({
-            title: String(b.title || ""), superset: !!b.superset,
-            items: (b.items || []).map((i: any) => ({
-              equipment: "other", muscles: [], sets: 3, reps: "10", ...i, id: uid(),
-            })),
-          })),
-        };
-      });
-      const weeks = Number(j.weeks) || Math.max(...workouts.map((w: Workout) => w.week));
-      await store.createProgram({ clientId, title: j.title, startDate: j.startDate, weeks }, workouts);
-      await store.addLog({ clientId, by: "coach", text: `Added program ${j.title} (${weeks} weeks, ${workouts.length} workouts)` });
-      setText(""); setOpen(false); onDone();
-    } catch (e: any) { setErr(e?.message || String(e)); }
+      if (mode === "library") {
+        if (!picked) throw new Error("Pick a program.");
+        await assignProgram(clientId, picked, { startDate: start, setUnits: true, from: "your library" });
+      } else {
+        const j = JSON.parse(text);
+        await assignProgram(clientId, j, { startDate: j.startDate || start, setUnits: !!j.units });
+        setText("");
+      }
+      setOpen(false); onDone();
+    } catch (e: any) { setErr(e?.message || String(e)); } finally { setBusy(false); }
   };
   return (
     <div className="card flat stack" style={{ marginTop: 20 }}>
       <div className="row"><h3 className="grow">Add a program</h3><button className="link" onClick={() => setOpen(!open)}>{open ? "Hide" : "Open"}</button></div>
       {open && (<>
-        <p className="small mute" style={{ margin: 0 }}>Paste a program in this format. Claude can write it for you from any log or plan. The newest program is the one the client sees.</p>
-        <textarea style={{ minHeight: 200, fontFamily: "ui-monospace, monospace", fontSize: 12 }} value={text} onChange={e => setText(e.target.value)} placeholder={EXAMPLE} />
+        <div className="chips" role="group" aria-label="Where from">
+          <button className="chip" aria-pressed={mode === "library"} onClick={() => setMode("library")}>From your library</button>
+          <button className="chip" aria-pressed={mode === "paste"} onClick={() => setMode("paste")}>Paste</button>
+        </div>
+        {mode === "library" ? (<>
+          <label className="f">Program
+            <select value={slug} onChange={e => setSlug(e.target.value)}>
+              <option value="">{lib ? "Choose…" : "Loading…"}</option>
+              {lib?.map(({ slug: s, p }) => { const st = programStats(p); return <option key={s} value={s}>{p.title} · {st.weeks} wk · {st.perWeek}/wk</option>; })}
+            </select>
+          </label>
+          {picked?.description && <p className="small mute" style={{ margin: 0 }}>{picked.description}</p>}
+          <label className="f">Starts <input type="date" value={start} onChange={e => setStart(e.target.value)} /></label>
+          {picked?.units && <p className="small mute" style={{ margin: 0 }}>Weights are in {picked.units}; this client's units switch to match.</p>}
+        </>) : (<>
+          <p className="small mute" style={{ margin: 0 }}>Paste a program in this format. Claude can write it for you from any log or plan. The newest program is the one the client sees.</p>
+          <textarea style={{ minHeight: 200, fontFamily: "ui-monospace, monospace", fontSize: 12 }} value={text} onChange={e => setText(e.target.value)} placeholder={EXAMPLE} />
+        </>)}
         {err && <p className="small" style={{ color: "var(--warn)" }}>{err}</p>}
-        <button className="btn small" disabled={!text.trim()} onClick={run}>Add program</button>
+        <button className="btn small" disabled={busy || (mode === "paste" ? !text.trim() : !slug)} onClick={run}>{busy ? "Adding…" : "Add program"}</button>
       </>)}
     </div>
   );

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  applyPatch, e1rm, exposures, isStalled, loadCall, painSwap, parseReps, planToday, sessionPRs, stallSuggestions,
+  applyPatch, cardioSuggestions, e1rm, parseClock, planToday as plan2, exposures, isStalled, loadCall, painSwap, parseReps, planToday, sessionPRs, stallSuggestions,
   suggestionsFromSession, volumeDelta,
 } from "./engine";
 import type { ClientSettings, Rx, Session, Workout } from "./types";
@@ -226,5 +226,52 @@ describe("stalls and PRs", () => {
     expect(sessionPRs(sess(2, 62.5, 6), [sess(1, 60, 7)], weeks)).toEqual([{ name: "Bench", kind: "weight", value: 62.5, prev: 60 }]);
     expect(sessionPRs(sess(2, 60, 8), [sess(1, 60, 7)], weeks)[0]).toMatchObject({ kind: "e1rm", value: 76 });
     expect(sessionPRs(sess(2, 60, 6), [sess(1, 60, 7)], weeks)).toEqual([]);
+  });
+});
+
+describe("runs", () => {
+  it("reads typed times", () => {
+    expect(parseClock("32")).toBe(1920);
+    expect(parseClock("32:30")).toBe(1950);
+    expect(parseClock("1:05:00")).toBe(3900);
+    expect(parseClock("90s")).toBe(90);
+    expect(parseClock("")).toBeUndefined();
+  });
+
+  const run = (id: string, o: Partial<Rx> = {}): Rx => rx({ id, name: "Easy Run (Zone 2)", kind: "cardio", muscles: [], equipment: "other", sets: 1, reps: "30 min", targetSec: 1800, rpe: 4, load: undefined, ...o });
+  const rep = (id: string, sets: number): Rx => rx({ id, name: "400 m Repeats", kind: "cardio", muscles: [], equipment: "other", sets, reps: "400m", targetM: 400, rpe: 7.5, load: undefined });
+  const wk = (n: number, items: Rx[]) => W(n, items, { title: "Run day" });
+  const sess = (w: Workout, logs: Session["logs"]): Session => ({ id: "s", clientId: "c1", workoutId: w.id, date: "2026-12-01", mode: "normal", blocks: w.blocks, todayChanges: [], logs, pain: [], done: true });
+
+  it("adds about 10% when an easy run felt easy and next week is the same", () => {
+    const w1 = wk(1, [run("r1")]), w2 = wk(2, [run("r2")]);
+    const out = cardioSuggestions(sess(w1, { r1: [{ sec: 1800, dist: 5, rpe: 3 }] }), w1, [w1, w2]);
+    expect(out[0].kind).toBe("run");
+    expect(out[0].patches[0]).toMatchObject({ type: "cardio", rxId: "r2", fromSec: 1800, toSec: 1980 });
+    expect(applyPatch(w2, out[0].patches[0]).blocks[0].items[0]).toMatchObject({ targetSec: 1980, reps: "33 min" });
+  });
+
+  it("leaves it alone when the program already builds next week", () => {
+    const w1 = wk(1, [run("r1")]), w2 = wk(2, [run("r2", { targetSec: 2100, reps: "35 min" })]);
+    expect(cardioSuggestions(sess(w1, { r1: [{ sec: 1800, rpe: 3 }] }), w1, [w1, w2])).toEqual([]);
+  });
+
+  it("holds the build when the run felt much harder than planned", () => {
+    const w1 = wk(1, [run("r1")]), w2 = wk(2, [run("r2", { targetSec: 2100, reps: "35 min" })]);
+    const out = cardioSuggestions(sess(w1, { r1: [{ sec: 1800, rpe: 7 }] }), w1, [w1, w2]);
+    expect(out[0].patches[0]).toMatchObject({ fromSec: 2100, toSec: 1800 });
+  });
+
+  it("adds an interval when every rep was done under the planned effort", () => {
+    const w1 = wk(1, [rep("i1", 4)]), w2 = wk(2, [rep("i2", 4)]);
+    const out = cardioSuggestions(sess(w1, { i1: [1, 2, 3, 4].map(() => ({ sec: 95, rpe: 7 })) }), w1, [w1, w2]);
+    expect(out[0].patches[0]).toMatchObject({ fromSets: 4, toSets: 5 });
+  });
+
+  it("shortens runs on a low-energy day and keeps them out of the weight engine", () => {
+    const w = wk(1, [run("r1", { targetSec: 2700, reps: "45 min" })]);
+    const t = plan2(w, { sleep: 1, energy: 1, soreness: 4, minutes: 60, location: "gym" }, S);
+    expect(t.blocks[0].items[0]).toMatchObject({ targetSec: 2160, reps: "36 min", rpe: 3 });
+    expect(loadCall(run("r"), [{ sec: 1800, rpe: 3 }], S).decision).toBe("none");
   });
 });

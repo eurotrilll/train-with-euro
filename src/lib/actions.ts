@@ -1,5 +1,5 @@
 /* High-level actions that tie the engine to the store. */
-import { applyPatch, describePatch, loadCall, planToday, sessionPRs, stallSuggestions, suggestionsFromSession, type PR } from "./engine";
+import { applyPatch, cardioSuggestions, describePatch, loadCall, planToday, sessionPRs, stallSuggestions, suggestionsFromSession, type PR } from "./engine";
 import type { Patch, Readiness, Session, Suggestion, Workout } from "./types";
 import { store } from "./store";
 import { uid, ymd } from "./util";
@@ -51,6 +51,7 @@ export async function finishSession(session: Session, w: Workout): Promise<{ sug
   const moving = new Set(session.blocks.flatMap(b => b.items)
     .filter(rx => ["up", "down"].includes(loadCall(rx, session.logs[rx.id], settings).decision)).map(rx => rx.id));
   sugs.push(...stallSuggestions(session, w, all, history, settings, moving));
+  sugs.push(...cardioSuggestions(session, w, all));
   await store.addSuggestions(sugs);
   const prs = sessionPRs(session, history.filter(h => h.done), all);
   await store.addLog({

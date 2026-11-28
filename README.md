@@ -6,11 +6,15 @@ Euro's coaching app: adaptive programs, set-by-set logging, form checks, and a c
 
 | When | What the client does | What the app does |
 |---|---|---|
+| Opening a workout | Sees the overview first: blocks (A, B, C), each move with its video thumbnail and prescription at a glance, ⓘ for the how-to, expand for every set, equipment needed, total exercises and sets. **Start workout** | Coach sees the same screen in a phone preview (client page and Programs → Preview), with a kg/lb switch |
 | Before a session | 30-second check-in: sleep, energy, soreness, time, gym/hotel/home | Builds today's version: lighter on a low day, shorter when time is short, travel swaps away from the gym, pain swaps |
 | Every set | Logs weight, reps, RPE; ✓ or ✗ | A failed set opens a drop set; the weaker side sets the weight on single-arm and single-leg moves |
 | Something hurts | Taps **Something hurts?** (or **Pain** if the coach turned pain tracking on) | Inside the limit: keep going. Over it: swap to a pre-approved move, or stop that move today |
 | Between sets | Taps ✓ on a set | Rest timer starts from the exercise's `restSec` (in a superset, it waits until the last move); +15s or skip; buzzes when it's time |
 | After the session | Rates pump, soreness and workload per muscle | Suggests next week's weights and sets; shows any new PRs |
+| A run is logged | Time, distance, heart rate, effort per run or interval (pace worked out) | Runs progress on their own track: about 10% more time or one more interval when it felt easy, hold the build when it felt much harder. Low-energy days shorten runs ~20% |
+| Life outside the gym | Logs pilates, yoga, climbing, swimming, boxing, MMA, dance… with minutes and Easy / Moderate / Hard | The coach sees total weekly activity (program + outside). Hidden for gym-only clients until they log something or the coach turns it on |
+| Weekly check-in | Pops up on their check-in day (Sunday by default): weight, sleep, energy, stress, recovery, eating (1–5), wins, what was hard, notes. "Later" brings it back next open; a catch-up card for 2 days after | The coach sees it under **Check-ins** with the change from last week, flags (poor sleep, high stress, big drops) and who hasn't checked in, and replies; the reply shows on the client's home screen. Day or off per client |
 | A lift stops moving | Nothing | After 3 sessions with no new best estimated max, suggests a deload week: about 10% lighter, 1 less set |
 
 **Nothing changes the program until Euro approves it.** Every suggestion lands in **Coach → Approvals**, where it can be approved, edited, or declined. Today's check-in changes can apply right away (default) or wait for approval too, set per client. Locked exercises are never touched. Every change gets a dated line in the change log.
@@ -40,15 +44,27 @@ With no Supabase keys it runs in **demo mode**: a sample client, everything save
 
 5. **Exercise library** (one time): run `supabase/migrations/002_exercise_library.sql` in the SQL Editor, and create an R2 bucket named `twe-videos` (Cloudflare → R2 → Create bucket). Demo videos upload to R2 through `worker/index.ts`; only the coach can upload.
 
+6. **Activity outside the gym** (one time): run `supabase/migrations/003_activities.sql` in the SQL Editor.
+
+7. **Client invites** (one time): run `supabase/migrations/004_invites.sql` in the SQL Editor. Then in **Supabase → Authentication → URL Configuration → Redirect URLs**, add `https://trainwitheuro.app/**` (with the two stars) so sign-in links can land on the invite page.
+   Supabase's built-in email sender only allows a few emails an hour. For more, connect your own sender under **Authentication → Emails → SMTP Settings** (Resend, Postmark and others work). Until then, the invite link and code can be texted or DM'd from the app.
+
+8. **Weekly check-ins** (one time): run `supabase/migrations/005_checkins.sql` in the SQL Editor.
+
 Coach → Clients shows each client's week, 4-week adherence, last workout and recent pain, with anyone slipping at the top. Open a client to see **what they did** in each workout (check-in, every set, feedback, their note), or to **copy their program** to someone else or run it again from a new start date.
 
-Clients sign in with a link sent to their email. They appear under **Coach → Clients**; open one and paste their program under **Add a program**.
+**Inviting clients:** Coach → Clients → **+ Invite client**. Add their name, and optionally their email, tags and a program from your library with a start date. You get a link and a code (like `7LFN-LB6A`) to text or DM, and if you added their email the app emails them the sign-in link too. They open the link, enter their email, tap the sign-in link, and land on their program: name, tags, settings and program are already set up. Pending invites stay listed until they join; copy, resend or cancel them there. Someone can also type the code on the sign-in screen.
+
+## Program library
+
+`programs/*.json` are built into the app: **Coach → Programs** lists them, and **Add a program** on a client page can pick one with a start date. Each client gets their own copy. The Relay programs were converted with `scripts/relay-to-twe.py` (the `.relay.txt` next to each file is the source); add a new one by saving its outline and running the script.
 
 ## Program format
 
 Programs are JSON so Claude can write them from any log or plan. See the example in **Coach → client → Add a program**. Each exercise can carry:
 `muscles` (first = primary, used for volume feedback), `equipment` (sets weight jumps), `sets`, `reps` (`"8-10"`), `load`, `rpe`, `restSec`, `tempo`, `cue`, `eachSide`,
-`painAreas` + `swaps` (pain swaps, best first), `travelSwap`, `accessory` (dropped first when short on time), `warmup`, `locked`.
+`painAreas` + `swaps` (pain swaps, best first), `travelSwap`, `accessory` (dropped first when short on time), `warmup`, `locked`,
+`kind: "cardio"` with `targetSec` / `targetM` for runs and rows (logged as time, distance, heart rate, effort). A program can carry `units` (`kg` / `lb`) and a `description`.
 
 ## Code map
 

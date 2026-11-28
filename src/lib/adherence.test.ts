@@ -22,6 +22,7 @@ describe("adherence", () => {
     expect(a.weekDone).toBe(1);
     expect(a.daysSince).toBe(2);
     expect(a.flag).toBe("watch");
+    expect(a.today).toEqual({ id: "w3-3", title: "X", status: "todo" });
   });
 
   it("flags a client who has gone quiet", () => {
@@ -33,6 +34,13 @@ describe("adherence", () => {
   it("reports recent pain", () => {
     const a = adherence(P, ws, [done("w3-1", "2026-11-16", { pain: [{ rxId: "x", area: "knee", score: 5 }] })], today);
     expect(a.pain).toEqual([{ area: "knee", score: 5, date: "2026-11-16" }]);
+  });
+
+  it("doesn't count workouts from before the program was added", () => {
+    const a = adherence({ ...P, createdAt: "2026-11-16T15:00:00Z" }, ws, [], today);
+    expect(a.missed).toBe(1);       // only w3-1 (Nov 16, the day it was added); w3-3 is today, weeks 1–2 aren't owed
+    expect(a.missStreak).toBe(1);
+    expect(a.due).toBe(2);
   });
 
   it("handles no program", () => {

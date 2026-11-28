@@ -1,53 +1,55 @@
 import { useState } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { Link, useParams } from "react-router-dom";
 import type { FormCheck, Patch, Profile, Suggestion, Workout } from "../../lib/types";
 import { store } from "../../lib/store";
 import { approve, reject } from "../../lib/actions";
 import { describePatch } from "../../lib/engine";
 import { Empty, Err, Loading, useLoad } from "../common";
 import Library from "./Library";
+import Programs from "./Programs";
+import Invites from "./Invites";
+import CheckIns from "./CheckIns";
+import { refreshCounts } from "./CoachShell";
 import { adherence, type Adherence } from "../../lib/adherence";
 
 const TABS = [
   { k: "approvals", t: "Approvals" },
   { k: "clients", t: "Clients" },
   { k: "form", t: "Form checks" },
-  { k: "library", t: "Library" },
+  { k: "checkins", t: "Check-ins" },
+  { k: "library", t: "Exercises" },
+  { k: "programs", t: "Programs" },
   { k: "log", t: "Change log" },
 ] as const;
 
 export default function CoachHome() {
   const { tab = "approvals" } = useParams();
-  const nav = useNavigate();
-  const { data, error, reload } = useLoad(async () => {
+  const { data, error, reload: load } = useLoad(async () => {
     const [clients, pending, forms] = await Promise.all([
       store.listClients(), store.listSuggestions({ status: "pending" }), store.listFormChecks(),
     ]);
     return { clients, pending, forms };
   }, []);
+  const reload = () => { load(); refreshCounts(); };
   if (error) return <Err msg={error} />;
   if (!data) return <Loading />;
   const newForms = data.forms.filter(f => f.status === "new").length;
 
+  const title = TABS.find(t => t.k === tab)?.t || "Approvals";
   return (
     <div>
       <div className="hero">
-        <div className="eyebrow">Coach</div>
-        <h1>Hey Euro</h1>
-        <p className="mute" style={{ margin: "6px 0 0" }}>{data.pending.length} to approve · {newForms} form check{newForms === 1 ? "" : "s"} · {data.clients.length} client{data.clients.length === 1 ? "" : "s"}</p>
+        <div className="eyebrow">{tab === "approvals" ? "Hey Euro" : "Coach"}</div>
+        <h1>{title}</h1>
+        {tab === "approvals" && <p className="mute" style={{ margin: "6px 0 0" }}>{data.pending.length} to approve · {newForms} form check{newForms === 1 ? "" : "s"} · {data.clients.length} client{data.clients.length === 1 ? "" : "s"}</p>}
       </div>
-      <nav className="tabs" aria-label="Coach sections">
-        {TABS.map(t => (
-          <button key={t.k} className="chip" aria-pressed={tab === t.k} onClick={() => nav(t.k === "approvals" ? "/" : `/coach/${t.k}`)}>
-            {t.t}{t.k === "approvals" && data.pending.length ? ` (${data.pending.length})` : ""}{t.k === "form" && newForms ? ` (${newForms})` : ""}
-          </button>
-        ))}
-      </nav>
       {tab === "approvals" && <Approvals pending={data.pending} clients={data.clients} onChange={reload} />}
       {tab === "clients" && <Clients clients={data.clients} />}
       {tab === "form" && <FormChecks forms={data.forms} clients={data.clients} onChange={reload} />}
       {tab === "log" && <Log clients={data.clients} />}
       {tab === "library" && <Library />}
+      {tab === "programs" && <Programs clients={data.clients} />}
+      {tab === "checkins" && <CheckIns clients={data.clients} />}
     </div>
   );
 }
@@ -70,7 +72,7 @@ function Approvals({ pending, clients, onChange }: { pending: Suggestion[]; clie
   );
 }
 
-const KIND: Record<Suggestion["kind"], string> = { load: "Weights", volume: "Sets", swap: "Swap", today: "Today", deload: "Deload" };
+const KIND: Record<Suggestion["kind"], string> = { load: "Weights", volume: "Sets", swap: "Swap", today: "Today", deload: "Deload", run: "Runs" };
 
 function SuggestionCard({ s, who, workouts, onDone }: { s: Suggestion; who: string; workouts: Map<string, Workout>; onDone: () => void }) {
   const [patches, setPatches] = useState<Patch[]>(s.patches);
@@ -97,6 +99,8 @@ function SuggestionCard({ s, who, workouts, onDone }: { s: Suggestion; who: stri
                 <span className="grow">{describePatch(s.patches[i], w)}</span>
                 {p.type === "sets" && <input type="number" min={1} max={8} style={{ width: 70 }} aria-label="Sets" value={p.to} onChange={e => edit(i, { to: Number(e.target.value) })} />}
                 {p.type === "load" && <input type="number" step="0.5" style={{ width: 80 }} aria-label="Weight" value={p.to} onChange={e => edit(i, { to: Number(e.target.value) })} />}
+                {p.type === "cardio" && p.toSec != null && <label className="row small">min <input type="number" min={1} style={{ width: 70 }} aria-label="Minutes" value={Math.round(p.toSec / 60)} onChange={e => edit(i, { toSec: Number(e.target.value) * 60 } as Partial<Patch>)} /></label>}
+                {p.type === "cardio" && p.toSets != null && <label className="row small">reps <input type="number" min={1} max={12} style={{ width: 70 }} aria-label="Intervals" value={p.toSets} onChange={e => edit(i, { toSets: Number(e.target.value) } as Partial<Patch>)} /></label>}
                 {p.type === "swap" && <input type="text" style={{ width: 160 }} aria-label="Swap to" value={p.to} onChange={e => edit(i, { to: e.target.value })} />}
               </div>
             );
@@ -114,35 +118,88 @@ function SuggestionCard({ s, who, workouts, onDone }: { s: Suggestion; who: stri
 /* ---------- clients ---------- */
 
 function Clients({ clients }: { clients: Profile[] }) {
+  const [q, setQ] = useState("");
+  const [tag, setTag] = useState<string | null>(null);
   const { data } = useLoad(async () => {
     const rows = await Promise.all(clients.map(async c => {
-      const [programs, workouts, sessions] = await Promise.all([store.listPrograms(c.id), store.listWorkouts(c.id), store.listSessions(c.id)]);
+      const [programs, workouts, sessions, settings] = await Promise.all([
+        store.listPrograms(c.id), store.listWorkouts(c.id), store.listSessions(c.id), store.getSettings(c.id),
+      ]);
       const program = programs[programs.length - 1];
-      return { c, program, a: adherence(program, workouts, sessions) };
+      return { c, program, tags: settings.tags || [], a: adherence(program, workouts, sessions) };
     }));
     const rank = { off: 0, watch: 1, ok: 2 } as const;
     return rows.sort((x, y) => rank[x.a.flag] - rank[y.a.flag] || x.c.name.localeCompare(y.c.name));
   }, [clients.map(c => c.id).join(",")]);
+  if (!data) return <Loading />;
+
+  const allTags = [...new Set(data.flatMap(r => r.tags))].sort();
+  const needle = q.trim().toLowerCase();
+  const shown = data.filter(r => (!tag || r.tags.includes(tag))
+    && (!needle || r.c.name.toLowerCase().includes(needle) || (r.c.email || "").toLowerCase().includes(needle) || r.tags.some(t => t.toLowerCase().includes(needle))));
+  const trainingToday = data.filter(r => r.a.today).length;
+
   return (
     <div className="stack">
-      {!data ? <Loading /> : data.map(({ c, program, a }) => (
-        <Link key={c.id} to={`/client/${c.id}`} className={`card flat tap${a.flag === "off" ? " warn" : ""}`}>
-          <div className="row">
-            <div className="grow"><h3>{c.name}</h3><div className="small mute">{program ? program.title : "No program yet"}</div></div>
-            {program && <FlagTag a={a} />}
-            <span>→</span>
-          </div>
-          {program && <AdherenceStats a={a} />}
-        </Link>
-      ))}
-      <div className="card flat small">
-        <b>Adding a client</b>
-        <p style={{ margin: "6px 0 0" }}>{store.mode === "demo"
-          ? "In demo mode there's one sample client. Once the app is connected, clients appear here after they sign in."
-          : "Send them your app link. They sign in with their email and show up here. Then open them and add their program."}</p>
+      <Invites />
+      <input type="search" placeholder="Search name, email or tag" value={q} onChange={e => setQ(e.target.value)} aria-label="Search clients" />
+      {allTags.length > 0 && (
+        <div className="chips" role="group" aria-label="Filter by tag">
+          <button className="chip" aria-pressed={!tag} onClick={() => setTag(null)}>All</button>
+          {allTags.map(t => <button key={t} className="chip" aria-pressed={tag === t} onClick={() => setTag(tag === t ? null : t)}>{t}</button>)}
+        </div>
+      )}
+      <p className="small mute" style={{ margin: 0 }}>{data.length} client{data.length === 1 ? "" : "s"} · {trainingToday} training today</p>
+
+      {/* computer: table */}
+      <table className="members">
+        <thead><tr><th>Name</th><th>Tags</th><th>Today</th><th>This week</th><th>4 weeks</th><th>Last workout</th><th>Status</th></tr></thead>
+        <tbody>
+          {shown.map(({ c, program, tags, a }) => (
+            <tr key={c.id}>
+              <td><Link to={`/client/${c.id}`} className="who"><span className="av dark">{c.name.slice(0, 1).toUpperCase()}</span><span><b>{c.name}</b><small>{program ? program.title : "No program yet"}</small></span></Link></td>
+              <td><TagList tags={tags} /></td>
+              <td><TodayPill a={a} /></td>
+              <td>{program ? `${a.weekDone}/${a.weekTotal}` : "–"}</td>
+              <td>{a.pct == null ? "–" : a.pct + "%"}</td>
+              <td>{lastLabel(a)}</td>
+              <td>{program ? <FlagTag a={a} /> : <span className="tag">Needs program</span>}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+
+      {/* phone: cards */}
+      <div className="stack members-cards">
+        {shown.map(({ c, program, tags, a }) => (
+          <Link key={c.id} to={`/client/${c.id}`} className={`card flat tap${a.flag === "off" ? " warn" : ""}`}>
+            <div className="row">
+              <div className="grow"><h3>{c.name}</h3><div className="small mute">{program ? program.title : "No program yet"}</div></div>
+              {program ? <FlagTag a={a} /> : <span className="tag">Needs program</span>}
+            </div>
+            {(tags.length > 0 || a.today) && <div className="row" style={{ marginTop: 8 }}><TagList tags={tags} /><TodayPill a={a} /></div>}
+            {program && <AdherenceStats a={a} />}
+          </Link>
+        ))}
       </div>
+      {!shown.length && <Empty>No clients match.</Empty>}
+
+
     </div>
   );
+}
+
+const lastLabel = (a: Adherence) => a.daysSince == null ? "Not yet" : a.daysSince === 0 ? "Today" : a.daysSince === 1 ? "Yesterday" : `${a.daysSince} days ago`;
+
+export function TagList({ tags }: { tags: string[] }) {
+  if (!tags.length) return <span className="mute">–</span>;
+  return <span className="taglist">{tags.map(t => <span key={t} className="pill">{t}</span>)}</span>;
+}
+
+function TodayPill({ a }: { a: Adherence }) {
+  if (!a.today) return <span className="mute">–</span>;
+  const mark = a.today.status === "done" ? "✓" : a.today.status === "started" ? "◐" : "○";
+  return <span className={`pill today ${a.today.status}`} title={a.today.status === "done" ? "Done" : a.today.status === "started" ? "In progress" : "Not started"}>{mark} {a.today.title}</span>;
 }
 
 export function FlagTag({ a }: { a: Adherence }) {
@@ -152,7 +209,7 @@ export function FlagTag({ a }: { a: Adherence }) {
 }
 
 export function AdherenceStats({ a }: { a: Adherence }) {
-  const since = a.daysSince == null ? "Not yet" : a.daysSince === 0 ? "Today" : a.daysSince === 1 ? "Yesterday" : `${a.daysSince} days ago`;
+  const since = lastLabel(a);
   const worst = new Map<string, number>();
   for (const p of a.pain) worst.set(p.area, Math.max(worst.get(p.area) ?? 0, p.score));
   return (
