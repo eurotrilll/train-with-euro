@@ -19,7 +19,10 @@ DRILL = ("hop", "jump", "skip", "sprint", "shuttle", "bound", "stride", "run", "
          "calf raise", "lunge hold", "glute bridge", "y-raise", "t raise", "arm lift", "forward raise", "pull-over", "note")
 NOT_DRILL = ("single-leg calf raise", "standing calf raise", "box jump")  # loaded/counted lifts despite matching a word above
 
+CARDIO = ("easy run", "long run", "zone 2", "repeats", "fartlek", "treadmill run", "treadmill sprint", "rowing machine")
+
 def kind(name, load):
+    if has(name, *CARDIO): return "cardio"
     if has(name, *NOT_DRILL): return "lift"
     if load and not has(name, "hold", "carry"): return "lift"
     return "drill" if has(name, *DRILL) else "lift"
@@ -119,7 +122,14 @@ def item(txt):
     amount = dur(d) if d else dist if dist else (reps if reps else "1")
     if amount and amount.lower() == "max": amount = "Max"
     if has(name, "zone 2", "easy run", "easy jog"): cue.insert(0, "Easy, conversational pace. You can talk in full sentences.")
-    if k == "drill":
+    if k == "cardio":
+        o.update(kind="cardio", sets=sets, reps=amount)
+        if d and d != "max": o["targetSec"] = int(d)
+        if dist:
+            mm = re.match(r"([\d.]+)\s*(k?m|mi)$", dist)
+            if mm: o["targetM"] = round(float(mm.group(1)) * (1000 if mm.group(2) == "km" else 1609 if mm.group(2) == "mi" else 1))
+        o.pop("eachSide", None)
+    elif k == "drill":
         o.update(warmup=True, sets=1, reps=(f"{sets} × {amount}" if sets > 1 else amount) + ("/side" if side and "/side" not in amount else ""))
     else:
         o.update(sets=sets, reps=amount)
@@ -167,16 +177,18 @@ for raw in open(src):
     for i, b in enumerate(blocks):
         k = b.pop("kind")
         names = " ".join(o["name"].lower() for o in b["items"])
-        if k == "lift": b["title"] = "Power and strength" if any(w in names for w in ("swing", "clean", "throw", "snatch", "box jump")) else "Strength"
+        if k == "cardio": b["title"] = "Conditioning" if "rowing" in names else "Run"
+        elif k == "lift": b["title"] = "Power and strength" if any(w in names for w in ("swing", "clean", "throw", "snatch", "box jump")) else "Strength"
         elif only_cardio: b["title"] = "Run"
         elif i == 0 and len(blocks) > 1: b["title"] = "Warm-up and prep"
         elif i == len(blocks) - 1 and i > 0: b["title"] = "Finisher"
         elif any(w in names for w in ("hop", "jump", "bound", "sprint", "shuttle", "skip", "snap")): b["title"] = "Speed and power"
         else: b["title"] = "Mobility" if any(w in names for w in ("stretch", "split", "rock", "airplane")) else "Conditioning"
-    mins = sum(int(x) for o, _ in items for x in re.findall(r"(\d+) min", o["reps"]))
+    mins = sum(int(x) for o, k in items if k != "cardio" for x in re.findall(r"(\d+) min", o["reps"]))
     lifts = sum(1 for _, k in items if k == "lift")
-    drills = len(items) - lifts
-    minutes = max(20, mins + 5) if only_cardio else min(95, 15 + lifts * 7 + drills * 3 + mins)
+    cardio_min = sum(o.get("targetSec", 0) * o["sets"] for o, k in items if k == "cardio") // 60 + sum(o["sets"] * 3 for o, k in items if k == "cardio" and "targetM" in o)
+    drills = sum(1 for _, k in items if k == "drill")
+    minutes = max(20, cardio_min + mins + 5) if only_cardio else min(110, 15 + lifts * 7 + drills * 3 + mins + cardio_min)
     workouts.append({"week": week, "day": day, "title": wtitle, "minutes": minutes, "blocks": blocks})
 
 weeks = max(w["week"] for w in workouts)

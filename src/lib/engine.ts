@@ -36,7 +36,8 @@ export function roundTo(w: number, step: number): number {
   return Math.round(w / step) * step;
 }
 
-const isTrainable = (rx: Rx) => !rx.warmup;
+/** Lifts that get weight progression and muscle feedback (not warm-ups, not runs). */
+const isTrainable = (rx: Rx) => !rx.warmup && rx.kind !== "cardio";
 
 const allItems = (blocks: Block[]) => blocks.flatMap(b => b.items);
 
@@ -94,6 +95,13 @@ export function planToday(w: Workout, r: Readiness | undefined, s: ClientSetting
   const score = readinessScore(r);
   if (score <= 7) {
     for (const rx of allItems(blocks)) {
+      if (rx.kind === "cardio" && !rx.locked) {
+        // runs: about 20% shorter, or one less interval, and an easier effort
+        if (rx.sets > 2) rx.sets -= 1;
+        else if (rx.targetSec && rx.targetSec >= 600) { rx.targetSec = Math.round(rx.targetSec * 0.8 / 60) * 60; rx.reps = fmtDur(rx.targetSec); }
+        if (rx.rpe) rx.rpe = Math.max(3, rx.rpe - 1);
+        continue;
+      }
       if (!isTrainable(rx) || rx.locked) continue;
       if (rx.sets > 1) rx.sets -= 1;
       if (rx.rpe) rx.rpe = Math.max(5, rx.rpe - 1);
@@ -197,7 +205,8 @@ const MAX_SETS = 6;
 
 /** Same workout slot next week (same day), or the next occurrence of the same title. */
 export function nextWorkout(all: Workout[], w: Workout): Workout | undefined {
-  return all.find(x => x.week === w.week + 1 && x.day === w.day)
+  return all.find(x => x.week === w.week + 1 && x.day === w.day && x.title === w.title)
+    || all.find(x => x.week === w.week + 1 && x.day === w.day)
     || all.filter(x => x.week > w.week && x.title === w.title).sort((a, b) => a.week - b.week)[0];
 }
 
@@ -284,6 +293,10 @@ export function applyPatch(w: Workout, p: Patch): Workout {
     if (p.type === "sets") rx.sets = p.to;
     if (p.type === "load") rx.load = p.to;
     if (p.type === "swap") { rx.name = p.to; rx.load = undefined; }
+    if (p.type === "cardio") {
+      if (p.toSec != null) { rx.targetSec = p.toSec; rx.reps = fmtDur(p.toSec); }
+      if (p.toSets != null) rx.sets = p.toSets;
+    }
   }
   return out;
 }
@@ -297,6 +310,10 @@ export function describePatch(p: Patch, wk?: Workout): string {
     case "load": return `${name}: ${p.from ?? "—"} → ${p.to}${where}`;
     case "swap": return `${p.from} → ${p.to}${where}`;
     case "today": return `Today's session (${p.mode})`;
+    case "cardio": return [
+      p.toSec != null ? `${name}: ${p.fromSec != null ? fmtDur(p.fromSec) : "—"} → ${fmtDur(p.toSec)}` : null,
+      p.toSets != null ? `${name}: ${p.fromSets ?? "—"} → ${p.toSets} reps` : null,
+    ].filter(Boolean).join(", ") + where;
   }
 }
 
@@ -428,5 +445,86 @@ export function stallSuggestions(
     summary: `Deload week ${nxt.week}: ${lines.length} stalled lift${lines.length > 1 ? "s" : ""}`,
     reason: lines.join("\n") + "\nOne lighter week (about 10% less, 1 less set), then build back up.",
     patches, status: "pending",
+  }];
+}
+
+/* ---------- 9. Runs and other cardio ---------- */
+
+/** "30 min", "45s", "1:05:00" from seconds */
+export function fmtDur(sec: number): string {
+  if (sec < 120) return `${Math.round(sec)}s`;
+  const m = Math.round(sec / 60);
+  return m >= 90 ? `${Math.floor(m / 60)} h ${m % 60} min` : `${m} min`;
+}
+
+/** Clock time for logs: 1:23:45 or 23:45 */
+export function fmtClock(sec?: number): string {
+  if (sec == null) return "";
+  const h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60), s = Math.round(sec % 60);
+  return h ? `${h}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}` : `${m}:${String(s).padStart(2, "0")}`;
+}
+
+/** Read what a person types for time: "32" (minutes), "32:30", "1:05:00", "90s" */
+export function parseClock(t: string): number | undefined {
+  const v = t.trim();
+  if (!v) return undefined;
+  if (/^\d+(\.\d+)?s$/.test(v)) return Number(v.slice(0, -1));
+  const parts = v.split(":").map(Number);
+  if (parts.some(n => !Number.isFinite(n))) return undefined;
+  if (parts.length === 1) return Math.round(parts[0] * 60);
+  if (parts.length === 2) return parts[0] * 60 + parts[1];
+  return parts[0] * 3600 + parts[1] * 60 + parts[2];
+}
+
+/** Pace per km or mile, e.g. "5:42 /km" */
+export function pace(sec?: number, dist?: number, units: "kg" | "lb" = "kg"): string | null {
+  if (!sec || !dist) return null;
+  return `${fmtClock(sec / dist)} /${units === "kg" ? "km" : "mi"}`;
+}
+
+/**
+ * Runs progress on their own track, separate from the weights.
+ * - Felt easy (effort at or under target) and the full time/reps were done, and next week isn't already longer:
+ *   about 10% more time (max +5 min), or one more interval.
+ * - Felt much harder than planned (2+ over target), and next week asks for more: keep this week's amount instead.
+ * Nothing changes until the coach approves it.
+ */
+export function cardioSuggestions(session: Session, workout: Workout, all: Workout[], now = new Date().toISOString()): Suggestion[] {
+  const nxt = nextWorkout(all, workout);
+  if (!nxt) return [];
+  const patches: Patch[] = [];
+  const lines: string[] = [];
+  for (const rx of allItems(session.blocks)) {
+    if (rx.kind !== "cardio" || rx.locked) continue;
+    const logs = (session.logs[rx.id] || []).filter(l => l && (l.sec != null || l.rpe != null || l.dist != null));
+    if (!logs.length) continue;
+    const target = findRx(nxt, rx.name, rx.id);
+    if (!target || target.locked || target.kind !== "cardio") continue;
+    const want = rx.rpe ?? 4;
+    const effort = Math.max(...logs.map(l => l.rpe ?? want));
+    const isIntervals = rx.sets > 1;
+    const did = isIntervals ? logs.length >= rx.sets : (rx.targetSec ? (logs[0].sec ?? 0) >= rx.targetSec * 0.95 : true);
+    const p: Patch = { type: "cardio", workoutId: nxt.id, rxId: target.id };
+    if (effort >= want + 2) {
+      if (isIntervals && target.sets > rx.sets) { p.fromSets = target.sets; p.toSets = rx.sets; }
+      else if (!isIntervals && target.targetSec && rx.targetSec && target.targetSec > rx.targetSec) { p.fromSec = target.targetSec; p.toSec = rx.targetSec; }
+      else continue;
+      lines.push(`${rx.name}: effort ${effort} (planned ${want}). Repeat this week's amount before adding more.`);
+    } else if (effort <= want && did) {
+      if (isIntervals && target.sets <= rx.sets && target.sets < 10) { p.fromSets = target.sets; p.toSets = target.sets + 1; }
+      else if (!isIntervals && target.targetSec && rx.targetSec && target.targetSec <= rx.targetSec) {
+        p.fromSec = target.targetSec;
+        p.toSec = Math.round(Math.min(target.targetSec * 1.1, target.targetSec + 300) / 60) * 60;
+        if (p.toSec <= p.fromSec) continue;
+      } else continue;
+      lines.push(`${rx.name}: done at effort ${effort} (planned ${want}). Ready for a bit more.`);
+    } else continue;
+    patches.push(p);
+  }
+  if (!patches.length) return [];
+  return [{
+    id: uid(), clientId: session.clientId, createdAt: now, kind: "run",
+    summary: `Runs for Week ${nxt.week}: ${patches.length} change${patches.length > 1 ? "s" : ""}`,
+    reason: lines.join("\n"), patches, status: "pending",
   }];
 }

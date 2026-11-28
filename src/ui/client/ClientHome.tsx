@@ -4,20 +4,21 @@ import type { Profile, Session, Workout } from "../../lib/types";
 import { store } from "../../lib/store";
 import { fmtDate, programPos, workoutDate } from "../../lib/util";
 import { Empty, Err, Loading, useLoad } from "../common";
+import ActivityCard from "./Activities";
 
 export default function ClientHome({ me }: { me: Profile }) {
   const { data, error } = useLoad(async () => {
-    const [programs, workouts, sessions] = await Promise.all([
-      store.listPrograms(me.id), store.listWorkouts(me.id), store.listSessions(me.id),
+    const [programs, workouts, sessions, settings] = await Promise.all([
+      store.listPrograms(me.id), store.listWorkouts(me.id), store.listSessions(me.id), store.getSettings(me.id),
     ]);
-    return { programs, workouts, sessions };
+    return { programs, workouts, sessions, settings };
   }, [me.id]);
   const [weekSel, setWeekSel] = useState<number | null>(null);
 
   if (error) return <Err msg={error} />;
   if (!data) return <Loading />;
   const program = data.programs[data.programs.length - 1];
-  if (!program) return <Empty>Euro hasn't added your program yet. Check back soon.</Empty>;
+  if (!program) return <><Empty>Euro hasn't added your program yet. Check back soon.</Empty><ActivityCard me={me} settings={data.settings} /></>;
 
   const today = new Date(); today.setHours(0, 0, 0, 0);
   const pos = programPos(program.startDate, program.weeks, today);
@@ -45,7 +46,11 @@ export default function ClientHome({ me }: { me: Profile }) {
           <Link to={`/w/${w.id}`} className="card dark tap" style={{ marginTop: 8 }}>
             <div className="eyebrow" style={{ color: "#bdb9b1" }}>{isToday ? "Today" : "Next · " + fmtDate(workoutDate(program.startDate, w.week, w.day))}</div>
             <h2 style={{ marginTop: 6 }}>{w.title}</h2>
-            <p className="mute small" style={{ margin: "6px 0 14px" }}>About {w.minutes} min · {w.blocks.reduce((n, b) => n + b.items.filter(i => !i.warmup).length, 0)} exercises</p>
+            <p className="mute small" style={{ margin: "6px 0 14px" }}>About {w.minutes} min · {(() => {
+              const items = w.blocks.flatMap(b => b.items);
+              const runs = items.filter(i => i.kind === "cardio").length, lifts = items.filter(i => !i.warmup && i.kind !== "cardio").length;
+              return [lifts ? `${lifts} exercise${lifts === 1 ? "" : "s"}` : null, runs ? `${runs} run${runs === 1 ? "" : "s"}` : null].filter(Boolean).join(" · ") || "Mobility and drills";
+            })()}</p>
             <span className="btn" style={{ background: "#fff", color: "var(--ink)", borderColor: "#fff" }}>{sessOf(w)?.readiness ? "Continue" : "Start"} →</span>
           </Link>
         );
@@ -84,6 +89,8 @@ export default function ClientHome({ me }: { me: Profile }) {
           );
         })}
       </div>
+
+      <ActivityCard me={me} settings={data.settings} />
 
       <Link to="/progress" className="btn ghost block" style={{ marginTop: 24 }}>My progress</Link>
     </div>

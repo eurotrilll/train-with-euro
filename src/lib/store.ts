@@ -5,7 +5,7 @@
 
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import type {
-  ChangeLogEntry, ClientSettings, Exercise, FormCheck, Profile, Program, Session, Suggestion, Workout,
+  Activity, ChangeLogEntry, ClientSettings, Exercise, FormCheck, Profile, Program, Session, Suggestion, Workout,
 } from "./types";
 import { DEMO_CLIENT, DEMO_COACH, DEMO_LIBRARY, defaultSettings, demoProgram } from "./seed";
 import { uid } from "./util";
@@ -44,6 +44,11 @@ export interface Store {
   listFormChecks(clientId?: string): Promise<FormCheck[]>;
   updateFormCheck(fc: FormCheck): Promise<void>;
 
+  /** Activity outside the program, newest first. `since` = YYYY-MM-DD */
+  listActivities(clientId: string, since?: string): Promise<Activity[]>;
+  saveActivity(a: Activity): Promise<void>;
+  deleteActivity(id: string): Promise<void>;
+
   listExercises(): Promise<Exercise[]>;
   saveExercise(e: Exercise): Promise<Exercise>;
   deleteExercise(id: string): Promise<void>;
@@ -79,6 +84,7 @@ interface DemoDB {
   log: ChangeLogEntry[];
   formChecks: FormCheck[];
   exercises?: Exercise[];
+  activities?: Activity[];
 }
 
 const LS = "twe-demo-v1";
@@ -153,6 +159,12 @@ export function demoStore(): Store {
     addFormCheck: async fc => { db.formChecks.push(c(fc)); return ok(); },
     listFormChecks: async cid => c(db.formChecks.filter(f => !cid || f.clientId === cid).sort((a, b) => b.createdAt.localeCompare(a.createdAt))),
     updateFormCheck: async fc => { upsert(db.formChecks, c(fc)); return ok(); },
+
+    listActivities: async (cid, since) => c((db.activities || [])
+      .filter(a => a.clientId === cid && (!since || a.date >= since))
+      .sort((a, b) => b.date.localeCompare(a.date) || (b.createdAt || "").localeCompare(a.createdAt || ""))),
+    saveActivity: async a => { db.activities = db.activities || []; upsert(db.activities, c({ ...a, createdAt: a.createdAt || new Date().toISOString() })); return ok(); },
+    deleteActivity: async id => { db.activities = (db.activities || []).filter(a => a.id !== id); return ok(); },
 
     listExercises: async () => c((db.exercises || (db.exercises = DEMO_LIBRARY)).slice().sort((a, b) => a.name.localeCompare(b.name))),
     saveExercise: async e => {
@@ -276,6 +288,21 @@ export function cloudStore(url: string, key: string): Store {
       return must(await q).map(toFC);
     },
     updateFormCheck: async fc => { must(await sb.from("form_checks").update({ status: fc.status, coach_note: fc.coachNote ?? null }).eq("id", fc.id)); },
+
+    listActivities: async (cid, since) => {
+      let q = sb.from("activities").select("*").eq("client_id", cid).order("date", { ascending: false }).order("created_at", { ascending: false }).limit(200);
+      if (since) q = q.gte("date", since);
+      const r = await q;
+      // before 003_activities.sql is run, the table doesn't exist: treat as "no activities" instead of breaking the page
+      if (r.error && /activities/.test(r.error.message)) return [];
+      return must(r).map((x: any): Activity => ({ id: x.id, clientId: x.client_id, date: x.date, type: x.type, minutes: x.minutes, intensity: x.intensity, note: x.note || undefined, createdAt: x.created_at }));
+    },
+    saveActivity: async a => {
+      const r = await sb.from("activities").upsert({ id: a.id, client_id: a.clientId, date: a.date, type: a.type, minutes: a.minutes, intensity: a.intensity, note: a.note ?? null });
+      if (r.error && /activities/.test(r.error.message) && /exist|schema/.test(r.error.message)) throw new Error("Activity tracking isn't switched on yet: run supabase/migrations/003_activities.sql in Supabase.");
+      must(r);
+    },
+    deleteActivity: async id => { must(await sb.from("activities").delete().eq("id", id)); },
 
     listExercises: async () => must(await sb.from("exercises").select("*").order("name")).map(toEx),
     saveExercise: async e => {

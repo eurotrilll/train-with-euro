@@ -207,3 +207,19 @@ input[type="search"] { width: 100%; }
   .members-cards { display: block; }
 }
 .wk summary { cursor: pointer; padding: 8px 0; border-top: 1px solid var(--soft); }
+/* cardio logging */
+.cardio { display: grid; grid-template-columns: 28px 1.2fr 1fr 1fr 1fr; gap: 6px 8px; align-items: center; margin-top: 10px; }
+.cardio.iv { grid-template-columns: 28px 1.3fr 1fr 1fr; }
+.cardio .h { font: 700 11px/1 var(--head); letter-spacing: .1em; text-transform: uppercase; color: var(--mute); text-align: center; }
+.cardio .n { font-weight: 800; text-align: center; }
+.cardio input { width: 100%; min-height: 44px; text-align: center; border: 2px solid var(--soft); border-radius: 10px; padding: 0 4px; font-size: 16px; background: #fff; }
+.cardio .pace { grid-column: 2 / -1; margin-top: -4px; }
+.actlist { list-style: none; margin: 12px 0 0; padding: 0; }
+.actlist li { padding: 8px 0; border-top: 1px solid var(--soft); font-size: 14px; }
+.actweek { display: grid; grid-template-columns: 78px 1fr auto; gap: 10px; align-items: center; }
+.actweek .bar { display: flex; height: 12px; border-radius: 999px; background: var(--soft); overflow: hidden; }
+.actweek .bar i { display: block; height: 100%; }
+.actweek .bar .g, .key.g { background: var(--ink); }
+.actweek .bar .o, .key.o { background: #c9a227; }
+.key { display: inline-block; width: 10px; height: 10px; border-radius: 3px; vertical-align: -1px; margin-right: 4px; }
+@media (max-width: 480px) { .actweek { grid-template-columns: 64px 1fr; } .actweek > span:last-child { grid-column: 2; } }

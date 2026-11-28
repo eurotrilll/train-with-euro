@@ -68,7 +68,7 @@ function Approvals({ pending, clients, onChange }: { pending: Suggestion[]; clie
   );
 }
 
-const KIND: Record<Suggestion["kind"], string> = { load: "Weights", volume: "Sets", swap: "Swap", today: "Today", deload: "Deload" };
+const KIND: Record<Suggestion["kind"], string> = { load: "Weights", volume: "Sets", swap: "Swap", today: "Today", deload: "Deload", run: "Runs" };
 
 function SuggestionCard({ s, who, workouts, onDone }: { s: Suggestion; who: string; workouts: Map<string, Workout>; onDone: () => void }) {
   const [patches, setPatches] = useState<Patch[]>(s.patches);
@@ -95,6 +95,8 @@ function SuggestionCard({ s, who, workouts, onDone }: { s: Suggestion; who: stri
                 <span className="grow">{describePatch(s.patches[i], w)}</span>
                 {p.type === "sets" && <input type="number" min={1} max={8} style={{ width: 70 }} aria-label="Sets" value={p.to} onChange={e => edit(i, { to: Number(e.target.value) })} />}
                 {p.type === "load" && <input type="number" step="0.5" style={{ width: 80 }} aria-label="Weight" value={p.to} onChange={e => edit(i, { to: Number(e.target.value) })} />}
+                {p.type === "cardio" && p.toSec != null && <label className="row small">min <input type="number" min={1} style={{ width: 70 }} aria-label="Minutes" value={Math.round(p.toSec / 60)} onChange={e => edit(i, { toSec: Number(e.target.value) * 60 } as Partial<Patch>)} /></label>}
+                {p.type === "cardio" && p.toSets != null && <label className="row small">reps <input type="number" min={1} max={12} style={{ width: 70 }} aria-label="Intervals" value={p.toSets} onChange={e => edit(i, { toSets: Number(e.target.value) } as Partial<Patch>)} /></label>}
                 {p.type === "swap" && <input type="text" style={{ width: 160 }} aria-label="Swap to" value={p.to} onChange={e => edit(i, { to: e.target.value })} />}
               </div>
             );

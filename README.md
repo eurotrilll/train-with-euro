@@ -11,6 +11,8 @@ Euro's coaching app: adaptive programs, set-by-set logging, form checks, and a c
 | Something hurts | Taps **Something hurts?** (or **Pain** if the coach turned pain tracking on) | Inside the limit: keep going. Over it: swap to a pre-approved move, or stop that move today |
 | Between sets | Taps ✓ on a set | Rest timer starts from the exercise's `restSec` (in a superset, it waits until the last move); +15s or skip; buzzes when it's time |
 | After the session | Rates pump, soreness and workload per muscle | Suggests next week's weights and sets; shows any new PRs |
+| A run is logged | Time, distance, heart rate, effort per run or interval (pace worked out) | Runs progress on their own track: about 10% more time or one more interval when it felt easy, hold the build when it felt much harder. Low-energy days shorten runs ~20% |
+| Life outside the gym | Logs pilates, yoga, climbing, swimming, boxing, MMA, dance… with minutes and Easy / Moderate / Hard | The coach sees total weekly activity (program + outside). Hidden for gym-only clients until they log something or the coach turns it on |
 | A lift stops moving | Nothing | After 3 sessions with no new best estimated max, suggests a deload week: about 10% lighter, 1 less set |
 
 **Nothing changes the program until Euro approves it.** Every suggestion lands in **Coach → Approvals**, where it can be approved, edited, or declined. Today's check-in changes can apply right away (default) or wait for approval too, set per client. Locked exercises are never touched. Every change gets a dated line in the change log.
@@ -38,17 +40,24 @@ With no Supabase keys it runs in **demo mode**: a sample client, everything save
    - Settings → Build → **Build variables**: `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` (from Supabase → Project Settings → API), and `NODE_VERSION` = `20`. These must be *build* variables: Vite bakes them in at build time.
 4. Settings → Domains & Routes → add your custom domain.
 
+6. **Activity outside the gym** (one time): run `supabase/migrations/003_activities.sql` in the SQL Editor.
+
 5. **Exercise library** (one time): run `supabase/migrations/002_exercise_library.sql` in the SQL Editor, and create an R2 bucket named `twe-videos` (Cloudflare → R2 → Create bucket). Demo videos upload to R2 through `worker/index.ts`; only the coach can upload.
 
 Coach → Clients shows each client's week, 4-week adherence, last workout and recent pain, with anyone slipping at the top. Open a client to see **what they did** in each workout (check-in, every set, feedback, their note), or to **copy their program** to someone else or run it again from a new start date.
 
 Clients sign in with a link sent to their email. They appear under **Coach → Clients**; open one and paste their program under **Add a program**.
 
+## Program library
+
+`programs/*.json` are built into the app: **Coach → Programs** lists them, and **Add a program** on a client page can pick one with a start date. Each client gets their own copy. The Relay programs were converted with `scripts/relay-to-twe.py` (the `.relay.txt` next to each file is the source); add a new one by saving its outline and running the script.
+
 ## Program format
 
 Programs are JSON so Claude can write them from any log or plan. See the example in **Coach → client → Add a program**. Each exercise can carry:
 `muscles` (first = primary, used for volume feedback), `equipment` (sets weight jumps), `sets`, `reps` (`"8-10"`), `load`, `rpe`, `restSec`, `tempo`, `cue`, `eachSide`,
-`painAreas` + `swaps` (pain swaps, best first), `travelSwap`, `accessory` (dropped first when short on time), `warmup`, `locked`.
+`painAreas` + `swaps` (pain swaps, best first), `travelSwap`, `accessory` (dropped first when short on time), `warmup`, `locked`,
+`kind: "cardio"` with `targetSec` / `targetM` for runs and rows (logged as time, distance, heart rate, effort). A program can carry `units` (`kg` / `lb`) and a `description`.
 
 ## Code map
 
