@@ -2,6 +2,11 @@
   // Cloudflare Workers config: serves the built app from dist/ on trainwitheuro.app
   "name": "train-with-euro",
   "compatibility_date": "2025-09-01",
+  // Attach the app to Euro's domain (Cloudflare creates the DNS records on deploy)
+  "routes": [
+    { "pattern": "trainwitheuro.app", "custom_domain": true },
+    { "pattern": "www.trainwitheuro.app", "custom_domain": true }
+  ],
   "assets": {
     "directory": "./dist",
     // Any app route (e.g. /coach, /workout/123) loads the app instead of a 404
