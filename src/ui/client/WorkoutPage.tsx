@@ -282,7 +282,12 @@ function Exercise({ rx, session, update, last, settings, painOn, libEx, onSetDon
               <span key={i + "n"} className="n">{side ? `${Math.floor(i / 2) + 1}${side}` : i + 1}</span>,
               <input key={i + "w"} inputMode="decimal" aria-label={`Set ${i + 1} weight`} value={l.weight ?? ""}
                 className={oddWeight(l.weight, lastW ?? rx.load) ? "odd" : undefined} title={oddWeight(l.weight, lastW ?? rx.load) ? "That's more than double last time. Typo?" : undefined} placeholder={String(lastW ?? rx.load ?? "")}
-                onFocus={e => { const el = e.target; if (!el.value && el.placeholder) setLog(i, { weight: Number(el.placeholder) }, side); setTimeout(() => el.select(), 0); }}
+                onFocus={e => {
+                  // prefill the suggested weight and select it in the same tick, so the first keystroke replaces it
+                  const el = e.target;
+                  if (!el.value && el.placeholder) { el.value = el.placeholder; setLog(i, { weight: Number(el.placeholder) }, side); }
+                  el.select();
+                }}
                 onChange={e => setLog(i, { weight: e.target.value === "" ? undefined : Number(e.target.value) }, side)} />,
               <input key={i + "r"} inputMode="numeric" aria-label={`Set ${i + 1} reps`} value={l.reps ?? ""} placeholder={lastR != null ? String(lastR) : rx.reps}
                 onChange={e => setLog(i, { reps: e.target.value === "" ? undefined : Number(e.target.value) }, side)} />,

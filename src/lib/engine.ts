@@ -415,8 +415,9 @@ export function stallSuggestions(
     const used = Math.max(...(session.logs[rx.id] || []).map(l => l?.weight ?? 0));
     if (used > 0) {
       const step = stepFor(target, s);
-      const to = roundTo(used * 0.9, step);
-      if (to < used) patches.push({ type: "load", workoutId: nxt.id, rxId: target.id, from: target.load, to });
+      let to = roundTo(used * 0.9, step);
+      if (to >= used && step) to = used - step; // big jumps (kettlebells): at least one step down
+      if (to > 0 && to < used) patches.push({ type: "load", workoutId: nxt.id, rxId: target.id, from: target.load, to });
     }
     if (target.sets > 2) patches.push({ type: "sets", workoutId: nxt.id, rxId: target.id, from: target.sets, to: target.sets - 1 });
     lines.push(`${rx.name}: ${why}`);

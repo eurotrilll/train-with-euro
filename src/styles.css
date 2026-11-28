@@ -147,3 +147,7 @@ hr { border: 0; border-top: 1px solid var(--soft); margin: 16px 0; }
 .stat3 b { display: block; font: 800 20px/1.1 var(--head); }
 .stat3 span { font-size: 12px; color: var(--mute); }
 .sets input.odd { border-color: var(--warn); color: var(--warn); }
+.logt { width: 100%; border-collapse: collapse; }
+.logt th, .logt td { text-align: left; vertical-align: top; padding: 6px 0; border-top: 1px solid var(--soft); }
+.logt th { width: 42%; padding-right: 10px; font-weight: 700; }
+.logt th .mute { font-weight: 400; }

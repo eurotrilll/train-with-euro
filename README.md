@@ -40,7 +40,7 @@ With no Supabase keys it runs in **demo mode**: a sample client, everything save
 
 5. **Exercise library** (one time): run `supabase/migrations/002_exercise_library.sql` in the SQL Editor, and create an R2 bucket named `twe-videos` (Cloudflare → R2 → Create bucket). Demo videos upload to R2 through `worker/index.ts`; only the coach can upload.
 
-Coach → Clients shows each client's week, 4-week adherence, last workout and recent pain, with anyone slipping at the top. Open a client to **copy their program** to someone else or run it again from a new start date.
+Coach → Clients shows each client's week, 4-week adherence, last workout and recent pain, with anyone slipping at the top. Open a client to see **what they did** in each workout (check-in, every set, feedback, their note), or to **copy their program** to someone else or run it again from a new start date.
 
 Clients sign in with a link sent to their email. They appear under **Coach → Clients**; open one and paste their program under **Add a program**.
 

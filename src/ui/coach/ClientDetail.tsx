@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import type { ClientSettings, Profile, Program, Rx, Workout } from "../../lib/types";
+import type { ClientSettings, Profile, Program, Rx, Session, SetLog, Workout } from "../../lib/types";
 import { store } from "../../lib/store";
 import { addDays, fmtDate, uid, workoutDate, ymd } from "../../lib/util";
 import { Empty, Err, Loading, useLoad } from "../common";
@@ -99,11 +99,12 @@ function Settings({ s, onSaved }: { s: ClientSettings; onSaved: () => void }) {
 /* ---------- program ---------- */
 
 function ProgramView({ program, workouts, sessions, units, clientId, onChange }: {
-  program: Program; workouts: Workout[]; sessions: { workoutId: string; done: boolean; mode: string; readiness?: any; pain: any[] }[];
+  program: Program; workouts: Workout[]; sessions: Session[];
   units: string; clientId: string; onChange: () => void;
 }) {
   const [week, setWeek] = useState(1);
   const [editing, setEditing] = useState<string | null>(null);
+  const [viewing, setViewing] = useState<string | null>(null);
   const ws = workouts.filter(w => w.week === week).sort((a, b) => a.day - b.day);
   return (
     <div className="stack" style={{ marginTop: 10 }}>
@@ -131,9 +132,14 @@ function ProgramView({ program, workouts, sessions, units, clientId, onChange }:
                 <h3 style={{ marginTop: 4 }}>{w.title}</h3>
               </div>
               {s?.done ? <span className="tag dark">Done{s.mode !== "normal" ? " · " + s.mode : ""}</span> : null}
-              <button className="btn ghost small" onClick={() => setEditing(editing === w.id ? null : w.id)}>{editing === w.id ? "Close" : "Edit"}</button>
+              <button className="btn ghost small" onClick={() => { setViewing(null); setEditing(editing === w.id ? null : w.id); }}>{editing === w.id ? "Close" : "Edit"}</button>
             </div>
-            {s?.pain?.length ? <p className="small" style={{ color: "var(--warn)" }}>Pain: {s.pain.map((p: any) => `${p.area} ${p.score}/10`).join(", ")}</p> : null}
+            {s?.pain?.length ? <p className="small" style={{ color: "var(--warn)" }}>Pain: {s.pain.map(p => `${p.area} ${p.score}/10`).join(", ")}</p> : null}
+            {s?.note ? <p className="small" style={{ margin: "6px 0 0" }}>“{s.note}”</p> : null}
+            {s && (s.done || Object.keys(s.logs).length > 0) && editing !== w.id && (
+              <button className="link small" onClick={() => setViewing(viewing === w.id ? null : w.id)}>{viewing === w.id ? "Hide what they did" : "What they did"}</button>
+            )}
+            {viewing === w.id && s && editing !== w.id && <SessionView s={s} units={units} />}
             {editing === w.id
               ? <WorkoutEditor w={w} units={units} clientId={clientId} onSaved={() => { setEditing(null); onChange(); }} />
               : <ul className="small" style={{ margin: "8px 0 0", paddingLeft: 18 }}>
@@ -144,6 +150,45 @@ function ProgramView({ program, workouts, sessions, units, clientId, onChange }:
           </div>
         );
       })}
+    </div>
+  );
+}
+
+const SCALE = ["", "1", "2", "3", "4", "5"];
+const fmtSet = (l: SetLog) => `${l.side ? l.side + " " : ""}${l.weight ?? "—"}×${l.reps ?? "?"}${l.rpe != null ? " @" + l.rpe : ""}${l.failed ? " ✗" : ""}${l.drop?.weight ? ` → drop ${l.drop.weight}×${l.drop.reps ?? "?"}` : ""}`;
+const PUMP = ["none", "mild", "good", "amazing"], SORE = ["never sore", "healed early", "healed on time", "still sore"], LOADW = ["easy", "just right", "pushed limits", "too much"];
+
+function SessionView({ s, units }: { s: Session; units: string }) {
+  const r = s.readiness;
+  return (
+    <div className="stack small" style={{ marginTop: 10 }}>
+      {r ? (
+        <div className="mute">Check-in: sleep {SCALE[r.sleep]}/5 · energy {SCALE[r.energy]}/5 · soreness {SCALE[r.soreness]}/5 · {r.minutes} min · {r.location}</div>
+      ) : <div className="mute">Skipped the check-in</div>}
+      {s.todayChanges.length > 0 && <ul style={{ margin: 0, paddingLeft: 18 }}>{s.todayChanges.map((c, i) => <li key={i}>{c}</li>)}</ul>}
+      <table className="logt">
+        <tbody>
+          {s.blocks.flatMap(b => b.items).filter(i => !i.warmup).map(i => {
+            const logs = (s.logs[i.id] || []).filter(l => l && (l.weight != null || l.reps != null));
+            const skipped = s.skipped?.includes(i.id);
+            return (
+              <tr key={i.id}>
+                <th>{i.name}<div className="mute">{i.sets}×{i.reps}{i.load != null ? ` @ ${i.load} ${units}` : ""}</div></th>
+                <td>{skipped ? <span style={{ color: "var(--warn)" }}>Stopped (pain)</span> : logs.length ? logs.map(fmtSet).join(", ") : <span className="mute">Not logged</span>}</td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+      {s.feedback?.length ? (
+        <div>
+          <b>Feedback</b>
+          <ul style={{ margin: "4px 0 0", paddingLeft: 18 }}>
+            {s.feedback.map(f => <li key={f.muscle} style={{ textTransform: "capitalize" }}>{f.muscle}: pump {PUMP[f.pump]}, {SORE[f.soreness]}, {LOADW[f.workload]}{f.jointPain ? ", joints hurt" : ""}</li>)}
+          </ul>
+        </div>
+      ) : null}
+      {!s.done && <div className="mute">Not finished yet.</div>}
     </div>
   );
 }

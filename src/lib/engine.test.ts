@@ -207,6 +207,13 @@ describe("stalls and PRs", () => {
     ]);
   });
 
+  it("drops at least one real jump when 10% rounds back up", () => {
+    const kb = weeks.map(w => ({ ...w, blocks: [{ ...w.blocks[0], items: w.blocks[0].items.map(i => ({ ...i, equipment: "kettlebell" as const, load: 16 })) }] }));
+    const ks = (n: number): Session => ({ ...sess(n, 16, 8), blocks: kb[n - 1].blocks });
+    const out = stallSuggestions(ks(3), kb[2], kb, [ks(1), ks(2)], S);
+    expect(out[0].patches[0]).toMatchObject({ type: "load", from: 16, to: 12 });
+  });
+
   it("leaves skipped and locked lifts alone", () => {
     const hist = [sess(1, 60, 7), sess(2, 60, 7)];
     expect(stallSuggestions(sess(3, 60, 6), weeks[2], weeks, hist, S, new Set(["bp3"]))).toEqual([]);

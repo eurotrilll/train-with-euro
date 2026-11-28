@@ -55,7 +55,7 @@ export async function finishSession(session: Session, w: Workout): Promise<{ sug
   const prs = sessionPRs(session, history.filter(h => h.done), all);
   await store.addLog({
     clientId: session.clientId, by: "client",
-    text: `Finished ${w.title} (Week ${w.week})${prs.length ? " · PR: " + prs.map(p => `${p.name} ${p.value}`).join(", ") : ""}`,
+    text: `Finished ${w.title} (Week ${w.week})${prs.length ? " · PR: " + prs.map(p => `${p.name} ${p.value}`).join(", ") : ""}${session.note?.trim() ? ` · Note: “${session.note.trim()}”` : ""}`,
   });
   return { suggestions: sugs, prs };
 }
