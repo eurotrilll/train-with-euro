@@ -6,7 +6,7 @@ export const DEMO_COACH: Profile = { id: "coach-euro", name: "Euro", role: "coac
 export const DEMO_CLIENT: Profile = { id: "client-sam", name: "Sam (demo)", role: "client", email: "sam@example.com" };
 
 export const defaultSettings = (clientId: string): ClientSettings => ({
-  clientId, painEnabled: false, painLimits: [], autoApplyToday: true, units: "kg", steps: {}, rules: "",
+  clientId, painEnabled: false, painLimits: [], autoApplyToday: true, units: "kg", steps: {}, rules: "", tags: [],
 });
 
 const r = (o: Partial<Rx> & Pick<Rx, "id" | "name">): Rx => ({

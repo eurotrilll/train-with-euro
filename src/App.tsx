@@ -9,6 +9,7 @@ import WorkoutPage from "./ui/client/WorkoutPage";
 import Progress from "./ui/client/Progress";
 import CoachHome from "./ui/coach/CoachHome";
 import ClientDetail from "./ui/coach/ClientDetail";
+import CoachShell from "./ui/coach/CoachShell";
 
 export default function App() {
   const [me, setMe] = useState<Profile | null | undefined>(undefined);
@@ -22,31 +23,38 @@ export default function App() {
   if (!me) return <Login />;
 
   const signOut = () => store.signOut();
+  const demoNote = store.mode === "demo" && (
+    <p className="center small mute" style={{ marginTop: 40 }}>
+      Demo mode: everything is saved on this device only.{" "}
+      <button className="link" onClick={() => { resetDemo(); location.href = "/"; }}>Reset demo</button>
+    </p>
+  );
+
+  if (me.role === "coach") {
+    return (
+      <CoachShell me={me} onSignOut={signOut}>
+        <Routes>
+          <Route path="/" element={<CoachHome />} />
+          <Route path="/coach/:tab" element={<CoachHome />} />
+          <Route path="/client/:id" element={<ClientDetail />} />
+          <Route path="*" element={<Navigate to="/" />} />
+        </Routes>
+        {demoNote}
+      </CoachShell>
+    );
+  }
+
   return (
     <>
       <Top me={me} onSignOut={signOut} />
       <main className="wrap">
-        {me.role === "coach" ? (
-          <Routes>
-            <Route path="/" element={<CoachHome />} />
-            <Route path="/coach/:tab" element={<CoachHome />} />
-            <Route path="/client/:id" element={<ClientDetail />} />
-            <Route path="*" element={<Navigate to="/" />} />
-          </Routes>
-        ) : (
-          <Routes>
-            <Route path="/" element={<ClientHome me={me} />} />
-            <Route path="/w/:id" element={<WorkoutPage me={me} />} />
-            <Route path="/progress" element={<Progress me={me} />} />
-            <Route path="*" element={<Navigate to="/" />} />
-          </Routes>
-        )}
-        {store.mode === "demo" && (
-          <p className="center small mute" style={{ marginTop: 40 }}>
-            Demo mode: everything is saved on this device only.{" "}
-            <button className="link" onClick={() => { resetDemo(); location.href = "/"; }}>Reset demo</button>
-          </p>
-        )}
+        <Routes>
+          <Route path="/" element={<ClientHome me={me} />} />
+          <Route path="/w/:id" element={<WorkoutPage me={me} />} />
+          <Route path="/progress" element={<Progress me={me} />} />
+          <Route path="*" element={<Navigate to="/" />} />
+        </Routes>
+        {demoNote}
       </main>
     </>
   );

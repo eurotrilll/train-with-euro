@@ -62,12 +62,18 @@ function Settings({ s, onSaved }: { s: ClientSettings; onSaved: () => void }) {
     if (x.autoApplyToday !== s.autoApplyToday) diff.push(`today's changes ${x.autoApplyToday ? "apply right away" : "wait for approval"}`);
     if (x.units !== s.units) diff.push(`units ${x.units}`);
     if (x.rules !== s.rules) diff.push("rules updated");
+    if ((x.tags || []).join() !== (s.tags || []).join()) diff.push(`tags: ${(x.tags || []).join(", ") || "none"}`);
     if (diff.length) await store.addLog({ clientId: x.clientId, by: "coach", text: "Settings · " + diff.join("; ") });
     setMsg("Saved"); onSaved();
   };
   return (
     <div className="card stack">
       <h3>Settings</h3>
+      <label className="f">Tags
+        <input type="text" placeholder="e.g. 1:1, 3-Day, Online" defaultValue={(x.tags || []).join(", ")}
+          onChange={e => set({ tags: [...new Set(e.target.value.split(",").map(t => t.trim()).filter(Boolean))] })} />
+      </label>
+      <p className="small mute" style={{ margin: 0 }}>Comma-separated. Filter your client list by these.</p>
       <label className="switch"><input type="checkbox" checked={x.painEnabled} onChange={e => set({ painEnabled: e.target.checked })} /> Pain tracking</label>
       <p className="small mute" style={{ margin: 0 }}>Off: hidden. The client only sees a small "Something hurts?" link. On: pain check before each session and a Pain button on every exercise.</p>
       {x.painEnabled && (

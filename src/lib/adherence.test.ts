@@ -22,6 +22,7 @@ describe("adherence", () => {
     expect(a.weekDone).toBe(1);
     expect(a.daysSince).toBe(2);
     expect(a.flag).toBe("watch");
+    expect(a.today).toEqual({ id: "w3-3", title: "X", status: "todo" });
   });
 
   it("flags a client who has gone quiet", () => {

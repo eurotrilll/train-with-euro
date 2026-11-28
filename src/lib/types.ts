@@ -34,6 +34,8 @@ export interface ClientSettings {
   steps: Partial<Record<Equipment, number>>;
   /** Free-text rules shown to the coach, e.g. "no overhead pulling". */
   rules: string;
+  /** Coach's labels for grouping clients, e.g. "1:1", "3-Day", "Online" */
+  tags?: string[];
 }
 
 /** One prescribed exercise inside a workout. */
