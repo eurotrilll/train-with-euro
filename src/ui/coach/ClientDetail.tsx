@@ -1,9 +1,11 @@
 import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import type { ClientSettings, Program, Rx, Workout } from "../../lib/types";
+import type { ClientSettings, Profile, Program, Rx, Session, SetLog, Workout } from "../../lib/types";
 import { store } from "../../lib/store";
-import { fmtDate, uid, workoutDate } from "../../lib/util";
+import { addDays, fmtDate, uid, workoutDate, ymd } from "../../lib/util";
 import { Empty, Err, Loading, useLoad } from "../common";
+import { adherence } from "../../lib/adherence";
+import { AdherenceStats, FlagTag } from "./CoachHome";
 
 export default function ClientDetail() {
   const { id = "" } = useParams();
@@ -11,7 +13,7 @@ export default function ClientDetail() {
     const [clients, settings, programs, workouts, sessions] = await Promise.all([
       store.listClients(), store.getSettings(id), store.listPrograms(id), store.listWorkouts(id), store.listSessions(id),
     ]);
-    return { client: clients.find(c => c.id === id), settings, programs, workouts, sessions };
+    return { client: clients.find(c => c.id === id), clients, settings, programs, workouts, sessions };
   }, [id]);
   if (error) return <Err msg={error} />;
   if (!data) return <Loading />;
@@ -25,11 +27,22 @@ export default function ClientDetail() {
         <h1 style={{ marginTop: 12 }}>{data.client.name}</h1>
         <p className="mute" style={{ margin: "4px 0 0" }}>{data.client.email}</p>
       </div>
+      {program && (() => {
+        const a = adherence(program, data.workouts, data.sessions);
+        return (
+          <div className="card flat" style={{ marginBottom: 16 }}>
+            <div className="row"><h3 className="grow">Training</h3><FlagTag a={a} /></div>
+            <AdherenceStats a={a} />
+            {a.missed > 0 && <p className="small mute" style={{ margin: "8px 0 0" }}>{a.missed} workout{a.missed === 1 ? "" : "s"} missed in this program so far.</p>}
+          </div>
+        );
+      })()}
       <Settings s={data.settings} onSaved={reload} />
       <h2 style={{ marginTop: 28 }}>Program</h2>
       {program
         ? <ProgramView program={program} workouts={data.workouts.filter(w => w.programId === program.id)} sessions={data.sessions} units={data.settings.units} clientId={id} onChange={reload} />
         : <p className="mute">No program yet.</p>}
+      {program && <CopyProgram program={program} workouts={data.workouts.filter(w => w.programId === program.id)} from={data.client} clients={data.clients} onDone={reload} />}
       <ImportProgram clientId={id} onDone={reload} hasProgram={!!program} />
     </div>
   );
@@ -86,11 +99,12 @@ function Settings({ s, onSaved }: { s: ClientSettings; onSaved: () => void }) {
 /* ---------- program ---------- */
 
 function ProgramView({ program, workouts, sessions, units, clientId, onChange }: {
-  program: Program; workouts: Workout[]; sessions: { workoutId: string; done: boolean; mode: string; readiness?: any; pain: any[] }[];
+  program: Program; workouts: Workout[]; sessions: Session[];
   units: string; clientId: string; onChange: () => void;
 }) {
   const [week, setWeek] = useState(1);
   const [editing, setEditing] = useState<string | null>(null);
+  const [viewing, setViewing] = useState<string | null>(null);
   const ws = workouts.filter(w => w.week === week).sort((a, b) => a.day - b.day);
   return (
     <div className="stack" style={{ marginTop: 10 }}>
@@ -118,9 +132,14 @@ function ProgramView({ program, workouts, sessions, units, clientId, onChange }:
                 <h3 style={{ marginTop: 4 }}>{w.title}</h3>
               </div>
               {s?.done ? <span className="tag dark">Done{s.mode !== "normal" ? " · " + s.mode : ""}</span> : null}
-              <button className="btn ghost small" onClick={() => setEditing(editing === w.id ? null : w.id)}>{editing === w.id ? "Close" : "Edit"}</button>
+              <button className="btn ghost small" onClick={() => { setViewing(null); setEditing(editing === w.id ? null : w.id); }}>{editing === w.id ? "Close" : "Edit"}</button>
             </div>
-            {s?.pain?.length ? <p className="small" style={{ color: "var(--warn)" }}>Pain: {s.pain.map((p: any) => `${p.area} ${p.score}/10`).join(", ")}</p> : null}
+            {s?.pain?.length ? <p className="small" style={{ color: "var(--warn)" }}>Pain: {s.pain.map(p => `${p.area} ${p.score}/10`).join(", ")}</p> : null}
+            {s?.note ? <p className="small" style={{ margin: "6px 0 0" }}>“{s.note}”</p> : null}
+            {s && (s.done || Object.keys(s.logs).length > 0) && editing !== w.id && (
+              <button className="link small" onClick={() => setViewing(viewing === w.id ? null : w.id)}>{viewing === w.id ? "Hide what they did" : "What they did"}</button>
+            )}
+            {viewing === w.id && s && editing !== w.id && <SessionView s={s} units={units} />}
             {editing === w.id
               ? <WorkoutEditor w={w} units={units} clientId={clientId} onSaved={() => { setEditing(null); onChange(); }} />
               : <ul className="small" style={{ margin: "8px 0 0", paddingLeft: 18 }}>
@@ -131,6 +150,45 @@ function ProgramView({ program, workouts, sessions, units, clientId, onChange }:
           </div>
         );
       })}
+    </div>
+  );
+}
+
+const SCALE = ["", "1", "2", "3", "4", "5"];
+const fmtSet = (l: SetLog) => `${l.side ? l.side + " " : ""}${l.weight ?? "—"}×${l.reps ?? "?"}${l.rpe != null ? " @" + l.rpe : ""}${l.failed ? " ✗" : ""}${l.drop?.weight ? ` → drop ${l.drop.weight}×${l.drop.reps ?? "?"}` : ""}`;
+const PUMP = ["none", "mild", "good", "amazing"], SORE = ["never sore", "healed early", "healed on time", "still sore"], LOADW = ["easy", "just right", "pushed limits", "too much"];
+
+function SessionView({ s, units }: { s: Session; units: string }) {
+  const r = s.readiness;
+  return (
+    <div className="stack small" style={{ marginTop: 10 }}>
+      {r ? (
+        <div className="mute">Check-in: sleep {SCALE[r.sleep]}/5 · energy {SCALE[r.energy]}/5 · soreness {SCALE[r.soreness]}/5 · {r.minutes} min · {r.location}</div>
+      ) : <div className="mute">Skipped the check-in</div>}
+      {s.todayChanges.length > 0 && <ul style={{ margin: 0, paddingLeft: 18 }}>{s.todayChanges.map((c, i) => <li key={i}>{c}</li>)}</ul>}
+      <table className="logt">
+        <tbody>
+          {s.blocks.flatMap(b => b.items).filter(i => !i.warmup).map(i => {
+            const logs = (s.logs[i.id] || []).filter(l => l && (l.weight != null || l.reps != null));
+            const skipped = s.skipped?.includes(i.id);
+            return (
+              <tr key={i.id}>
+                <th>{i.name}<div className="mute">{i.sets}×{i.reps}{i.load != null ? ` @ ${i.load} ${units}` : ""}</div></th>
+                <td>{skipped ? <span style={{ color: "var(--warn)" }}>Stopped (pain)</span> : logs.length ? logs.map(fmtSet).join(", ") : <span className="mute">Not logged</span>}</td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+      {s.feedback?.length ? (
+        <div>
+          <b>Feedback</b>
+          <ul style={{ margin: "4px 0 0", paddingLeft: 18 }}>
+            {s.feedback.map(f => <li key={f.muscle} style={{ textTransform: "capitalize" }}>{f.muscle}: pump {PUMP[f.pump]}, {SORE[f.soreness]}, {LOADW[f.workload]}{f.jointPain ? ", joints hurt" : ""}</li>)}
+          </ul>
+        </div>
+      ) : null}
+      {!s.done && <div className="mute">Not finished yet.</div>}
     </div>
   );
 }
@@ -168,6 +226,50 @@ function WorkoutEditor({ w, units, clientId, onSaved }: { w: Workout; units: str
         </div>
       ))}
       <button className="btn small" onClick={save}>Save workout</button>
+    </div>
+  );
+}
+
+/* ---------- copy ---------- */
+
+function CopyProgram({ program, workouts, from, clients, onDone }: {
+  program: Program; workouts: Workout[]; from: Profile; clients: Profile[]; onDone: () => void;
+}) {
+  const nextMonday = (() => { const d = new Date(); d.setHours(0, 0, 0, 0); return addDays(d, ((8 - d.getDay()) % 7) || 7); })();
+  const [open, setOpen] = useState(false);
+  const [to, setTo] = useState(from.id);
+  const [start, setStart] = useState(ymd(nextMonday));
+  const [title, setTitle] = useState(program.title);
+  const [msg, setMsg] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const run = async () => {
+    setBusy(true); setMsg(null);
+    try {
+      const target = clients.find(c => c.id === to)!;
+      const ws = workouts.map(({ id: _id, programId: _p, ...w }) => ({
+        ...w, blocks: w.blocks.map(b => ({ ...b, items: b.items.map(i => ({ ...JSON.parse(JSON.stringify(i)), id: uid() })) })),
+      }));
+      await store.createProgram({ clientId: to, title: title.trim() || program.title, startDate: start, weeks: program.weeks }, ws);
+      await store.addLog({ clientId: to, by: "coach", text: `Added program ${title} (copied from ${target.id === from.id ? "their last program" : from.name}, starts ${start})` });
+      setMsg(to === from.id ? "Copied. The new program is now the one they see." : `Copied to ${target.name}.`);
+      setOpen(false); onDone();
+    } catch (e: any) { setMsg(e?.message || String(e)); } finally { setBusy(false); }
+  };
+  return (
+    <div className="card flat stack" style={{ marginTop: 20 }}>
+      <div className="row"><h3 className="grow">Copy this program</h3><button className="link" onClick={() => setOpen(!open)}>{open ? "Hide" : "Open"}</button></div>
+      {msg && <p className="small" role="status" style={{ margin: 0 }}>{msg}</p>}
+      {open && (<>
+        <p className="small mute" style={{ margin: 0 }}>Run it again with a new start date, or give it to another client. Weights and sets copy as they are now, including any changes you've approved.</p>
+        <label className="f">For
+          <select value={to} onChange={e => setTo(e.target.value)}>
+            {clients.map(c => <option key={c.id} value={c.id}>{c.name}{c.id === from.id ? " (this client)" : ""}</option>)}
+          </select>
+        </label>
+        <label className="f">Title <input type="text" value={title} onChange={e => setTitle(e.target.value)} /></label>
+        <label className="f">Starts <input type="date" value={start} onChange={e => setStart(e.target.value)} /></label>
+        <button className="btn small" disabled={busy || !start} onClick={run}>{busy ? "Copying…" : "Copy program"}</button>
+      </>)}
     </div>
   );
 }

@@ -133,3 +133,21 @@ hr { border: 0; border-top: 1px solid var(--soft); margin: 16px 0; }
 .chip.soft[aria-pressed="true"] { background: #f4a7a7; border-color: #f4a7a7; color: var(--ink); }
 .musclemap { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; max-width: 360px; margin: 0 auto; }
 .musclemap svg { width: 100%; height: auto; display: block; }
+/* rest timer */
+.resttimer { position: fixed; left: 50%; transform: translateX(-50%); bottom: max(12px, env(safe-area-inset-bottom)); width: min(560px, calc(100% - 24px)); z-index: 20; background: var(--ink); color: #fff; border-radius: 16px; padding: 12px 14px; overflow: hidden; box-shadow: 0 8px 30px #0005; }
+.resttimer .bar { position: absolute; inset: 0 auto 0 0; background: #ffffff1a; transition: width .25s linear; pointer-events: none; }
+.resttimer .row { position: relative; }
+.resttimer .clock { font: 800 28px/1.1 var(--head); font-variant-numeric: tabular-nums; }
+.resttimer .chip { color: #fff; border-color: #fff8; }
+.resttimer.go { background: var(--ok); }
+.card.pr { border-color: #c9a227; background: #fffbea; }
+/* adherence */
+.stat3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 10px; }
+.stat3 > div { border: 2px solid var(--soft); border-radius: 12px; padding: 8px 10px; }
+.stat3 b { display: block; font: 800 20px/1.1 var(--head); }
+.stat3 span { font-size: 12px; color: var(--mute); }
+.sets input.odd { border-color: var(--warn); color: var(--warn); }
+.logt { width: 100%; border-collapse: collapse; }
+.logt th, .logt td { text-align: left; vertical-align: top; padding: 6px 0; border-top: 1px solid var(--soft); }
+.logt th { width: 42%; padding-right: 10px; font-weight: 700; }
+.logt th .mute { font-weight: 400; }

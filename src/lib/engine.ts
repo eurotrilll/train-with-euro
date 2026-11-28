@@ -299,3 +299,134 @@ export function describePatch(p: Patch, wk?: Workout): string {
     case "today": return `Today's session (${p.mode})`;
   }
 }
+
+/* ---------- 7. Strength numbers: estimated 1RM and PRs ---------- */
+
+/** Estimated one-rep max (Epley). Only trusted up to 12 reps; higher-rep sets return null. */
+export function e1rm(weight?: number, reps?: number): number | null {
+  if (weight == null || reps == null || reps < 1 || weight <= 0) return null;
+  if (reps > 12) return null;
+  if (reps === 1) return weight;
+  return Math.round(weight * (1 + reps / 30) * 10) / 10;
+}
+
+/** Best estimated 1RM across a list of logged sets (failed sets count only for the reps they got). */
+export function bestE1rm(logs: SetLog[] | undefined): number | null {
+  let best: number | null = null;
+  for (const l of logs || []) {
+    const v = e1rm(l?.weight, l?.reps);
+    if (v != null && (best == null || v > best)) best = v;
+  }
+  return best;
+}
+
+/** One exercise's history: each session where it was logged, oldest first. */
+export interface Exposure {
+  sessionId: string;
+  date: string;
+  week: number;
+  rxId: string;
+  best: number | null;   // best e1RM that session
+  top: number | null;    // heaviest weight that session
+}
+
+/** Every logged exposure of an exercise name across sessions, oldest first. */
+export function exposures(name: string, sessions: Session[], workouts: Workout[]): Exposure[] {
+  const byId = new Map(workouts.map(w => [w.id, w]));
+  const out: Exposure[] = [];
+  for (const s of sessions) {
+    const w = byId.get(s.workoutId);
+    if (!w) continue;
+    for (const rx of allItems(s.blocks)) {
+      if (rx.name !== name || rx.warmup) continue;
+      const logs = (s.logs[rx.id] || []).filter(l => l?.weight != null && l?.reps != null);
+      if (!logs.length) continue;
+      out.push({
+        sessionId: s.id, date: s.date, week: w.week, rxId: rx.id,
+        best: bestE1rm(logs), top: Math.max(...logs.map(l => l.weight!)),
+      });
+    }
+  }
+  return out.sort((a, b) => a.week - b.week || a.date.localeCompare(b.date));
+}
+
+export interface PR { name: string; kind: "e1rm" | "weight"; value: number; prev: number }
+
+/** New personal records set in this session, compared with every earlier session. */
+export function sessionPRs(session: Session, history: Session[], workouts: Workout[]): PR[] {
+  const out: PR[] = [];
+  const earlier = history.filter(h => h.id !== session.id);
+  const seen = new Set<string>();
+  for (const rx of allItems(session.blocks)) {
+    if (rx.warmup || seen.has(rx.name)) continue;
+    seen.add(rx.name);
+    const logs = (session.logs[rx.id] || []).filter(l => l?.weight != null && l?.reps != null);
+    if (!logs.length) continue;
+    const past = exposures(rx.name, earlier, workouts);
+    if (!past.length) continue; // first time isn't a PR, it's a baseline
+    const pastBest = Math.max(...past.map(p => p.best ?? 0));
+    const pastTop = Math.max(...past.map(p => p.top ?? 0));
+    const best = bestE1rm(logs) ?? 0;
+    const top = Math.max(...logs.map(l => l.weight!));
+    if (top > pastTop) out.push({ name: rx.name, kind: "weight", value: top, prev: pastTop });
+    else if (best > pastBest && pastBest > 0) out.push({ name: rx.name, kind: "e1rm", value: best, prev: pastBest });
+  }
+  return out;
+}
+
+/* ---------- 8. Stalls → deload ---------- */
+
+/** Sessions in a row with no new best before we call it a stall. */
+export const STALL_SESSIONS = 3;
+
+/**
+ * A lift is stalled when its last STALL_SESSIONS exposures never beat the best
+ * estimated 1RM from the first of them. Returns the reason, or null.
+ */
+export function isStalled(exps: Exposure[], n = STALL_SESSIONS): string | null {
+  const recent = exps.filter(e => e.best != null).slice(-n);
+  if (recent.length < n) return null;
+  const base = recent[0].best!;
+  if (recent.slice(1).some(e => e.best! > base)) return null;
+  return `No progress for ${n} sessions in a row (best estimated max ${base})`;
+}
+
+/**
+ * After a session, suggest a one-week deload for stalled lifts:
+ * about 10% lighter and one less set next week. The coach approves it like anything else.
+ */
+export function stallSuggestions(
+  session: Session, workout: Workout, all: Workout[], history: Session[], s: ClientSettings,
+  skip: Set<string> = new Set(), now = new Date().toISOString(),
+): Suggestion[] {
+  const nxt = nextWorkout(all, workout);
+  if (!nxt) return [];
+  const sessions = [...history.filter(h => h.id !== session.id), session];
+  const patches: Patch[] = [];
+  const lines: string[] = [];
+  const seen = new Set<string>();
+  for (const rx of allItems(session.blocks)) {
+    if (rx.warmup || rx.locked || seen.has(rx.name) || skip.has(rx.id)) continue;
+    seen.add(rx.name);
+    const why = isStalled(exposures(rx.name, sessions, all));
+    if (!why) continue;
+    const target = findRx(nxt, rx.name, rx.id);
+    if (!target || target.locked) continue;
+    const used = Math.max(...(session.logs[rx.id] || []).map(l => l?.weight ?? 0));
+    if (used > 0) {
+      const step = stepFor(target, s);
+      let to = roundTo(used * 0.9, step);
+      if (to >= used && step) to = used - step; // big jumps (kettlebells): at least one step down
+      if (to > 0 && to < used) patches.push({ type: "load", workoutId: nxt.id, rxId: target.id, from: target.load, to });
+    }
+    if (target.sets > 2) patches.push({ type: "sets", workoutId: nxt.id, rxId: target.id, from: target.sets, to: target.sets - 1 });
+    lines.push(`${rx.name}: ${why}`);
+  }
+  if (!patches.length) return [];
+  return [{
+    id: uid(), clientId: session.clientId, createdAt: now, kind: "deload",
+    summary: `Deload week ${nxt.week}: ${lines.length} stalled lift${lines.length > 1 ? "s" : ""}`,
+    reason: lines.join("\n") + "\nOne lighter week (about 10% less, 1 less set), then build back up.",
+    patches, status: "pending",
+  }];
+}

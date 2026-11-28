@@ -6,6 +6,7 @@ import { approve, reject } from "../../lib/actions";
 import { describePatch } from "../../lib/engine";
 import { Empty, Err, Loading, useLoad } from "../common";
 import Library from "./Library";
+import { adherence, type Adherence } from "../../lib/adherence";
 
 const TABS = [
   { k: "approvals", t: "Approvals" },
@@ -69,7 +70,7 @@ function Approvals({ pending, clients, onChange }: { pending: Suggestion[]; clie
   );
 }
 
-const KIND: Record<Suggestion["kind"], string> = { load: "Weights", volume: "Sets", swap: "Swap", today: "Today" };
+const KIND: Record<Suggestion["kind"], string> = { load: "Weights", volume: "Sets", swap: "Swap", today: "Today", deload: "Deload" };
 
 function SuggestionCard({ s, who, workouts, onDone }: { s: Suggestion; who: string; workouts: Map<string, Workout>; onDone: () => void }) {
   const [patches, setPatches] = useState<Patch[]>(s.patches);
@@ -113,12 +114,25 @@ function SuggestionCard({ s, who, workouts, onDone }: { s: Suggestion; who: stri
 /* ---------- clients ---------- */
 
 function Clients({ clients }: { clients: Profile[] }) {
+  const { data } = useLoad(async () => {
+    const rows = await Promise.all(clients.map(async c => {
+      const [programs, workouts, sessions] = await Promise.all([store.listPrograms(c.id), store.listWorkouts(c.id), store.listSessions(c.id)]);
+      const program = programs[programs.length - 1];
+      return { c, program, a: adherence(program, workouts, sessions) };
+    }));
+    const rank = { off: 0, watch: 1, ok: 2 } as const;
+    return rows.sort((x, y) => rank[x.a.flag] - rank[y.a.flag] || x.c.name.localeCompare(y.c.name));
+  }, [clients.map(c => c.id).join(",")]);
   return (
     <div className="stack">
-      {clients.map(c => (
-        <Link key={c.id} to={`/client/${c.id}`} className="card flat tap row">
-          <div className="grow"><h3>{c.name}</h3><div className="small mute">{c.email}</div></div>
-          <span>→</span>
+      {!data ? <Loading /> : data.map(({ c, program, a }) => (
+        <Link key={c.id} to={`/client/${c.id}`} className={`card flat tap${a.flag === "off" ? " warn" : ""}`}>
+          <div className="row">
+            <div className="grow"><h3>{c.name}</h3><div className="small mute">{program ? program.title : "No program yet"}</div></div>
+            {program && <FlagTag a={a} />}
+            <span>→</span>
+          </div>
+          {program && <AdherenceStats a={a} />}
         </Link>
       ))}
       <div className="card flat small">
@@ -128,6 +142,28 @@ function Clients({ clients }: { clients: Profile[] }) {
           : "Send them your app link. They sign in with their email and show up here. Then open them and add their program."}</p>
       </div>
     </div>
+  );
+}
+
+export function FlagTag({ a }: { a: Adherence }) {
+  if (a.flag === "off") return <span className="tag warn">{a.missStreak >= 3 ? `Missed ${a.missStreak} in a row` : "Falling off"}</span>;
+  if (a.flag === "watch") return <span className="tag">{a.pain.some(p => p.score >= 4) ? "Pain reported" : a.missStreak === 1 ? "Missed the last one" : a.missStreak > 1 ? `Missed last ${a.missStreak}` : "Keep an eye"}</span>;
+  return <span className="tag ok">On track</span>;
+}
+
+export function AdherenceStats({ a }: { a: Adherence }) {
+  const since = a.daysSince == null ? "Not yet" : a.daysSince === 0 ? "Today" : a.daysSince === 1 ? "Yesterday" : `${a.daysSince} days ago`;
+  const worst = new Map<string, number>();
+  for (const p of a.pain) worst.set(p.area, Math.max(worst.get(p.area) ?? 0, p.score));
+  return (
+    <>
+      <div className="stat3">
+        <div><b>{a.weekDone}/{a.weekTotal}</b><span>This week</span></div>
+        <div><b>{a.pct == null ? "—" : a.pct + "%"}</b><span>Last 4 weeks</span></div>
+        <div><b style={{ fontSize: 16 }}>{since}</b><span>Last workout</span></div>
+      </div>
+      {worst.size > 0 && <p className="small" style={{ color: "var(--warn)", margin: "8px 0 0" }}>Pain, last 2 weeks: {[...worst].map(([k, v]) => `${k} ${v}/10`).join(", ")}</p>}
+    </>
   );
 }
 

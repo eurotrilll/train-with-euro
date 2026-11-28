@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
-  applyPatch, loadCall, painSwap, parseReps, planToday, suggestionsFromSession, volumeDelta,
+  applyPatch, e1rm, exposures, isStalled, loadCall, painSwap, parseReps, planToday, sessionPRs, stallSuggestions,
+  suggestionsFromSession, volumeDelta,
 } from "./engine";
 import type { ClientSettings, Rx, Session, Workout } from "./types";
 
@@ -162,5 +163,68 @@ describe("suggestionsFromSession → applyPatch", () => {
 
   it("does nothing when there is no next week", () => {
     expect(suggestionsFromSession(sess, w2, [w1, w2], S)).toEqual([]);
+  });
+});
+
+describe("e1rm", () => {
+  it("uses Epley up to 12 reps", () => {
+    expect(e1rm(100, 1)).toBe(100);
+    expect(e1rm(100, 5)).toBe(116.7);
+    expect(e1rm(100, 15)).toBeNull();
+    expect(e1rm(undefined, 5)).toBeNull();
+  });
+});
+
+describe("stalls and PRs", () => {
+  const weeks = [1, 2, 3, 4].map(n => W(n, [rx({ id: "bp" + n, name: "Bench", muscles: ["chest"], load: 60, sets: 3, reps: "6-8" })]));
+  const sess = (n: number, weight: number, reps: number): Session => ({
+    id: "s" + n, clientId: "c1", workoutId: "w" + n, date: `2026-11-0${n}`, mode: "normal", blocks: weeks[n - 1].blocks,
+    todayChanges: [], logs: { ["bp" + n]: [1, 2, 3].map(() => ({ weight, reps, rpe: 9 })) }, pain: [], done: true,
+  });
+
+  it("lines up exposures across weeks by name", () => {
+    const ex = exposures("Bench", [sess(2, 60, 7), sess(1, 60, 6)], weeks);
+    expect(ex.map(e => e.week)).toEqual([1, 2]);
+    expect(ex[0].top).toBe(60);
+  });
+
+  it("calls a stall after 3 sessions with no new best", () => {
+    const flat = exposures("Bench", [sess(1, 60, 7), sess(2, 60, 7), sess(3, 60, 6)], weeks);
+    expect(isStalled(flat)).toMatch(/3 sessions/);
+    const up = exposures("Bench", [sess(1, 60, 7), sess(2, 60, 7), sess(3, 60, 8)], weeks);
+    expect(isStalled(up)).toBeNull();
+    expect(isStalled(flat.slice(0, 2))).toBeNull();
+  });
+
+  it("suggests a lighter week with one less set for a stalled lift", () => {
+    const hist = [sess(1, 60, 7), sess(2, 60, 7)];
+    const out = stallSuggestions(sess(3, 60, 6), weeks[2], weeks, hist, S);
+    expect(out).toHaveLength(1);
+    expect(out[0].kind).toBe("deload");
+    expect(out[0].patches).toEqual([
+      { type: "load", workoutId: "w4", rxId: "bp4", from: 60, to: 55 },
+      { type: "sets", workoutId: "w4", rxId: "bp4", from: 3, to: 2 },
+    ]);
+  });
+
+  it("drops at least one real jump when 10% rounds back up", () => {
+    const kb = weeks.map(w => ({ ...w, blocks: [{ ...w.blocks[0], items: w.blocks[0].items.map(i => ({ ...i, equipment: "kettlebell" as const, load: 16 })) }] }));
+    const ks = (n: number): Session => ({ ...sess(n, 16, 8), blocks: kb[n - 1].blocks });
+    const out = stallSuggestions(ks(3), kb[2], kb, [ks(1), ks(2)], S);
+    expect(out[0].patches[0]).toMatchObject({ type: "load", from: 16, to: 12 });
+  });
+
+  it("leaves skipped and locked lifts alone", () => {
+    const hist = [sess(1, 60, 7), sess(2, 60, 7)];
+    expect(stallSuggestions(sess(3, 60, 6), weeks[2], weeks, hist, S, new Set(["bp3"]))).toEqual([]);
+    const locked = weeks.map(w => ({ ...w, blocks: [{ ...w.blocks[0], items: w.blocks[0].items.map(i => ({ ...i, locked: true })) }] }));
+    expect(stallSuggestions(sess(3, 60, 6), locked[2], locked, hist, S)).toEqual([]);
+  });
+
+  it("spots new PRs but not first-time baselines", () => {
+    expect(sessionPRs(sess(1, 60, 7), [], weeks)).toEqual([]);
+    expect(sessionPRs(sess(2, 62.5, 6), [sess(1, 60, 7)], weeks)).toEqual([{ name: "Bench", kind: "weight", value: 62.5, prev: 60 }]);
+    expect(sessionPRs(sess(2, 60, 8), [sess(1, 60, 7)], weeks)[0]).toMatchObject({ kind: "e1rm", value: 76 });
+    expect(sessionPRs(sess(2, 60, 6), [sess(1, 60, 7)], weeks)).toEqual([]);
   });
 });

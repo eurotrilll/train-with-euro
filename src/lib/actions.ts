@@ -1,5 +1,5 @@
 /* High-level actions that tie the engine to the store. */
-import { applyPatch, describePatch, planToday, suggestionsFromSession } from "./engine";
+import { applyPatch, describePatch, loadCall, planToday, sessionPRs, stallSuggestions, suggestionsFromSession, type PR } from "./engine";
 import type { Patch, Readiness, Session, Suggestion, Workout } from "./types";
 import { store } from "./store";
 import { uid, ymd } from "./util";
@@ -39,15 +39,25 @@ export async function startSession(clientId: string, w: Workout, r: Readiness | 
   return session;
 }
 
-/** Finish a session: save it and file the engine's suggestions for the coach. */
-export async function finishSession(session: Session, w: Workout): Promise<Suggestion[]> {
+/** Finish a session: save it and file the engine's suggestions for the coach. Returns them plus any new PRs. */
+export async function finishSession(session: Session, w: Workout): Promise<{ suggestions: Suggestion[]; prs: PR[] }> {
   session.done = true;
   await store.saveSession(session);
-  const [settings, all] = await Promise.all([store.getSettings(session.clientId), store.listWorkouts(session.clientId)]);
+  const [settings, all, history] = await Promise.all([
+    store.getSettings(session.clientId), store.listWorkouts(session.clientId), store.listSessions(session.clientId),
+  ]);
   const sugs = suggestionsFromSession(session, w, all, settings);
+  // a lift that already moves up or down next week isn't also deloaded
+  const moving = new Set(session.blocks.flatMap(b => b.items)
+    .filter(rx => ["up", "down"].includes(loadCall(rx, session.logs[rx.id], settings).decision)).map(rx => rx.id));
+  sugs.push(...stallSuggestions(session, w, all, history, settings, moving));
   await store.addSuggestions(sugs);
-  await store.addLog({ clientId: session.clientId, by: "client", text: `Finished ${w.title} (Week ${w.week})` });
-  return sugs;
+  const prs = sessionPRs(session, history.filter(h => h.done), all);
+  await store.addLog({
+    clientId: session.clientId, by: "client",
+    text: `Finished ${w.title} (Week ${w.week})${prs.length ? " · PR: " + prs.map(p => `${p.name} ${p.value}`).join(", ") : ""}${session.note?.trim() ? ` · Note: “${session.note.trim()}”` : ""}`,
+  });
+  return { suggestions: sugs, prs };
 }
 
 /** Coach approves: the patches are written into the program (or today's session). */
