@@ -16,6 +16,12 @@ export interface Store {
   onAuthChange(cb: () => void): () => void;
   /** `path` = where the sign-in link lands, e.g. "/join?code=ABCD-EFGH" */
   sendLoginLink(email: string, path?: string): Promise<void>;
+  /** The 6-digit code from the same sign-in email (for the home-screen app, where links open in Safari) */
+  verifyEmailCode(email: string, code: string): Promise<void>;
+  /** Which sign-in providers are switched on in Supabase */
+  authProviders(): Promise<{ google: boolean }>;
+  /** Leaves the page for Google, comes back signed in to `path` */
+  signInWithGoogle(path?: string): Promise<void>;
   demoSignIn?(role: "coach" | "client"): Promise<void>;
   signOut(): Promise<void>;
   updateProfile(p: Profile): Promise<void>;
@@ -162,6 +168,9 @@ export function demoStore(): Store {
     me: async () => c(db.profiles.find(p => p.id === db.me) || null),
     onAuthChange: cb => { subs.add(cb); return () => subs.delete(cb); },
     sendLoginLink: async () => { throw new Error("Demo mode: use the demo buttons."); },
+    verifyEmailCode: async () => { throw new Error("Demo mode: use the demo buttons."); },
+    authProviders: async () => ({ google: false }),
+    signInWithGoogle: async () => { throw new Error("Demo mode: use the demo buttons."); },
     demoSignIn: async role => { db.me = role === "coach" ? DEMO_COACH.id : DEMO_CLIENT.id; save(); subs.forEach(f => f()); },
     signOut: async () => { db.me = null; save(); subs.forEach(f => f()); },
     updateProfile: async p => { upsert(db.profiles, p); return ok(); },
@@ -325,6 +334,23 @@ export function cloudStore(url: string, key: string): Store {
     sendLoginLink: async (email, path = "") => {
       const { error } = await sb.auth.signInWithOtp({ email, options: { emailRedirectTo: window.location.origin + path } });
       if (error) throw new Error(friendlyAuthError(error.message));
+    },
+    verifyEmailCode: async (email, code) => {
+      const token = code.replace(/\D/g, "");
+      if (token.length < 6) throw new Error("Enter the 6-digit code from the email.");
+      const { error } = await sb.auth.verifyOtp({ email: email.trim(), token, type: "email" });
+      if (error) throw new Error(/expired|invalid/i.test(error.message) ? "That code didn't work. It may have expired: send a new email and use the newest code." : friendlyAuthError(error.message));
+    },
+    authProviders: async () => {
+      try {
+        const r = await fetch(`${url}/auth/v1/settings`, { headers: { apikey: key } });
+        const j = await r.json();
+        return { google: !!j?.external?.google };
+      } catch { return { google: false }; }
+    },
+    signInWithGoogle: async (path = "") => {
+      const { error } = await sb.auth.signInWithOAuth({ provider: "google", options: { redirectTo: window.location.origin + path } });
+      if (error) throw new Error(error.message);
     },
     signOut: async () => { await sb.auth.signOut(); },
     updateProfile: async p => { must(await sb.from("profiles").update({ name: p.name }).eq("id", p.id)); },

@@ -51,6 +51,22 @@ With no Supabase keys it runs in **demo mode**: a sample client, everything save
 
 8. **Weekly check-ins** (one time): run `supabase/migrations/005_checkins.sql` in the SQL Editor.
 
+9. **Sign-in email with a 6-digit code** (one time, recommended for the home-screen app, where tapping a link opens Safari instead):
+   **Supabase → Authentication → Emails → Templates → Magic Link**, replace the message body with:
+   ```html
+   <h2>Sign in to Train With Euro</h2>
+   <p><a href="{{ .ConfirmationURL }}">Tap here to sign in</a></p>
+   <p>Or type this code in the app: <b style="font-size:22px;letter-spacing:4px">{{ .Token }}</b></p>
+   <p>The link and code work once and expire soon.</p>
+   ```
+   Do the same in the **Confirm signup** template (first-time sign-ins use it).
+
+10. **Continue with Google** (optional; the button only appears once this is on):
+    1. **Google Cloud Console** (console.cloud.google.com) → create a project → **APIs & Services → OAuth consent screen**: External, app name "Train With Euro", your email, add `trainwitheuro.app` as an authorized domain → publish.
+    2. **Credentials → Create credentials → OAuth client ID → Web application**. Under **Authorized redirect URIs** add `https://YOUR-PROJECT.supabase.co/auth/v1/callback` (copy the exact one from Supabase's Google provider page). Create, then copy the **Client ID** and **Client secret**.
+    3. **Supabase → Authentication → Sign In / Providers → Google**: turn it on, paste the Client ID and secret, Save.
+    The same email signs in to the same account either way (your Gmail stays the coach).
+
 Coach → Clients shows each client's week, 4-week adherence, last workout and recent pain, with anyone slipping at the top. Open a client to see **what they did** in each workout (check-in, every set, feedback, their note), or to **copy their program** to someone else or run it again from a new start date.
 
 **Inviting clients:** Coach → Clients → **+ Invite client**. Add their name, and optionally their email, tags and a program from your library with a start date. You get a link and a code (like `7LFN-LB6A`) to text or DM, and if you added their email the app emails them the sign-in link too. They open the link, enter their email, tap the sign-in link, and land on their program: name, tags, settings and program are already set up. Pending invites stay listed until they join; copy, resend or cancel them there. Someone can also type the code on the sign-in screen.

@@ -297,3 +297,7 @@ input[type="search"] { width: 100%; }
   .phone-wrap { inset: 0 0 0 auto; width: 420px; background: #1a1a19; padding: 16px 20px; box-shadow: -8px 0 30px #0003; }
   .shell-main:has(.phone-wrap) { padding-right: 420px; }
 }
+.gbtn { background: #fff; color: #1f1f1f; border-color: #fff; text-transform: none; letter-spacing: 0; font: 600 16px/1 var(--body); gap: 10px; }
+.ordiv { display: flex; align-items: center; gap: 12px; color: #8d8a84; font-size: 13px; }
+.ordiv::before, .ordiv::after { content: ""; flex: 1; height: 1px; background: #ffffff2a; }
+.codebox { text-transform: uppercase; } .codebox::placeholder { text-transform: none; }
