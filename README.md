@@ -20,6 +20,10 @@ Euro's coaching app: adaptive programs, set-by-set logging, form checks, and a c
 | Things happen | Gets a notification for the Sunday check-in (10 am their time), Euro's replies, plan changes and new programs | Gets one for check-ins, finished workouts (PRs, pain, changes to review) and form checks |
 | Weekly review | | **Coach → Weekly review**: one page per client per week (check-in, training, outside activity, every change waiting), approve together and reply. Poor sleep / high stress / lots of hard outside sessions suggest a lighter week; a hard session yesterday eases today's matching muscles |
 | A lift stops moving | Nothing | After 3 sessions with no new best estimated max, suggests a deload week: about 10% lighter, 1 less set |
+| Last set of a lift | **Full range on every rep?** Yes / Cut some short | Range over ego: a "cut short" holds the weight next week whatever the reps say, and doesn't count as a PR. The coach sees it under "What they did" |
+| A mobility move | Sees its level ("Level 1 of 3 · Find it"), taps Done, then **Hard to hold / Just right / Easy, in control** | Holds and stretches climb **Find it → Own it (end-range lift-offs) → Load it**; a move can carry its own `ladder` instead (e.g. bear crawl). Easy twice in a row suggests the next level for the rest of the program, hard twice suggests a step back; the coach approves |
+| Every 8 weeks | **Mobility check**: knee to wall (each side), toe touch, deep squat, sit to stand (scored 0–10), arms up the wall, about 5 minutes. A card on the home screen for the first one and whenever it's due | Results next to last time and the first check, on the client's **Progress → Range** and on the coach's client page. Off per client in Settings |
+| Coach dashboard | | **Balance** per client (Clients table and client page): this week's working sets by movement. Flags pulling less than pushing, hamstrings light vs quads, no hamstring curls, no single-leg, no side-to-side, no rotation, each with what to add |
 
 **Nothing changes the program until Euro approves it.** Every suggestion lands in **Coach → Approvals**, where it can be approved, edited, or declined. Today's check-in changes can apply right away (default) or wait for approval too, set per client. Locked exercises are never touched. Every change gets a dated line in the change log.
 
@@ -80,6 +84,7 @@ With no Supabase keys it runs in **demo mode**: a sample client, everything save
     On iPhone, notifications need the app on the home screen (Share → Add to Home Screen); the app explains this to clients.
 
 12. **Intake** (one time): run `supabase/migrations/007_intake.sql` in the SQL Editor. New clients without a program are asked whether they've filled out the intake form (Jotform "range over ego | 2026 training intake", link in `src/lib/types.ts` → `INTAKE_FORM`); the coach matches it in Jotform, ticks "Matched" on the client page, then adds their program.
+13. **Mobility check** (one time): run `supabase/migrations/008_mobility.sql` in the SQL Editor. Until then the check's card still shows, but saving says the table is missing.
 
 Coach → Clients shows each client's week, 4-week adherence, last workout and recent pain, with anyone slipping at the top. Open a client to see **what they did** in each workout (check-in, every set, feedback, their note), or to **copy their program** to someone else or run it again from a new start date.
 

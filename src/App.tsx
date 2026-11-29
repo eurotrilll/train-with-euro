@@ -13,6 +13,7 @@ import ClientDetail from "./ui/coach/ClientDetail";
 import CoachShell from "./ui/coach/CoachShell";
 import Settings from "./ui/Settings";
 import DailyWarmup from "./ui/client/DailyWarmup";
+import MobilityCheckPage from "./ui/client/MobilityCheck";
 
 export default function App() {
   const [me, setMe] = useState<Profile | null | undefined>(undefined);
@@ -79,6 +80,7 @@ export default function App() {
           <Route path="/progress" element={<Progress me={me} />} />
           <Route path="/settings" element={<Settings me={me} onSignOut={signOut} onRenamed={setMe} />} />
           <Route path="/warmup" element={<DailyWarmup me={me} />} />
+          <Route path="/mobility" element={<MobilityCheckPage me={me} />} />
           <Route path="/join" element={<Navigate to="/" />} />
           <Route path="*" element={<Navigate to="/" />} />
         </Routes>

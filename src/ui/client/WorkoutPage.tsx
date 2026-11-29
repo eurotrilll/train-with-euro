@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import type {
-  Block, ClientSettings, Exercise as LibExercise, MuscleFeedback, Profile, Readiness, Rx, Session, SetLog, Suggestion, Workout,
+  Block, ClientSettings, Exercise as LibExercise, Feel, MuscleFeedback, Profile, Readiness, Rx, Session, SetLog, Suggestion, Workout,
 } from "../../lib/types";
+import { ladderFor, levelOf, splitStep } from "../../lib/mobility";
 import { exKey, store } from "../../lib/store";
 import ExerciseDemo from "../ExerciseDemo";
 import WorkoutOverview from "../WorkoutOverview";
@@ -283,15 +284,31 @@ function Exercise({ rx, session, update, last, settings, painOn, libEx, onSetDon
 
   if (rx.warmup) {
     const done = !!logs[0]?.reps;
+    const ladder = ladderFor(rx);
+    const lvl = ladder ? levelOf(rx, ladder) : 0;
+    const step = ladder ? splitStep(ladder[lvl]) : null;
+    const feel = session.feel?.[rx.id];
     return (
-      <div className="ex warm row">
-        <div className="grow">
-          <div className="name" style={{ fontSize: 16 }}>{rx.name}</div>
-          <div className="rx">{rx.reps}</div>
-          {open && (libEx ? <ExerciseDemo ex={libEx} extraCue={rx.cue} /> : rx.cue && <div className="cue">{rx.cue}</div>)}
-          {(rx.cue || libEx) && <button className="link small" onClick={() => setOpen(!open)}>{open ? "Hide how-to" : libEx?.videoKey || libEx?.youtubeUrl ? "▶ Watch how" : "How to"}</button>}
+      <div className="ex warm">
+        <div className="row">
+          <div className="grow">
+            <div className="name" style={{ fontSize: 16 }}>{rx.name}</div>
+            <div className="rx">{rx.reps}</div>
+            {ladder && step && (
+              <div className="lvl"><span className="lvlpill">Level {lvl + 1} of {ladder.length}</span> <b>{step.title}</b>{step.detail ? <span className="mute"> · {step.detail}</span> : null}</div>
+            )}
+            {open && (libEx ? <ExerciseDemo ex={libEx} extraCue={rx.cue} /> : rx.cue && <div className="cue">{rx.cue}</div>)}
+            {(rx.cue || libEx) && <button className="link small" onClick={() => setOpen(!open)}>{open ? "Hide how-to" : libEx?.videoKey || libEx?.youtubeUrl ? "▶ Watch how" : "How to"}</button>}
+          </div>
+          <button className="chip" aria-pressed={done} onClick={() => setLog(0, { reps: done ? undefined : 1 })}>{done ? "Done ✓" : "Done?"}</button>
         </div>
-        <button className="chip" aria-pressed={done} onClick={() => setLog(0, { reps: done ? undefined : 1 })}>{done ? "Done ✓" : "Done?"}</button>
+        {done && ladder && (
+          <div className="askrow">
+            <span className="small">How did it feel?</span>
+            <Chips label={`${rx.name}: how it felt`} value={feel} onChange={(v: Feel) => update(s => ({ ...s, feel: { ...s.feel, [rx.id]: v } }))}
+              options={[{ v: "hard", t: "Hard to hold" }, { v: "right", t: "Just right" }, { v: "easy", t: "Easy, in control" }]} />
+          </div>
+        )}
       </div>
     );
   }
@@ -313,6 +330,8 @@ function Exercise({ rx, session, update, last, settings, painOn, libEx, onSetDon
         {!skipped && <span className={`exprog${allDone ? " done" : ""}`}>{allDone ? "✓" : `${doneRows}/${rx.sets}`}</span>}
         <span className={`exchev${collapsed ? "" : " up"}`} aria-hidden="true">⌄</span>
       </button>
+      {allDone && rx.kind !== "cardio" && <RangeAsk value={session.range?.[rx.id]} name={rx.name}
+        onChange={v => update(s => ({ ...s, range: { ...s.range, [rx.id]: v } }))} />}
       {!collapsed && <>
       {open && (libEx ? <ExerciseDemo ex={libEx} extraCue={rx.cue} /> : rx.cue && <div className="cue">{rx.cue}</div>)}
       {(rx.cue || libEx) && <button className="link small" onClick={() => setOpen(!open)}>{open ? "Hide how-to" : libEx?.videoKey || libEx?.youtubeUrl ? "▶ Watch how" : "How to"}</button>}
@@ -346,6 +365,20 @@ function Exercise({ rx, session, update, last, settings, painOn, libEx, onSetDon
       {painMsg && <p className="small" role="status" style={{ color: "var(--warn)", fontWeight: 700 }}>{painMsg}</p>}
       {fc && <FormCheckPanel rx={rx} session={session} onClose={() => setFc(false)} />}
       </>}
+    </div>
+  );
+}
+
+/** Range over ego: after the last set, "Full range on every rep?" A no holds the weight next week. */
+function RangeAsk({ value, name, onChange }: { value?: "full" | "short"; name: string; onChange: (v: "full" | "short") => void }) {
+  const [editing, setEditing] = useState(false);
+  if (value === "full" && !editing) return <button className="rangedone small" onClick={() => setEditing(true)} aria-label={`${name}: full range on every rep. Tap to change.`}>Full range ✓</button>;
+  return (
+    <div className="askrow">
+      <span className="small"><b>Full range on every rep?</b></span>
+      <Chips label={`${name}: full range on every rep?`} value={value} onChange={v => { setEditing(false); onChange(v); }}
+        options={[{ v: "full", t: "Yes" }, { v: "short", t: "Cut some short" }]} />
+      {value === "short" && <p className="small mute" style={{ margin: "4px 0 0", flexBasis: "100%" }}>Honest answer, thank you. Same weight next time until every rep is full range. Range over ego.</p>}
     </div>
   );
 }

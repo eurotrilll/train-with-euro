@@ -50,6 +50,8 @@ export interface ClientSettings {
   checkinsOff?: boolean;
   /** Coach has matched the client's Jotform intake answers */
   intakeMatched?: boolean;
+  /** Turn off the mobility check (every 8 weeks by default) */
+  mobilityChecksOff?: boolean;
 }
 
 /** One prescribed exercise inside a workout. */
@@ -82,6 +84,10 @@ export interface Rx {
   /** Cardio target per rep/interval: seconds and/or meters (e.g. 30 min = 1800, 400 m repeat = 400). */
   targetSec?: number;
   targetM?: number;
+  /** Mobility: the steps from easiest to hardest. Without one, holds and stretches use the "Find it → Own it → Load it" ladder. */
+  ladder?: string[];
+  /** Mobility: which step of the ladder this client is on (0 = first). */
+  level?: number;
 }
 
 export interface Block {
@@ -172,8 +178,14 @@ export interface Session {
   skipped?: string[];
   /** Client opened pain tracking this session with "Something hurts". */
   painOpened?: boolean;
+  /** Lifts: "Full range on every rep?" Short = the weight holds, whatever the reps say. */
+  range?: Record<string, "full" | "short">;
+  /** Mobility moves: how it felt. Easy twice in a row = ready for the next level. */
+  feel?: Record<string, Feel>;
   done: boolean;
 }
+
+export type Feel = "hard" | "right" | "easy";
 
 /** A change the engine wants to make. Nothing touches the program until the coach approves. */
 export type Patch =
@@ -182,10 +194,12 @@ export type Patch =
   | { type: "swap"; workoutId: string; rxId: string; from: string; to: string }
   /** Cardio: change the time (seconds) and/or interval count of a run */
   | { type: "cardio"; workoutId: string; rxId: string; fromSec?: number; toSec?: number; fromSets?: number; toSets?: number }
+  /** Mobility: move up (or down) a step of the ladder */
+  | { type: "level"; workoutId: string; rxId: string; from: number; to: number }
   /** Today's adjusted session, used when the coach wants to OK today's changes first. */
   | { type: "today"; sessionId: string; mode: SessionMode; blocks: Block[] };
 
-export type SuggestionKind = "load" | "volume" | "swap" | "today" | "deload" | "run" | "recovery";
+export type SuggestionKind = "load" | "volume" | "swap" | "today" | "deload" | "run" | "recovery" | "level";
 
 export interface Suggestion {
   id: string;
@@ -293,4 +307,14 @@ export interface CheckIn {
   coachNote?: string;
   createdAt: string;
   reviewedAt?: string;
+}
+
+/** The mobility check: a handful of simple tests, every 8 weeks. Lengths are stored in cm. */
+export interface MobilityCheck {
+  id: string;
+  clientId: string;
+  date: string;              // YYYY-MM-DD
+  results: Partial<Record<string, number>>; // test id (+ ".L"/".R" for sides) → value
+  note?: string;
+  createdAt: string;
 }

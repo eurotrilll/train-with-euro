@@ -13,7 +13,7 @@ import { refreshCounts } from "./CoachShell";
 import { notify } from "../../lib/push";
 import { INTENSITY, fmtMins } from "../client/Activities";
 
-const KIND: Record<Suggestion["kind"], string> = { load: "Weights", volume: "Sets", swap: "Swap", today: "Today", deload: "Deload", run: "Runs", recovery: "Recovery" };
+const KIND: Record<Suggestion["kind"], string> = { load: "Weights", volume: "Sets", swap: "Swap", today: "Today", deload: "Deload", run: "Runs", recovery: "Recovery", level: "Mobility" };
 
 const finishLabel = (n: number, ci: string | null, last: boolean) => {
   const parts = [n ? `approve ${n}` : null, ci].filter(Boolean).join(" & ") || "done";

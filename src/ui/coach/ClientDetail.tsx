@@ -1,6 +1,10 @@
 import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { INTAKE_FORM, type Activity, type ClientSettings, type Profile, type Program, type Rx, type Session, type SetLog, type Workout } from "../../lib/types";
+import { INTAKE_FORM, type Activity, type ClientSettings, type MobilityCheck, type Profile, type Program, type Rx, type Session, type SetLog, type Workout } from "../../lib/types";
+import { balanceFor } from "../../lib/balance";
+import { BalancePanel } from "./Balance";
+import { checkState, ladderFor, levelOf, splitStep } from "../../lib/mobility";
+import MobilityTable from "../MobilityTable";
 import { store } from "../../lib/store";
 import { addDays, fmtDate, fromYmd, uid, workoutDate, ymd } from "../../lib/util";
 import { INTENSITY, fmtMins, weekStart } from "../client/Activities";
@@ -16,11 +20,12 @@ import { programStats, useLibrary } from "./Programs";
 export default function ClientDetail() {
   const { id = "" } = useParams();
   const { data, error, reload } = useLoad(async () => {
-    const [clients, settings, programs, workouts, sessions, activities] = await Promise.all([
+    const [clients, settings, programs, workouts, sessions, activities, checks] = await Promise.all([
       store.listClients(), store.getSettings(id), store.listPrograms(id), store.listWorkouts(id), store.listSessions(id),
       store.listActivities(id, ymd(addDays(new Date(), -34))).catch(() => [] as Activity[]),
+      store.listMobilityChecks(id).catch(() => [] as MobilityCheck[]),
     ]);
-    return { client: clients.find(c => c.id === id), clients, settings, programs, workouts, sessions, activities };
+    return { client: clients.find(c => c.id === id), clients, settings, programs, workouts, sessions, activities, checks };
   }, [id]);
   if (error) return <Err msg={error} />;
   if (!data) return <Loading />;
@@ -45,6 +50,8 @@ export default function ClientDetail() {
         );
       })()}
       <IntakePanel client={data.client} settings={data.settings} hasProgram={!!program} onChange={reload} />
+      <BalancePanel b={balanceFor(program, data.workouts)} />
+      <MobilityPanel checks={data.checks} settings={data.settings} />
       {(data.settings.trackActivities || data.activities.length > 0) && <ActivitySummary sessions={data.sessions} workouts={data.workouts} activities={data.activities} />}
       <h2 style={{ marginTop: 8 }}>Check-ins</h2>
       <CheckinHistory clientId={id} settings={data.settings} />
@@ -130,6 +137,26 @@ function ActivitySummary({ sessions, workouts, activities }: { sessions: Session
   );
 }
 
+/* ---------- mobility check ---------- */
+
+function MobilityPanel({ checks, settings }: { checks: MobilityCheck[]; settings: ClientSettings }) {
+  const st = checkState(checks, settings);
+  if (st.state === "off" && !checks.length) return null;
+  const tag = st.state === "off" ? <span className="tag">Off</span>
+    : st.state === "baseline" ? <span className="tag">Not done yet</span>
+    : st.state === "due" ? <span className="tag warn">Due</span>
+    : <span className="tag ok">Next {fmtDate(st.next, { month: "short", day: "numeric" })}</span>;
+  const notes = checks.filter(c => c.note).slice(0, 3);
+  return (
+    <div className="card flat" style={{ marginBottom: 16 }}>
+      <div className="row"><h3 className="grow">Mobility check</h3>{tag}</div>
+      {checks.length ? <div style={{ marginTop: 8 }}><MobilityTable checks={checks} units={settings.units} /></div>
+        : <p className="small mute" style={{ margin: "6px 0 0" }}>They get a card on their home screen to do their first one (5 tests, about 5 minutes). Then every 8 weeks.</p>}
+      {notes.map(c => <p key={c.id} className="small" style={{ margin: "8px 0 0" }}>“{c.note}” <span className="mute">· {fmtDate(fromYmd(c.date), { month: "short", day: "numeric" })}</span></p>)}
+    </div>
+  );
+}
+
 /* ---------- settings ---------- */
 
 function Settings({ s, onSaved }: { s: ClientSettings; onSaved: () => void }) {
@@ -147,6 +174,7 @@ function Settings({ s, onSaved }: { s: ClientSettings; onSaved: () => void }) {
     if ((x.tags || []).join() !== (s.tags || []).join()) diff.push(`tags: ${(x.tags || []).join(", ") || "none"}`);
     if ((x.checkinDay ?? 0) !== (s.checkinDay ?? 0) || !!x.checkinsOff !== !!s.checkinsOff) diff.push(x.checkinsOff ? "weekly check-in off" : `weekly check-in on ${DAYS[x.checkinDay ?? 0]}`);
     if (!!x.trackActivities !== !!s.trackActivities) diff.push(`activity outside the gym ${x.trackActivities ? "shown" : "hidden"}`);
+    if (!!x.mobilityChecksOff !== !!s.mobilityChecksOff) diff.push(`mobility check ${x.mobilityChecksOff ? "off" : "on (every 8 weeks)"}`);
     if (diff.length) await store.addLog({ clientId: x.clientId, by: "coach", text: "Settings · " + diff.join("; ") });
     setMsg("Saved"); onSaved();
   };
@@ -182,6 +210,8 @@ function Settings({ s, onSaved }: { s: ClientSettings; onSaved: () => void }) {
       <p className="small mute" style={{ margin: 0 }}>Pops up when they open the app that day; a catch-up card for two days after.</p>
       <label className="switch"><input type="checkbox" checked={!!x.trackActivities} onChange={e => set({ trackActivities: e.target.checked })} /> Track activity outside the gym</label>
       <p className="small mute" style={{ margin: 0 }}>For clients who also do pilates, yoga, climbing, swimming, boxing, dance and so on. On: an "Outside the gym" log on their home screen. Off: they only see a small link, and it turns on by itself once they log something.</p>
+      <label className="switch"><input type="checkbox" checked={!x.mobilityChecksOff} onChange={e => set({ mobilityChecksOff: !e.target.checked })} /> Mobility check every 8 weeks</label>
+      <p className="small mute" style={{ margin: 0 }}>Five quick tests (ankles, toe touch, deep squat, sit to stand, arms up the wall). A card on their home screen when it's due; results on their page and yours.</p>
       <label className="switch"><input type="checkbox" checked={x.autoApplyToday} onChange={e => set({ autoApplyToday: e.target.checked })} /> Apply today's check-in changes right away</label>
       <p className="small mute" style={{ margin: 0 }}>Only affects that day's session (lighter, shorter, travel, pain swaps). You still see each one. Changes to the program always wait for your approval.</p>
       <label className="f">Units
@@ -279,12 +309,26 @@ function SessionView({ s, units }: { s: Session; units: string }) {
             return (
               <tr key={i.id}>
                 <th>{i.name}<div className="mute">{i.sets}×{i.reps}{i.load != null ? ` @ ${i.load} ${units}` : ""}</div></th>
-                <td>{skipped ? <span style={{ color: "var(--warn)" }}>Stopped (pain)</span> : logs.length ? logs.map(l => fmtSet(l, units)).join(", ") : <span className="mute">Not logged</span>}</td>
+                <td>{skipped ? <span style={{ color: "var(--warn)" }}>Stopped (pain)</span> : logs.length ? logs.map(l => fmtSet(l, units)).join(", ") : <span className="mute">Not logged</span>}
+                  {s.range?.[i.id] === "short" && <div style={{ color: "var(--warn)" }}>Range cut short on some reps: weight held</div>}</td>
               </tr>
             );
           })}
         </tbody>
       </table>
+      {(() => {
+        const mob = s.blocks.flatMap(b => b.items).filter(i => s.feel?.[i.id]);
+        if (!mob.length) return null;
+        const FEEL = { hard: "hard to hold", right: "just right", easy: "easy, in control" } as const;
+        return (
+          <div>
+            <b>Mobility</b>
+            <ul style={{ margin: "4px 0 0", paddingLeft: 18 }}>
+              {mob.map(i => { const l = ladderFor(i); return <li key={i.id}>{i.name}{l ? ` · level ${levelOf(i, l) + 1} (${splitStep(l[levelOf(i, l)]).title})` : ""}: {FEEL[s.feel![i.id]]}</li>; })}
+            </ul>
+          </div>
+        );
+      })()}
       {s.feedback?.length ? (
         <div>
           <b>Feedback</b>

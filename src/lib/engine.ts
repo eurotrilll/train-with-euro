@@ -163,7 +163,11 @@ export interface LoadCall {
   reason: string;
 }
 
-export function loadCall(rx: Rx, logs: SetLog[] | undefined, s: ClientSettings): LoadCall {
+/**
+ * Next week's weight from this week's sets. `rom` is the client's answer to "Full range on every rep?":
+ * reps with the range cut short don't earn more weight (range over ego).
+ */
+export function loadCall(rx: Rx, logs: SetLog[] | undefined, s: ClientSettings, rom?: "full" | "short"): LoadCall {
   const base = { rxId: rx.id, name: rx.name };
   if (rx.warmup || rx.locked) return { ...base, decision: "none", reason: "Not progressed" };
   const range = parseReps(rx.reps);
@@ -187,6 +191,9 @@ export function loadCall(rx: Rx, logs: SetLog[] | undefined, s: ClientSettings):
     return { ...base, decision: "down", used, next, reason: `${fails >= 2 ? fails + " failed sets" : "RPE " + maxRpe + " (target " + target + ")"} at ${used}` };
   }
   const allTop = groups.every(g => g.length >= rx.sets && g.every(l => (l.reps ?? 0) >= range.max));
+  if (allTop && maxRpe <= target && rom === "short") {
+    return { ...base, decision: "hold", used, reason: "Range cut short on some reps: same weight until every rep is full range" };
+  }
   if (allTop && maxRpe <= target) {
     const next = roundTo(used + step, step);
     return { ...base, decision: "up", used, next, reason: `Every set hit ${range.max} reps at RPE ${maxRpe} or less` };
@@ -236,7 +243,7 @@ export function suggestionsFromSession(
   const loadPatches: Patch[] = [];
   const lines: string[] = [];
   for (const rx of allItems(session.blocks)) {
-    const call = loadCall(rx, session.logs[rx.id], s);
+    const call = loadCall(rx, session.logs[rx.id], s, session.range?.[rx.id]);
     if (call.decision !== "up" && call.decision !== "down") continue;
     // a lighter or travel day isn't a fair test for adding weight
     if (call.decision === "up" && (session.mode === "light" || session.mode === "travel")) continue;
@@ -294,6 +301,9 @@ export function suggestionsFromSession(
 
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
+/** Step names of the default mobility ladder (see mobility.ts) */
+const LEVEL_NAMES = ["Find it", "Own it", "Load it"];
+
 /* ---------- 6. Apply an approved patch ---------- */
 
 export function applyPatch(w: Workout, p: Patch): Workout {
@@ -305,6 +315,7 @@ export function applyPatch(w: Workout, p: Patch): Workout {
     if (p.type === "sets") rx.sets = p.to;
     if (p.type === "load") rx.load = p.to;
     if (p.type === "swap") { rx.name = p.to; rx.load = undefined; }
+    if (p.type === "level") rx.level = p.to;
     if (p.type === "cardio") {
       if (p.toSec != null) { rx.targetSec = p.toSec; rx.reps = fmtDur(p.toSec); }
       if (p.toSets != null) rx.sets = p.toSets;
@@ -322,6 +333,10 @@ export function describePatch(p: Patch, wk?: Workout): string {
     case "load": return `${name}: ${p.from ?? "—"} → ${p.to}${where}`;
     case "swap": return `${p.from} → ${p.to}${where}`;
     case "today": return `Today's session (${p.mode})`;
+    case "level": {
+      const step = rx?.ladder ? rx.ladder[p.to] : LEVEL_NAMES[p.to];
+      return `${name}: level ${p.from + 1} → ${p.to + 1}${step ? ` (${step.split(":")[0]})` : ""}${where}`;
+    }
     case "cardio": return [
       p.toSec != null ? `${name}: ${p.fromSec != null ? fmtDur(p.fromSec) : "—"} → ${fmtDur(p.toSec)}` : null,
       p.toSets != null ? `${name}: ${p.fromSets ?? "—"} → ${p.toSets} reps` : null,
@@ -389,6 +404,8 @@ export function sessionPRs(session: Session, history: Session[], workouts: Worko
   for (const rx of allItems(session.blocks)) {
     if (rx.warmup || seen.has(rx.name)) continue;
     seen.add(rx.name);
+    // a record only counts with every rep through full range
+    if (session.range?.[rx.id] === "short") continue;
     const logs = (session.logs[rx.id] || []).filter(l => l?.weight != null && l?.reps != null);
     if (!logs.length) continue;
     const past = exposures(rx.name, earlier, workouts);

@@ -4,11 +4,16 @@ import { store } from "../../lib/store";
 import { exposures } from "../../lib/engine";
 import { fmtDate, fromYmd } from "../../lib/util";
 import { Empty, Err, Loading, Spark, useLoad } from "../common";
+import type { ClientSettings, MobilityCheck } from "../../lib/types";
+import { checkState } from "../../lib/mobility";
+import MobilityTable from "../MobilityTable";
 
 export default function Progress({ me }: { me: Profile }) {
   const { data, error } = useLoad(async () => {
-    const [workouts, sessions, settings] = await Promise.all([store.listWorkouts(me.id), store.listSessions(me.id), store.getSettings(me.id)]);
-    return { workouts, sessions, settings };
+    const [workouts, sessions, settings, checks] = await Promise.all([
+      store.listWorkouts(me.id), store.listSessions(me.id), store.getSettings(me.id), store.listMobilityChecks(me.id).catch(() => []),
+    ]);
+    return { workouts, sessions, settings, checks };
   }, [me.id]);
   if (error) return <Err msg={error} />;
   if (!data) return <Loading />;
@@ -42,6 +47,8 @@ export default function Progress({ me }: { me: Profile }) {
         <h1 style={{ marginTop: 12 }}>Progress</h1>
         <p className="mute">{done.length} workout{done.length === 1 ? "" : "s"} done</p>
       </div>
+      <RangeSection checks={data.checks} settings={data.settings} />
+      <h2 style={{ marginTop: 24, marginBottom: 10 }}>Strength</h2>
       {lifts.length === 0 ? <Empty>Log a few sets and your progress shows up here.</Empty> : (
         <div className="stack">
           <p className="small mute" style={{ margin: 0 }}>“Est. max” is what you could likely lift once, worked out from your best set. It goes up when you add weight or reps.</p>
@@ -82,5 +89,30 @@ export default function Progress({ me }: { me: Profile }) {
         </>
       )}
     </div>
+  );
+}
+
+/** Range: the mobility check results, and when the next one is. */
+function RangeSection({ checks, settings }: { checks: MobilityCheck[]; settings: ClientSettings }) {
+  const st = checkState(checks, settings);
+  if (st.state === "off" && !checks.length) return null;
+  return (
+    <section>
+      <h2 style={{ marginBottom: 10 }}>Range</h2>
+      {checks.length ? (
+        <div className="card flat">
+          <MobilityTable checks={checks} units={settings.units} />
+          <div className="row" style={{ marginTop: 10 }}>
+            <span className="grow small mute">{st.state === "ok" ? `Next check: ${fmtDate(st.next, { month: "short", day: "numeric" })}` : st.state === "due" ? "Your 8-week check is due." : ""}</span>
+            {st.state === "due" && <Link to="/mobility" className="btn small">Do it now</Link>}
+          </div>
+        </div>
+      ) : (
+        <Link to="/mobility" className="card flat tap row">
+          <div className="grow"><h3>Take your first mobility check</h3><div className="small mute">5 quick tests. Every 8 weeks you'll see your range change here.</div></div>
+          <span className="btn small">Start</span>
+        </Link>
+      )}
+    </section>
   );
 }

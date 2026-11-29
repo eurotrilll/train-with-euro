@@ -5,7 +5,7 @@
 
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import type {
-  Activity, ChangeLogEntry, CheckIn, Invite, ClientSettings, Exercise, FormCheck, Profile, Program, Session, Suggestion, Workout,
+  Activity, ChangeLogEntry, CheckIn, Invite, ClientSettings, Exercise, FormCheck, MobilityCheck, Profile, Program, Session, Suggestion, Workout,
 } from "./types";
 import { DEMO_CLIENT, DEMO_COACH, DEMO_LIBRARY, defaultSettings, demoProgram } from "./seed";
 import { uid } from "./util";
@@ -65,6 +65,10 @@ export interface Store {
   addCheckin(c: CheckIn): Promise<void>;
   /** Coach marks it reviewed, with an optional reply the client sees. */
   reviewCheckin(id: string, coachNote?: string): Promise<void>;
+
+  /* mobility check (every 8 weeks) */
+  listMobilityChecks(clientId: string): Promise<MobilityCheck[]>;
+  addMobilityCheck(m: MobilityCheck): Promise<void>;
 
   /* invites */
   listInvites(): Promise<Invite[]>;
@@ -148,6 +152,7 @@ interface DemoDB {
   activities?: Activity[];
   invites?: Invite[];
   checkins?: CheckIn[];
+  mobility?: MobilityCheck[];
 }
 
 const LS = "twe-demo-v1";
@@ -246,6 +251,10 @@ export function demoStore(): Store {
       if (x) Object.assign(x, { status: "reviewed", coachNote: note || undefined, reviewedAt: new Date().toISOString() });
       return ok();
     },
+
+    listMobilityChecks: async cid => c((db.mobility || []).filter(m => m.clientId === cid)
+      .sort((a, b) => b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt))),
+    addMobilityCheck: async m => { db.mobility = db.mobility || []; upsert(db.mobility, c(m)); return ok(); },
 
     listInvites: async () => c((db.invites || []).slice().sort((a, b) => b.createdAt.localeCompare(a.createdAt))),
     createInvite: async i => {
@@ -468,6 +477,17 @@ export function cloudStore(url: string, key: string): Store {
       must(r);
     },
     reviewCheckin: async (id, note) => { must(await sb.from("checkins").update({ status: "reviewed", coach_note: note?.trim() || null, reviewed_at: new Date().toISOString() }).eq("id", id)); },
+
+    listMobilityChecks: async cid => {
+      const r = await sb.from("mobility_checks").select("*").eq("client_id", cid).order("date", { ascending: false }).order("created_at", { ascending: false }).limit(100);
+      if (r.error && /mobility_checks/.test(r.error.message)) return []; // 008_mobility.sql not run yet
+      return must(r).map((x: any): MobilityCheck => ({ id: x.id, clientId: x.client_id, date: x.date, results: x.results || {}, note: x.note || undefined, createdAt: x.created_at }));
+    },
+    addMobilityCheck: async m => {
+      const r = await sb.from("mobility_checks").upsert({ id: m.id, client_id: m.clientId, date: m.date, results: m.results, note: m.note ?? null });
+      if (r.error && /mobility_checks/.test(r.error.message) && /exist|schema/.test(r.error.message)) throw new Error("The mobility check isn't switched on yet. Euro needs to run supabase/migrations/008_mobility.sql.");
+      must(r);
+    },
 
     listInvites: async () => {
       const r = await sb.from("invites").select("*").order("created_at", { ascending: false }).limit(200);
