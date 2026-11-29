@@ -6,6 +6,7 @@ import type {
 import { exKey, store } from "../../lib/store";
 import ExerciseDemo from "../ExerciseDemo";
 import WorkoutOverview from "../WorkoutOverview";
+import { warmupDoneToday } from "../../lib/warmup";
 import CardioLog from "./Cardio";
 import { finishSession, startSession } from "../../lib/actions";
 import { fmtClock, painSwap, parseReps, trainedMuscles, type PR } from "../../lib/engine";
@@ -53,7 +54,8 @@ export default function WorkoutPage({ me }: { me: Profile }) {
   if (stage === "overview") {
     return (
       <WorkoutOverview title={w.title} minutes={w.minutes} blocks={w.blocks} units={settings.units} lib={lib} note={w.note}
-        eyebrow={`Week ${w.week} · ${fmtDate(date)}`} onBack={() => nav("/")} onStart={() => setStage("check")} />
+        eyebrow={`Week ${w.week} · ${fmtDate(date)}`} onBack={() => nav("/")} onStart={() => setStage("check")}
+        warmupLink={warmupDoneToday() ? undefined : () => nav("/warmup")} />
     );
   }
 

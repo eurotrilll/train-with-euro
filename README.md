@@ -6,6 +6,7 @@ Euro's coaching app: adaptive programs, set-by-set logging, form checks, and a c
 
 | When | What the client does | What the app does |
 |---|---|---|
+| Every day | **Morning warm-up**: Euro's 10-move somatic routine (5 min), guided by his own video (each move loops its slice), with his cue, a timer that moves on by itself, and an easier version of every move; a streak, and "Do the 5-min warm-up first" before workouts | A line in the change log each time; edit moves, cues and timings in `src/lib/warmup.ts`, the video is `public/warmup/morning.mp4` |
 | Opening a workout | Sees the overview first: blocks (A, B, C), each move with its video thumbnail and prescription at a glance, ⓘ for the how-to, expand for every set, equipment needed, total exercises and sets. **Start workout** | Coach sees the same screen in a phone preview (client page and Programs → Preview), with a kg/lb switch |
 | Before a session | 30-second check-in: sleep, energy, soreness, time, gym/hotel/home | Builds today's version: lighter on a low day, shorter when time is short, travel swaps away from the gym, pain swaps |
 | Every set | Logs weight, reps, RPE; ✓ or ✗ | A failed set opens a drop set; the weaker side sets the weight on single-arm and single-leg moves |
@@ -77,6 +78,8 @@ With no Supabase keys it runs in **demo mode**: a sample client, everything save
        - `SUPABASE_SERVICE_ROLE_KEY`: Supabase → Project Settings → API keys → **service_role** (secret). It stays on the server and is never sent to a phone.
     3. Redeploy (or merge anything). The hourly check-in reminder runs on its own (`triggers.crons` in `wrangler.jsonc`).
     On iPhone, notifications need the app on the home screen (Share → Add to Home Screen); the app explains this to clients.
+
+12. **Intake** (one time): run `supabase/migrations/007_intake.sql` in the SQL Editor. New clients without a program are asked whether they've filled out the intake form (Jotform "range over ego | 2026 training intake", link in `src/lib/types.ts` → `INTAKE_FORM`); the coach matches it in Jotform, ticks "Matched" on the client page, then adds their program.
 
 Coach → Clients shows each client's week, 4-week adherence, last workout and recent pain, with anyone slipping at the top. Open a client to see **what they did** in each workout (check-in, every set, feedback, their note), or to **copy their program** to someone else or run it again from a new start date.
 

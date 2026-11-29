@@ -130,7 +130,7 @@ function Clients({ clients }: { clients: Profile[] }) {
         store.listPrograms(c.id), store.listWorkouts(c.id), store.listSessions(c.id), store.getSettings(c.id),
       ]);
       const program = programs[programs.length - 1];
-      return { c, program, tags: settings.tags || [], a: adherence(program, workouts, sessions) };
+      return { c, program, tags: settings.tags || [], matched: !!settings.intakeMatched, a: adherence(program, workouts, sessions) };
     }));
     const rank = { off: 0, watch: 1, ok: 2 } as const;
     return rows.sort((x, y) => rank[x.a.flag] - rank[y.a.flag] || x.c.name.localeCompare(y.c.name));
@@ -159,7 +159,7 @@ function Clients({ clients }: { clients: Profile[] }) {
       <table className="members">
         <thead><tr><th>Name</th><th>Tags</th><th>Today</th><th>This week</th><th>4 weeks</th><th>Last workout</th><th>Status</th></tr></thead>
         <tbody>
-          {shown.map(({ c, program, tags, a }) => (
+          {shown.map(({ c, program, tags, a, matched }) => (
             <tr key={c.id}>
               <td><Link to={`/client/${c.id}`} className="who"><span className="av dark">{c.name.slice(0, 1).toUpperCase()}</span><span><b>{c.name}</b><small>{program ? program.title : "No program yet"}</small></span></Link></td>
               <td><TagList tags={tags} /></td>
@@ -167,7 +167,7 @@ function Clients({ clients }: { clients: Profile[] }) {
               <td>{program ? `${a.weekDone}/${a.weekTotal}` : "–"}</td>
               <td>{a.pct == null ? "–" : a.pct + "%"}</td>
               <td>{lastLabel(a)}</td>
-              <td>{program ? <FlagTag a={a} /> : <span className="tag">Needs program</span>}</td>
+              <td>{program ? <FlagTag a={a} /> : <IntakeTag c={c} matched={matched} />}</td>
             </tr>
           ))}
         </tbody>
@@ -175,11 +175,11 @@ function Clients({ clients }: { clients: Profile[] }) {
 
       {/* phone: cards */}
       <div className="stack members-cards">
-        {shown.map(({ c, program, tags, a }) => (
+        {shown.map(({ c, program, tags, a, matched }) => (
           <Link key={c.id} to={`/client/${c.id}`} className={`card flat tap${a.flag === "off" ? " warn" : ""}`}>
             <div className="row">
               <div className="grow"><h3>{c.name}</h3><div className="small mute">{program ? program.title : "No program yet"}</div></div>
-              {program ? <FlagTag a={a} /> : <span className="tag">Needs program</span>}
+              {program ? <FlagTag a={a} /> : <IntakeTag c={c} matched={matched} />}
             </div>
             {(tags.length > 0 || a.today) && <div className="row" style={{ marginTop: 8 }}><TagList tags={tags} /><TodayPill a={a} /></div>}
             {program && <AdherenceStats a={a} />}
@@ -194,6 +194,13 @@ function Clients({ clients }: { clients: Profile[] }) {
 }
 
 const lastLabel = (a: Adherence) => a.daysSince == null ? "Not yet" : a.daysSince === 0 ? "Today" : a.daysSince === 1 ? "Yesterday" : `${a.daysSince} days ago`;
+
+/** New clients without a program: where their intake stands. */
+function IntakeTag({ c, matched }: { c: Profile; matched: boolean }) {
+  if (matched) return <span className="tag ok">Matched · add program</span>;
+  if (c.intake === "done") return <span className="tag warn">Intake in · match it</span>;
+  return <span className="tag">Waiting on intake</span>;
+}
 
 export function TagList({ tags }: { tags: string[] }) {
   if (!tags.length) return <span className="mute">–</span>;
