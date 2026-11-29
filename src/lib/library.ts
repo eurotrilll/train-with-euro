@@ -4,6 +4,7 @@ import type { Block, Program, Workout } from "./types";
 import { store } from "./store";
 import { uid } from "./util";
 import { notify } from "./push";
+import { convertBlocks, convertSession, convertWorkout, type Units } from "./units";
 
 export interface ProgramFile {
   title: string;
@@ -45,14 +46,23 @@ export function parseProgram(j: any): { title: string; startDate?: string; weeks
 export async function assignProgram(clientId: string, src: any, opts: { startDate: string; title?: string; setUnits?: boolean; from?: string }): Promise<Program> {
   const p = parseProgram(src);
   const title = opts.title?.trim() || p.title;
-  if (opts.setUnits && p.units) {
+  let workouts = p.workouts;
+  if (p.units) {
     const s = await store.getSettings(clientId);
     if (s.units !== p.units) {
-      await store.saveSettings({ ...s, units: p.units });
-      await store.addLog({ clientId, by: "coach", text: `Settings · units ${p.units} (to match ${title})` });
+      // A client who hasn't trained yet takes the program's units. Anyone with history keeps theirs,
+      // and the program's weights are converted, so every number they see is in one unit.
+      const trained = (await store.listSessions(clientId)).some(x => x.done);
+      if (opts.setUnits && !trained) {
+        await store.saveSettings({ ...s, units: p.units });
+        await store.addLog({ clientId, by: "coach", text: `Settings · units ${p.units} (to match ${title})` });
+      } else {
+        workouts = workouts.map(w => ({ ...w, blocks: convertBlocks(w.blocks, p.units!, s.units) }));
+        await store.addLog({ clientId, by: "coach", text: `${title}: weights converted from ${p.units} to ${s.units} (their units)` });
+      }
     }
   }
-  const prog = await store.createProgram({ clientId, title, startDate: opts.startDate, weeks: p.weeks }, p.workouts);
+  const prog = await store.createProgram({ clientId, title, startDate: opts.startDate, weeks: p.weeks }, workouts);
   await store.addLog({ clientId, by: "coach", text: `Added program ${title} (${p.weeks} weeks, ${p.workouts.length} workouts, starts ${opts.startDate})${opts.from ? " from " + opts.from : ""}` });
   notify(clientId, "New program from Euro", `${title} starts ${opts.startDate}. Open the app to see your first workout.`, "/");
   return prog;
@@ -63,4 +73,27 @@ export function nextMonday(from = new Date()): string {
   const d = new Date(from); d.setHours(0, 0, 0, 0);
   d.setDate(d.getDate() + ((8 - d.getDay()) % 7));
   return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+}
+
+/**
+ * Switch a client between kg and lb, converting everything already in the app: every workout in their
+ * programs and every weight they've logged. Body weights in past check-ins stay as they were typed.
+ */
+export async function switchClientUnits(clientId: string, from: Units, to: Units): Promise<{ workouts: number; sessions: number }> {
+  if (from === to) return { workouts: 0, sessions: 0 };
+  const [workouts, sessions] = await Promise.all([store.listWorkouts(clientId), store.listSessions(clientId)]);
+  const ws = workouts.filter(w => w.blocks.some(b => b.items.some(i => i.load != null)));
+  for (const w of ws) await store.saveWorkout(convertWorkout(w, from, to));
+  const ss = sessions.filter(x => Object.values(x.logs).some(a => a.some(l => l && (l.weight != null || l.dist != null))));
+  for (const x of ss) await store.saveSession(convertSession(x, from, to));
+  await store.addLog({ clientId, by: "coach", text: `Units ${from} → ${to}: converted ${ws.length} workout${ws.length === 1 ? "" : "s"} and ${ss.length} logged session${ss.length === 1 ? "" : "s"}` });
+  return { workouts: ws.length, sessions: ss.length };
+}
+
+/** Fix a program whose weights were typed in the other unit: convert just this program's workouts. */
+export async function convertProgramUnits(clientId: string, workouts: Workout[], from: Units, to: Units, title: string): Promise<number> {
+  const ws = workouts.filter(w => w.blocks.some(b => b.items.some(i => i.load != null)));
+  for (const w of ws) await store.saveWorkout(convertWorkout(w, from, to));
+  await store.addLog({ clientId, by: "coach", text: `${title}: weights converted ${from} → ${to}` });
+  return ws.length;
 }

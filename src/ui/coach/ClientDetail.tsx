@@ -15,7 +15,8 @@ import { AdherenceStats, FlagTag } from "./CoachHome";
 import { fmtClock } from "../../lib/engine";
 import { CheckinHistory, DAYS } from "./CheckIns";
 import PhonePreview from "./PhonePreview";
-import { assignProgram, nextMonday } from "../../lib/library";
+import { assignProgram, convertProgramUnits, nextMonday, switchClientUnits } from "../../lib/library";
+import { convertBlocks, convertLoad } from "../../lib/units";
 import { programStats, useLibrary } from "./Programs";
 
 export default function ClientDetail() {
@@ -63,7 +64,7 @@ export default function ClientDetail() {
       {program
         ? <ProgramView program={program} workouts={data.workouts.filter(w => w.programId === program.id)} sessions={data.sessions} units={data.settings.units} clientId={id} onChange={reload} />
         : <p className="mute">No program yet.</p>}
-      {program && <CopyProgram program={program} workouts={data.workouts.filter(w => w.programId === program.id)} from={data.client} clients={data.clients} onDone={reload} />}
+      {program && <CopyProgram program={program} workouts={data.workouts.filter(w => w.programId === program.id)} from={data.client} clients={data.clients} units={data.settings.units} onDone={reload} />}
       <ImportProgram clientId={id} onDone={reload} hasProgram={!!program} />
     </div>
   );
@@ -166,6 +167,11 @@ function Settings({ s, autoProtein, onSaved }: { s: ClientSettings; autoProtein?
   const [msg, setMsg] = useState("");
   const set = (p: Partial<ClientSettings>) => { setX(v => ({ ...v, ...p })); setMsg(""); };
   const save = async () => {
+    if (x.units !== s.units) {
+      const eg = `${s.units === "kg" ? 60 : 135} ${s.units} → ${convertLoad(s.units === "kg" ? 60 : 135, s.units, x.units, "barbell")} ${x.units}`;
+      if (!confirm(`Switch to ${x.units}? Their program weights and everything they've logged convert too (e.g. ${eg}).`)) { setMsg("Units not changed"); return; }
+      await switchClientUnits(x.clientId, s.units, x.units);
+    }
     await store.saveSettings(x);
     const diff: string[] = [];
     if (x.painEnabled !== s.painEnabled) diff.push(`pain tracking ${x.painEnabled ? "on" : "off"}`);
@@ -233,6 +239,7 @@ function Settings({ s, autoProtein, onSaved }: { s: ClientSettings; autoProtein?
       <label className="f">Units
         <select value={x.units} onChange={e => set({ units: e.target.value as "kg" | "lb" })}><option value="kg">kg</option><option value="lb">lb</option></select>
       </label>
+      <p className="small mute" style={{ margin: 0 }}>Every weight they see is in this unit. Changing it converts their program and their logged weights.</p>
       <label className="f">Rules for this client
         <textarea value={x.rules} onChange={e => set({ rules: e.target.value })} placeholder="e.g. No overhead pulling until the shoulder settles" />
       </label>
@@ -263,6 +270,7 @@ function ProgramView({ program, workouts, sessions, units, clientId, onChange }:
           onChange();
         }}>Delete</button>
       </div>
+      <UnitsFix program={program} workouts={workouts} units={units as "kg" | "lb"} clientId={clientId} onChange={onChange} />
       <div className="chips">
         {Array.from({ length: program.weeks }, (_, i) => (
           <button key={i} className="chip" aria-pressed={week === i + 1} onClick={() => setWeek(i + 1)}>W{i + 1}</button>
@@ -292,12 +300,44 @@ function ProgramView({ program, workouts, sessions, units, clientId, onChange }:
               ? <WorkoutEditor w={w} units={units} clientId={clientId} onSaved={() => { setEditing(null); onChange(); }} />
               : <ul className="small" style={{ margin: "8px 0 0", paddingLeft: 18 }}>
                   {w.blocks.flatMap(b => b.items).filter(i => !i.warmup).map(i => (
-                    <li key={i.id}>{i.locked ? "🔒 " : ""}{i.name} · {i.sets}×{i.reps}{i.load != null ? ` @ ${i.load}` : ""}</li>
+                    <li key={i.id}>{i.locked ? "🔒 " : ""}{i.name} · {i.sets}×{i.reps}{i.load != null ? ` @ ${i.load} ${units}` : ""}</li>
                   ))}
                 </ul>}
           </div>
         );
       })}
+    </div>
+  );
+}
+
+/** For a program whose weights were typed in the other unit: convert the numbers, or switch the client's units. */
+function UnitsFix({ program, workouts, units, clientId, onChange }: { program: Program; workouts: Workout[]; units: "kg" | "lb"; clientId: string; onChange: () => void }) {
+  const [open, setOpen] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const other = units === "kg" ? "lb" : "kg";
+  const sample = workouts.flatMap(w => w.blocks.flatMap(b => b.items)).filter(i => i.load != null && !i.warmup).sort((a, b) => (b.load ?? 0) - (a.load ?? 0))[0];
+  if (!sample) return null;
+  const run = async (fn: () => Promise<unknown>) => { setBusy(true); try { await fn(); setOpen(false); onChange(); } finally { setBusy(false); } };
+  return (
+    <div className="small">
+      <span className="mute">Weights in {units} (heaviest: {sample.name} {sample.load} {units}). </span>
+      <button className="link small" onClick={() => setOpen(!open)}>{open ? "Close" : "Wrong unit?"}</button>
+      {open && (
+        <div className="card flat" style={{ marginTop: 8, display: "grid", gap: 6, justifyItems: "start" }}>
+          <button className="btn ghost small" disabled={busy} onClick={() => run(() => convertProgramUnits(clientId, workouts, other, units, program.title))}>
+            These numbers are {other}: convert to {units}
+          </button>
+          <span className="mute">{sample.name}: {sample.load} {other} → {convertLoad(sample.load!, other, units, sample.equipment)} {units}. Only this program changes.</span>
+          <button className="btn ghost small" disabled={busy} style={{ marginTop: 6 }} onClick={() => run(async () => {
+            const st = await store.getSettings(clientId);
+            await store.saveSettings({ ...st, units: other });
+            await store.addLog({ clientId, by: "coach", text: `Settings · units ${other} (program numbers were already ${other})` });
+          })}>
+            They train in {other}: switch them to {other}
+          </button>
+          <span className="mute">The numbers stay; the label becomes {other} everywhere for this client.</span>
+        </div>
+      )}
     </div>
   );
 }
@@ -397,8 +437,8 @@ function WorkoutEditor({ w, units, clientId, onSaved }: { w: Workout; units: str
 
 /* ---------- copy ---------- */
 
-function CopyProgram({ program, workouts, from, clients, onDone }: {
-  program: Program; workouts: Workout[]; from: Profile; clients: Profile[]; onDone: () => void;
+function CopyProgram({ program, workouts, from, clients, units, onDone }: {
+  program: Program; workouts: Workout[]; from: Profile; clients: Profile[]; units: "kg" | "lb"; onDone: () => void;
 }) {
   const nextMonday = (() => { const d = new Date(); d.setHours(0, 0, 0, 0); return addDays(d, ((8 - d.getDay()) % 7) || 7); })();
   const [open, setOpen] = useState(false);
@@ -411,12 +451,13 @@ function CopyProgram({ program, workouts, from, clients, onDone }: {
     setBusy(true); setMsg(null);
     try {
       const target = clients.find(c => c.id === to)!;
+      const toUnits = to === from.id ? units : (await store.getSettings(to)).units;
       const ws = workouts.map(({ id: _id, programId: _p, ...w }) => ({
-        ...w, blocks: w.blocks.map(b => ({ ...b, items: b.items.map(i => ({ ...JSON.parse(JSON.stringify(i)), id: uid() })) })),
+        ...w, blocks: convertBlocks(w.blocks.map(b => ({ ...b, items: b.items.map(i => ({ ...JSON.parse(JSON.stringify(i)), id: uid() })) })), units, toUnits),
       }));
       await store.createProgram({ clientId: to, title: title.trim() || program.title, startDate: start, weeks: program.weeks }, ws);
       await store.addLog({ clientId: to, by: "coach", text: `Added program ${title} (copied from ${target.id === from.id ? "their last program" : from.name}, starts ${start})` });
-      setMsg(to === from.id ? "Copied. The new program is now the one they see." : `Copied to ${target.name}.`);
+      setMsg(to === from.id ? "Copied. The new program is now the one they see." : `Copied to ${target.name}${toUnits !== units ? ` (weights converted to ${toUnits})` : ""}.`);
       setOpen(false); onDone();
     } catch (e: any) { setMsg(e?.message || String(e)); } finally { setBusy(false); }
   };
@@ -499,7 +540,7 @@ function ImportProgram({ clientId, onDone, hasProgram }: { clientId: string; onD
           </label>
           {picked?.description && <p className="small mute" style={{ margin: 0 }}>{picked.description}</p>}
           <label className="f">Starts <input type="date" value={start} onChange={e => setStart(e.target.value)} /></label>
-          {picked?.units && <p className="small mute" style={{ margin: 0 }}>Weights are in {picked.units}; this client's units switch to match.</p>}
+          {picked?.units && <p className="small mute" style={{ margin: 0 }}>Weights are in {picked.units}. A new client switches to {picked.units}; a client who's already training keeps their units and the weights are converted.</p>}
         </>) : (<>
           <p className="small mute" style={{ margin: 0 }}>Paste a program in this format. Claude can write it for you from any log or plan. The newest program is the one the client sees.</p>
           <textarea style={{ minHeight: 200, fontFamily: "ui-monospace, monospace", fontSize: 12 }} value={text} onChange={e => setText(e.target.value)} placeholder={EXAMPLE} />
