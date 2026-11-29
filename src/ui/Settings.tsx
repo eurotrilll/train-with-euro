@@ -51,6 +51,7 @@ export default function Settings({ me, onSignOut, onRenamed }: { me: Profile; on
               : "In Chrome, open the ⋮ menu, then Install app (or Add to Home screen). It opens full screen and works without signal."}
           </p>
         </section>
+        <p className="small mute center"><a href="/privacy">Privacy policy</a> · <a href="/terms">Terms of service</a></p>
       </div>
     </div>
   );

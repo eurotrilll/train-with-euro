@@ -1,6 +1,6 @@
 // Train With Euro service worker: makes the app installable, opens fast, and shows notifications.
 // Pages are always fetched fresh when online; the shell is cached for offline starts.
-const CACHE = "twe-shell-v5";
+const CACHE = "twe-shell-v6";
 self.addEventListener("install", e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(["/", "/manifest.webmanifest", "/icons/logo.png"])).then(() => self.skipWaiting()));
 });
@@ -12,6 +12,8 @@ self.addEventListener("fetch", e => {
   const url = new URL(req.url);
   // Videos stream straight from the network (Safari needs real range requests)
   if (req.method !== "GET" || url.origin !== location.origin || url.pathname.startsWith("/api/")) return;
+  // Plain pages (privacy, terms) load from the network; they must never replace the app's cached shell
+  if (/^\/(privacy|terms)(\.html)?\/?$/.test(url.pathname)) return;
   e.respondWith(
     fetch(req).then(res => {
       if (res.ok && (req.mode === "navigate" || req.url.includes("/assets/"))) {
