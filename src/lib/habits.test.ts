@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { COMEBACK_DAYS, planToday } from "./engine";
 import { daysSinceLastWorkout } from "./actions";
-import { checkinFlags, weightFlat } from "./checkin";
+import { checkinFlags, proteinGoal, weightFlat } from "./checkin";
 import { bodySummary, liftProgress, rangeHeadline, strengthHeadline } from "./progress";
 import type { CheckIn, ClientSettings, MobilityCheck, Rx, Session, Workout } from "./types";
 
@@ -44,20 +44,26 @@ describe("protein and flat weight", () => {
     expect(checkinFlags({ proteinDays: 5 })).toEqual([]);
   });
   const hist = [ci("2026-11-01", { weight: 80.2 }), ci("2026-11-08", { weight: 80.0 }), ci("2026-11-15", { weight: 80.4 }), ci("2026-11-22", { weight: 80.1 })];
-  it("flags weight flat for 3 weeks, with the goal", () => {
-    expect(weightFlat(hist, "2026-11-22", "kg")).toBe("Weight flat 3 weeks");
+  it("flags weight flat for 3 weeks only for a lose or gain goal", () => {
+    expect(weightFlat(hist, "2026-11-22", "kg")).toBeNull(); // no weight goal: no flag
     expect(weightFlat(hist, "2026-11-22", "kg", "lose")).toBe("Weight flat 3 weeks (goal: lose)");
     expect(weightFlat(hist, "2026-11-22", "kg", "maintain")).toBeNull();
     expect(checkinFlags(hist[3].answers, hist[2].answers, { history: hist, weekOf: "2026-11-22", units: "kg", goal: "gain" })).toContain("Weight flat 3 weeks (goal: gain)");
   });
   it("needs 4 weekly weigh-ins within ½ kg (1 lb)", () => {
-    expect(weightFlat(hist.slice(1), "2026-11-22", "kg")).toBeNull();
+    expect(weightFlat(hist.slice(1), "2026-11-22", "kg", "lose")).toBeNull();
     const moving = [...hist.slice(0, 3), ci("2026-11-22", { weight: 79.4 })];
-    expect(weightFlat(moving, "2026-11-22", "kg")).toBeNull();
+    expect(weightFlat(moving, "2026-11-22", "kg", "lose")).toBeNull();
     const lb = [ci("2026-11-01", { weight: 180 }), ci("2026-11-08", { weight: 180.8 }), ci("2026-11-15", { weight: 180.4 }), ci("2026-11-22", { weight: 180.6 })];
-    expect(weightFlat(lb, "2026-11-22", "lb")).toBe("Weight flat 3 weeks");
+    expect(weightFlat(lb, "2026-11-22", "lb", "gain")).toBe("Weight flat 3 weeks (goal: gain)");
     const gappy = [ci("2026-08-01", { weight: 80 }), ...hist.slice(1)];
-    expect(weightFlat(gappy, "2026-11-22", "kg")).toBeNull(); // an old weigh-in isn't 3 weeks of data
+    expect(weightFlat(gappy, "2026-11-22", "kg", "lose")).toBeNull(); // an old weigh-in isn't 3 weeks of data
+  });
+  it("gives every client a daily protein goal: the coach's, or about 0.8 g per lb", () => {
+    expect(proteinGoal({ units: "kg", proteinTarget: 160 }, hist)).toEqual({ grams: 160, auto: false });
+    expect(proteinGoal({ units: "kg" }, hist)).toEqual({ grams: 145, auto: true }); // 80.1 kg × 1.8 = 144 → 145
+    expect(proteinGoal({ units: "lb" }, [ci("2026-11-22", { weight: 180 })])).toEqual({ grams: 145, auto: true });
+    expect(proteinGoal({ units: "kg" }, [])).toBeUndefined();
   });
 });
 

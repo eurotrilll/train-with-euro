@@ -3,6 +3,7 @@ import type { Activity, CheckIn, ClientSettings, MobilityCheck, Profile, Session
 import { store } from "../../lib/store";
 import { adherence } from "../../lib/adherence";
 import { checkState } from "../../lib/mobility";
+import { proteinGoal } from "../../lib/checkin";
 import { bodySummary, liftProgress, rangeHeadline, strengthHeadline, type LiftProgress } from "../../lib/progress";
 import { warmupDays, warmupStreak } from "../../lib/warmup";
 import { addDays, fmtDate, fromYmd, ymd } from "../../lib/util";
@@ -183,7 +184,7 @@ function BodyLane({ settings, body, a, hasProgram, activities, checkins }: {
         <h3>Habits</h3>
         {checkins.length ? (
           <div className="stat3">
-            <div><b>{body.proteinAvg ?? "—"}<small style={{ fontSize: 12 }}>/7</small></b><span>Protein days{settings.proteinTarget ? ` (${settings.proteinTarget} g)` : ""}, avg</span></div>
+            <div><b>{body.proteinAvg ?? "—"}<small style={{ fontSize: 12 }}>/7</small></b><span>Protein days{(() => { const g = proteinGoal(settings, checkins); return g ? ` (${g.grams} g)` : ""; })()}, avg</span></div>
             <div><b>{body.sleepAvg ?? "—"}<small style={{ fontSize: 12 }}>/5</small></b><span>Sleep, avg</span></div>
             <div><b>{body.energyAvg ?? "—"}<small style={{ fontSize: 12 }}>/5</small></b><span>Energy, avg</span></div>
           </div>

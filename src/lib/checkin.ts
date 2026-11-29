@@ -42,11 +42,11 @@ export const FLAT_WEEKS = 3;
 
 /**
  * Body weight hasn't moved for 3 weeks (4 weigh-ins, within ½ kg / 1 lb), counting back from `weekOf`.
- * Off when the goal is to maintain. Returns the flag text, or null.
+ * Only for clients with a lose or gain goal. Returns the flag text, or null.
  * The fix is one change, not five: protein, portions, or training effort.
  */
 export function weightFlat(history: CheckIn[], weekOf: string, units: "kg" | "lb", goal?: ClientSettings["weightGoal"]): string | null {
-  if (goal === "maintain") return null;
+  if (goal !== "lose" && goal !== "gain") return null; // only for clients working on their weight
   const pts = history.filter(c => c.weekOf <= weekOf && c.answers.weight != null)
     .sort((a, b) => b.weekOf.localeCompare(a.weekOf));
   const seen = new Set<string>();
@@ -56,7 +56,22 @@ export function weightFlat(history: CheckIn[], weekOf: string, units: "kg" | "lb
   if (span < FLAT_WEEKS * 7 - 1 || span > (FLAT_WEEKS + 2) * 7) return null; // need weekly weigh-ins, not old ones
   const ws = uniq.map(c => c.answers.weight!);
   if (Math.max(...ws) - Math.min(...ws) > (units === "kg" ? 0.5 : 1)) return null;
-  return goal === "lose" ? "Weight flat 3 weeks (goal: lose)" : goal === "gain" ? "Weight flat 3 weeks (goal: gain)" : "Weight flat 3 weeks";
+  return `Weight flat 3 weeks (goal: ${goal})`;
+}
+
+/** Grams of protein per kg of body weight for the default daily goal (about 0.8 g per lb). */
+export const PROTEIN_PER_KG = 1.8;
+
+/**
+ * Every client's daily protein goal: the coach's number, or one worked out from their latest
+ * check-in weight (about 0.8 g per lb, rounded to 5 g). Undefined until there's a weight.
+ */
+export function proteinGoal(s: Pick<ClientSettings, "proteinTarget" | "units">, checkins: CheckIn[]): { grams: number; auto: boolean } | undefined {
+  if (s.proteinTarget) return { grams: s.proteinTarget, auto: false };
+  const w = [...checkins].sort((a, b) => b.weekOf.localeCompare(a.weekOf)).find(c => c.answers.weight != null)?.answers.weight;
+  if (!w) return undefined;
+  const kg = s.units === "lb" ? w / 2.2046 : w;
+  return { grams: Math.round((kg * PROTEIN_PER_KG) / 5) * 5, auto: true };
 }
 
 /** What to do about a flat weight, in one line. */

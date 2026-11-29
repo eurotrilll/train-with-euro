@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { INTAKE_FORM, type Activity, type ClientSettings, type MobilityCheck, type Profile, type Program, type Rx, type Session, type SetLog, type Workout } from "../../lib/types";
+import { proteinGoal } from "../../lib/checkin";
+import { INTAKE_FORM, type Activity, type CheckIn, type ClientSettings, type MobilityCheck, type Profile, type Program, type Rx, type Session, type SetLog, type Workout } from "../../lib/types";
 import { balanceFor } from "../../lib/balance";
 import { BalancePanel } from "./Balance";
 import { checkState, ladderFor, levelOf, splitStep } from "../../lib/mobility";
@@ -20,12 +21,13 @@ import { programStats, useLibrary } from "./Programs";
 export default function ClientDetail() {
   const { id = "" } = useParams();
   const { data, error, reload } = useLoad(async () => {
-    const [clients, settings, programs, workouts, sessions, activities, checks] = await Promise.all([
+    const [clients, settings, programs, workouts, sessions, activities, checks, checkins] = await Promise.all([
       store.listClients(), store.getSettings(id), store.listPrograms(id), store.listWorkouts(id), store.listSessions(id),
       store.listActivities(id, ymd(addDays(new Date(), -34))).catch(() => [] as Activity[]),
       store.listMobilityChecks(id).catch(() => [] as MobilityCheck[]),
+      store.listCheckins({ clientId: id, since: ymd(addDays(new Date(), -84)) }).catch(() => [] as CheckIn[]),
     ]);
-    return { client: clients.find(c => c.id === id), clients, settings, programs, workouts, sessions, activities, checks };
+    return { client: clients.find(c => c.id === id), clients, settings, programs, workouts, sessions, activities, checks, checkins };
   }, [id]);
   if (error) return <Err msg={error} />;
   if (!data) return <Loading />;
@@ -56,7 +58,7 @@ export default function ClientDetail() {
       <h2 style={{ marginTop: 8 }}>Check-ins</h2>
       <CheckinHistory clientId={id} settings={data.settings} />
       <div style={{ height: 20 }} />
-      <Settings key={JSON.stringify(data.settings)} s={data.settings} onSaved={reload} />
+      <Settings key={JSON.stringify(data.settings)} s={data.settings} autoProtein={proteinGoal({ units: data.settings.units }, data.checkins)?.grams} onSaved={reload} />
       <h2 style={{ marginTop: 28 }}>Program</h2>
       {program
         ? <ProgramView program={program} workouts={data.workouts.filter(w => w.programId === program.id)} sessions={data.sessions} units={data.settings.units} clientId={id} onChange={reload} />
@@ -159,7 +161,7 @@ function MobilityPanel({ checks, settings }: { checks: MobilityCheck[]; settings
 
 /* ---------- settings ---------- */
 
-function Settings({ s, onSaved }: { s: ClientSettings; onSaved: () => void }) {
+function Settings({ s, autoProtein, onSaved }: { s: ClientSettings; autoProtein?: number; onSaved: () => void }) {
   const [x, setX] = useState<ClientSettings>(s);
   const [msg, setMsg] = useState("");
   const set = (p: Partial<ClientSettings>) => { setX(v => ({ ...v, ...p })); setMsg(""); };
@@ -175,8 +177,8 @@ function Settings({ s, onSaved }: { s: ClientSettings; onSaved: () => void }) {
     if ((x.checkinDay ?? 0) !== (s.checkinDay ?? 0) || !!x.checkinsOff !== !!s.checkinsOff) diff.push(x.checkinsOff ? "weekly check-in off" : `weekly check-in on ${DAYS[x.checkinDay ?? 0]}`);
     if (!!x.trackActivities !== !!s.trackActivities) diff.push(`activity outside the gym ${x.trackActivities ? "shown" : "hidden"}`);
     if (!!x.mobilityChecksOff !== !!s.mobilityChecksOff) diff.push(`mobility check ${x.mobilityChecksOff ? "off" : "on (every 8 weeks)"}`);
-    if (x.weightGoal !== s.weightGoal) diff.push(`weight goal ${x.weightGoal || "not set"}`);
-    if (x.proteinTarget !== s.proteinTarget) diff.push(`protein target ${x.proteinTarget ? x.proteinTarget + " g" : "not set"}`);
+    if (x.weightGoal !== s.weightGoal) diff.push(`weight goal ${x.weightGoal || "none"}`);
+    if (x.proteinTarget !== s.proteinTarget) diff.push(`daily protein goal ${x.proteinTarget ? x.proteinTarget + " g" : "from body weight"}`);
     if (diff.length) await store.addLog({ clientId: x.clientId, by: "coach", text: "Settings · " + diff.join("; ") });
     setMsg("Saved"); onSaved();
   };
@@ -213,17 +215,17 @@ function Settings({ s, onSaved }: { s: ClientSettings; onSaved: () => void }) {
       <label className="switch"><input type="checkbox" checked={!!x.trackActivities} onChange={e => set({ trackActivities: e.target.checked })} /> Track activity outside the gym</label>
       <p className="small mute" style={{ margin: 0 }}>For clients who also do pilates, yoga, climbing, swimming, boxing, dance and so on. On: an "Outside the gym" log on their home screen. Off: they only see a small link, and it turns on by itself once they log something.</p>
       <div className="row">
-        <label className="f grow">Body weight goal
-          <select value={x.weightGoal || ""} onChange={e => set({ weightGoal: (e.target.value || undefined) as ClientSettings["weightGoal"] })}>
-            <option value="">Not set</option><option value="lose">Lose</option><option value="gain">Gain</option><option value="maintain">Maintain</option>
-          </select>
-        </label>
-        <label className="f grow">Protein a day (g)
-          <input type="number" inputMode="numeric" min={0} max={400} placeholder={x.units === "lb" ? "e.g. 150" : "e.g. 140"} value={x.proteinTarget ?? ""}
+        <label className="f grow">Daily protein goal (g)
+          <input type="number" inputMode="numeric" min={0} max={400} placeholder={autoProtein ? `${autoProtein} (from body weight)` : "from body weight"} value={x.proteinTarget ?? ""}
             onChange={e => set({ proteinTarget: e.target.value === "" ? undefined : Math.max(0, Math.round(Number(e.target.value))) })} />
         </label>
+        <label className="f grow">Body weight goal
+          <select value={x.weightGoal || ""} onChange={e => set({ weightGoal: (e.target.value || undefined) as ClientSettings["weightGoal"] })}>
+            <option value="">None</option><option value="lose">Lose</option><option value="gain">Gain</option><option value="maintain">Maintain</option>
+          </select>
+        </label>
       </div>
-      <p className="small mute" style={{ margin: 0 }}>The weekly check-in asks how many days they hit their protein. If weight hasn't moved for 3 weeks you get a flag (not for "Maintain"). A good start: about 0.7–1 g per lb of body weight.</p>
+      <p className="small mute" style={{ margin: 0 }}>Every client gets a daily protein goal and the check-in asks how many days they hit it. Leave it empty to use about 0.8 g per lb of body weight from their latest check-in. Weight goal is only for clients working on their weight: Lose or Gain flags weight that hasn't moved in 3 weeks.</p>
       <label className="switch"><input type="checkbox" checked={!x.mobilityChecksOff} onChange={e => set({ mobilityChecksOff: !e.target.checked })} /> Mobility check every 8 weeks</label>
       <p className="small mute" style={{ margin: 0 }}>Five quick tests (ankles, toe touch, deep squat, sit to stand, arms up the wall). A card on their home screen when it's due; results on their page and yours.</p>
       <label className="switch"><input type="checkbox" checked={x.autoApplyToday} onChange={e => set({ autoApplyToday: e.target.checked })} /> Apply today's check-in changes right away</label>

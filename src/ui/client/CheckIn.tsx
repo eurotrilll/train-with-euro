@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { CheckIn, CheckInAnswers, ClientSettings, Profile } from "../../lib/types";
 import { store } from "../../lib/store";
-import { SCALES, checkinFlags, checkinState } from "../../lib/checkin";
+import { SCALES, checkinFlags, checkinState, proteinGoal } from "../../lib/checkin";
 import { notify } from "../../lib/push";
 import { checkinFollowUp } from "../../lib/actions";
 import { addDays, fmtDate, fromYmd, uid, ymd } from "../../lib/util";
@@ -75,6 +75,7 @@ function CheckinDialog({ me, settings, weekOf, prev, history, workoutsDone, work
   const { data: acts } = useLoad(() => store.listActivities(me.id, from).catch(() => []), [me.id, from]);
   const outside = (acts || []).filter(x => x.date <= weekOf).reduce((n, x) => n + x.minutes, 0);
   const set = (p: Partial<CheckInAnswers>) => setA(x => ({ ...x, ...p }));
+  const goal = proteinGoal(settings, history);
   const answered = SCALES.filter(s => a[s.k] != null).length;
 
   useEffect(() => {
@@ -128,7 +129,7 @@ function CheckinDialog({ me, settings, weekOf, prev, history, workoutsDone, work
           </div>
         ))}
         <div style={{ marginTop: 12 }}>
-          <b>Days you hit your protein</b> <span className="small mute">{settings.proteinTarget ? `${settings.proteinTarget} g a day` : "your daily target"}, out of 7</span>
+          <b>Days you hit your protein</b> <span className="small mute">{goal ? `${goal.grams} g a day` : "your daily goal"}, out of 7</span>
           <Chips label="Days you hit your protein" value={a.proteinDays} onChange={v => set({ proteinDays: v })} options={[0, 1, 2, 3, 4, 5, 6, 7].map(v => ({ v, t: String(v) }))} />
         </div>
         <label className="f" style={{ marginTop: 14 }}>Wins this week <textarea rows={2} value={a.wins || ""} onChange={e => set({ wins: e.target.value })} placeholder="A PR, a habit you kept, anything" /></label>
