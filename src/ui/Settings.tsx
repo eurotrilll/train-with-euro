@@ -4,6 +4,7 @@ import type { Profile } from "../lib/types";
 import { store } from "../lib/store";
 import { isInstalled } from "../lib/push";
 import NotificationSettings from "./NotifyCard";
+import SignInSetup from "./coach/SignInSetup";
 
 /** Settings for coach and clients alike: notifications, account, installing the app. */
 export default function Settings({ me, onSignOut, onRenamed }: { me: Profile; onSignOut: () => void; onRenamed: (p: Profile) => void }) {
@@ -39,6 +40,8 @@ export default function Settings({ me, onSignOut, onRenamed }: { me: Profile; on
           {me.email && <p className="small mute" style={{ margin: 0 }}>Signed in as {me.email}</p>}
           <button className="btn ghost small" style={{ alignSelf: "flex-start" }} onClick={onSignOut}>Sign out</button>
         </section>
+
+        {who === "coach" && <SignInSetup />}
 
         <section className="card flat">
           <h3>App on your phone</h3>

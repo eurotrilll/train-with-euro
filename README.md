@@ -75,6 +75,7 @@ With no Supabase keys it runs in **demo mode**: a sample client, everything save
     3. **Supabase → Authentication → Sign In / Providers → Google**: turn it on, paste the Client ID and secret, Save.
     The same email signs in to the same account either way (your Gmail stays the coach).
 
+    - **Continue with Apple** works the same way (Supabase → Providers → Apple). Apple needs a paid developer account and a secret that expires every 6 months: the coach's **Settings → Sign-in options → Set up** walks through Apple's steps and makes the secret in the browser from the .p8 key file.
 11. **Notifications** (one time):
     1. Run `supabase/migrations/006_push.sql` in the SQL Editor.
     2. In the app as coach, open **Weekly review**: the **Set up notifications** card makes the key pair in your browser. In **Cloudflare → Workers & Pages → train-with-euro → Settings → Variables and Secrets → Add**, add three **Secrets**:
