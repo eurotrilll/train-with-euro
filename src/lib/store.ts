@@ -20,9 +20,9 @@ export interface Store {
   /** The 6-digit code from the same sign-in email (for the home-screen app, where links open in Safari) */
   verifyEmailCode(email: string, code: string): Promise<void>;
   /** Which sign-in providers are switched on in Supabase */
-  authProviders(): Promise<{ google: boolean }>;
-  /** Leaves the page for Google, comes back signed in to `path` */
-  signInWithGoogle(path?: string): Promise<void>;
+  authProviders(): Promise<{ google: boolean; apple: boolean }>;
+  /** Leaves the page for Google or Apple, comes back signed in to `path` */
+  signInWith(provider: "google" | "apple", path?: string): Promise<void>;
   demoSignIn?(role: "coach" | "client"): Promise<void>;
   signOut(): Promise<void>;
   updateProfile(p: Profile): Promise<void>;
@@ -186,8 +186,8 @@ export function demoStore(): Store {
     onAuthChange: cb => { subs.add(cb); return () => subs.delete(cb); },
     sendLoginLink: async () => { throw new Error("Demo mode: use the demo buttons."); },
     verifyEmailCode: async () => { throw new Error("Demo mode: use the demo buttons."); },
-    authProviders: async () => ({ google: false }),
-    signInWithGoogle: async () => { throw new Error("Demo mode: use the demo buttons."); },
+    authProviders: async () => ({ google: false, apple: false }),
+    signInWith: async () => { throw new Error("Demo mode: use the demo buttons."); },
     demoSignIn: async role => { db.me = role === "coach" ? DEMO_COACH.id : DEMO_CLIENT.id; save(); subs.forEach(f => f()); },
     signOut: async () => { db.me = null; save(); subs.forEach(f => f()); },
     updateProfile: async p => { upsert(db.profiles, p); return ok(); },
@@ -373,11 +373,11 @@ export function cloudStore(url: string, key: string): Store {
       try {
         const r = await fetch(`${url}/auth/v1/settings`, { headers: { apikey: key } });
         const j = await r.json();
-        return { google: !!j?.external?.google };
-      } catch { return { google: false }; }
+        return { google: !!j?.external?.google, apple: !!j?.external?.apple };
+      } catch { return { google: false, apple: false }; }
     },
-    signInWithGoogle: async (path = "") => {
-      const { error } = await sb.auth.signInWithOAuth({ provider: "google", options: { redirectTo: window.location.origin + path } });
+    signInWith: async (provider, path = "") => {
+      const { error } = await sb.auth.signInWithOAuth({ provider, options: { redirectTo: window.location.origin + path } });
       if (error) throw new Error(error.message);
     },
     signOut: async () => { await sb.auth.signOut(); },
