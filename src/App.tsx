@@ -11,6 +11,7 @@ import Progress from "./ui/client/Progress";
 import CoachHome from "./ui/coach/CoachHome";
 import ClientDetail from "./ui/coach/ClientDetail";
 import CoachShell from "./ui/coach/CoachShell";
+import Settings from "./ui/Settings";
 
 export default function App() {
   const [me, setMe] = useState<Profile | null | undefined>(undefined);
@@ -51,6 +52,7 @@ export default function App() {
       <CoachShell me={me} onSignOut={signOut}>
         <Routes>
           <Route path="/" element={<CoachHome />} />
+          <Route path="/coach/settings" element={<Settings me={me} onSignOut={signOut} onRenamed={setMe} />} />
           <Route path="/coach/:tab" element={<CoachHome />} />
           <Route path="/client/:id" element={<ClientDetail />} />
           <Route path="*" element={<Navigate to="/" />} />
@@ -62,7 +64,7 @@ export default function App() {
 
   return (
     <>
-      <Top me={me} onSignOut={signOut} />
+      <Top me={me} />
       <main className="wrap">
         {joined && (
           <div className="banner" role="status" style={{ marginTop: 16 }}>
@@ -74,6 +76,7 @@ export default function App() {
           <Route path="/" element={<ClientHome key={joined ?? "home"} me={me} />} />
           <Route path="/w/:id" element={<WorkoutPage me={me} />} />
           <Route path="/progress" element={<Progress me={me} />} />
+          <Route path="/settings" element={<Settings me={me} onSignOut={signOut} onRenamed={setMe} />} />
           <Route path="/join" element={<Navigate to="/" />} />
           <Route path="*" element={<Navigate to="/" />} />
         </Routes>

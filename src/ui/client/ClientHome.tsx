@@ -6,7 +6,6 @@ import { fmtDate, programPos, workoutDate } from "../../lib/util";
 import { Empty, Err, Loading, useLoad } from "../common";
 import ActivityCard from "./Activities";
 import WeeklyCheckin from "./CheckIn";
-import NotifyCard from "../NotifyCard";
 
 export default function ClientHome({ me }: { me: Profile }) {
   const { data, error } = useLoad(async () => {
@@ -100,7 +99,6 @@ export default function ClientHome({ me }: { me: Profile }) {
       </div>
 
       <ActivityCard me={me} settings={data.settings} />
-      <NotifyCard who="client" />
 
       <Link to="/progress" className="btn ghost block" style={{ marginTop: 24 }}>My progress</Link>
     </div>
