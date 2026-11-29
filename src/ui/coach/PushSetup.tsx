@@ -28,8 +28,8 @@ export default function PushSetup() {
     </div>
   );
   return (
-    <div className="card flat notify">
-      <div className="row"><span className="bell" aria-hidden="true">🔔</span><b className="grow">Set up notifications (one time)</b></div>
+    <div className="pushsetup">
+      <b>Set up notifications (one time)</b>
       <ol className="small" style={{ margin: "8px 0 0", paddingLeft: 18 }}>
         <li>In Supabase → SQL Editor, run <code>supabase/migrations/006_push.sql</code>.</li>
         <li>Tap <b>Make keys</b> below. They're made in this browser; nobody else sees them.</li>
@@ -45,7 +45,7 @@ export default function PushSetup() {
             <code style={{ fontWeight: 700 }}>SUPABASE_SERVICE_ROLE_KEY</code>
             <div className="small mute">Copy it from Supabase → Project Settings → API keys → <b>service_role</b> (secret). It stays on the server.</div>
           </div>
-          <p className="small" style={{ margin: "10px 0 0" }}><b>Keep the private key secret.</b> Paste it only into Cloudflare. If you lose it, make new keys here; everyone then turns notifications on again. After saving, reload this page: this card turns into "Get notified".</p>
+          <p className="small" style={{ margin: "10px 0 0" }}><b>Keep the private key secret.</b> Paste it only into Cloudflare. If you lose it, make new keys here; everyone then turns notifications on again. After saving, reload this page and turn notifications on for your phone here.</p>
         </>
       )}
     </div>

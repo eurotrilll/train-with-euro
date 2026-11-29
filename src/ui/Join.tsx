@@ -44,7 +44,7 @@ export default function Join() {
         ) : (
           <>
             <h1 className="center" style={{ fontSize: 30 }}>{data.name ? `Hi ${data.name.split(" ")[0]}` : "You're invited"}</h1>
-            <p className="center" style={{ color: "#bdb9b1", marginTop: 4 }}>Euro invited you to Train With Euro. Join RangeGang.</p>
+            <p className="center" style={{ color: "#bdb9b1", marginTop: 4 }}>Euro invited you to Train With Euro. Join Range Gang.</p>
             <div style={{ marginTop: 20 }}>
               {store.mode === "demo" ? (
                 <form onSubmit={go} className="stack">

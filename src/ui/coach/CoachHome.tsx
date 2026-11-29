@@ -10,7 +10,6 @@ import Programs from "./Programs";
 import Invites from "./Invites";
 import CheckIns from "./CheckIns";
 import WeeklyReview from "./WeeklyReview";
-import NotifyCard from "../NotifyCard";
 import { refreshCounts } from "./CoachShell";
 import { notify } from "../../lib/push";
 import { adherence, type Adherence } from "../../lib/adherence";
@@ -54,7 +53,7 @@ export default function CoachHome() {
       {tab === "library" && <Library />}
       {tab === "programs" && <Programs clients={data.clients} />}
       {tab === "checkins" && <CheckIns clients={data.clients} />}
-      {tab === "review" && <><NotifyCard who="coach" /><div style={{ height: 12 }} /><WeeklyReview clients={data.clients} /></>}
+      {tab === "review" && <WeeklyReview clients={data.clients} />}
     </div>
   );
 }
