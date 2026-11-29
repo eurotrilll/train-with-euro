@@ -107,6 +107,20 @@ describe("loadCall", () => {
     ], S);
     expect(c).toMatchObject({ decision: "up", used: 12.5, next: 15 });
   });
+  it("counts a failed left + right on the same set as one failed set", () => {
+    const r1 = rx({ sets: 3, reps: "8", rpe: 8, eachSide: true });
+    const one = loadCall(r1, [
+      { side: "L", weight: 20, reps: 6, failed: true }, { side: "R", weight: 20, reps: 6, failed: true },
+      { side: "L", weight: 20, reps: 8, rpe: 8 }, { side: "R", weight: 20, reps: 8, rpe: 8 },
+    ], S);
+    expect(one.decision).not.toBe("down");
+    const two = loadCall(r1, [
+      { side: "L", weight: 20, reps: 6, failed: true }, { side: "R", weight: 20, reps: 8 },
+      { side: "L", weight: 20, reps: 5, failed: true }, { side: "R", weight: 20, reps: 8 },
+    ], S);
+    expect(two.decision).toBe("down"); // the left side failed twice
+  });
+
   it("never touches locked lifts", () => {
     expect(loadCall({ ...r, locked: true }, [{ weight: 20, reps: 10, rpe: 6 }], S).decision).toBe("none");
   });
