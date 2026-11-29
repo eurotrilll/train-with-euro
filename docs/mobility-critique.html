@@ -1,0 +1,280 @@
+<title>Range Over Ego Mobility Notes</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@700;800;900&family=Inter:wght@400;600;700&display=swap">
+<style>
+/* Layout: one narrow reading column, black rule-boxed sections like the app; tables scroll on their own. */
+:root {
+  --paper: #f3f1ec;
+  --card: #ffffff;
+  --ink: #0b0b0b;
+  --mute: #6b6862;
+  --soft: #e3ded4;
+  --flag: #b3261e;
+  --good: #1f6b3a;
+  --head: "Archivo", "Arial Narrow", system-ui, sans-serif;
+  --body: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --paper: #121211; --card: #1b1a18; --ink: #f3f1ec; --mute: #a8a39a; --soft: #34312c;
+    --flag: #f08a80; --good: #7fc79a; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --paper: #121211; --card: #1b1a18; --ink: #f3f1ec; --mute: #a8a39a; --soft: #34312c;
+  --flag: #f08a80; --good: #7fc79a; color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body { background: var(--paper); color: var(--ink); font: 16px/1.55 var(--body); }
+.wrap {
+  max-width: 760px; margin: 0 auto;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 28px 80px;
+  display: grid; gap: 28px;
+}
+h1, h2, h3 { font-family: var(--head); line-height: 1.05; margin: 0; text-wrap: balance; }
+h1 { font-size: clamp(32px, 7vw, 48px); font-weight: 900; text-transform: uppercase; letter-spacing: -.01em; }
+h2 { font-size: 22px; font-weight: 800; text-transform: uppercase; }
+h3 { font-size: 17px; font-weight: 800; }
+p { margin: 0; max-width: 65ch; }
+.eyebrow { font: 700 12px/1.2 var(--head); letter-spacing: .14em; text-transform: uppercase; color: var(--mute); }
+.mute { color: var(--mute); }
+.hero { display: grid; gap: 12px; }
+.hero p { font-size: 17px; }
+nav { display: flex; flex-wrap: wrap; gap: 8px; }
+nav a { font: 700 12px/1 var(--head); letter-spacing: .08em; text-transform: uppercase; text-decoration: none; color: var(--ink);
+  border: 1.5px solid var(--ink); border-radius: 999px; padding: 8px 12px; }
+nav a:hover, nav a:focus-visible { background: var(--ink); color: var(--paper); outline: none; }
+section { display: grid; gap: 14px; }
+.box { background: var(--card); border: 2px solid var(--ink); border-radius: 14px; padding: 18px; display: grid; gap: 12px; }
+.box.quiet { border: 1px solid var(--soft); }
+ul { margin: 0; padding-left: 20px; display: grid; gap: 6px; }
+li { max-width: 65ch; }
+.scroll { overflow-x: auto; border: 1px solid var(--soft); border-radius: 12px; background: var(--card); }
+table { border-collapse: collapse; width: 100%; min-width: 600px; font-size: 14.5px; }
+th, td { text-align: left; vertical-align: top; padding: 11px 14px; border-bottom: 1px solid var(--soft); }
+tr:last-child td { border-bottom: 0; }
+th { font: 800 11.5px/1.2 var(--head); letter-spacing: .1em; text-transform: uppercase; color: var(--mute); background: var(--paper); }
+td:first-child { font-weight: 700; width: 26%; }
+.tier { display: inline-block; font: 800 10.5px/1 var(--head); letter-spacing: .1em; text-transform: uppercase;
+  padding: 4px 7px; border-radius: 6px; border: 1.5px solid currentColor; margin-right: 4px; vertical-align: 1px; }
+.tier.entry { color: var(--good); }
+.tier.active { color: var(--ink); }
+.flag { color: var(--flag); font-weight: 700; }
+.keep { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); }
+.keep div { border-left: 3px solid var(--good); padding-left: 12px; }
+.crawls { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
+.crawls .box { align-content: start; }
+.ladder { list-style: none; padding: 0; display: grid; gap: 0; counter-reset: step; }
+.ladder li { counter-increment: step; display: grid; grid-template-columns: 26px 1fr; gap: 8px; padding: 7px 0; border-top: 1px dashed var(--soft); font-size: 14.5px; }
+.ladder li::before { content: counter(step); font: 800 12px/22px var(--head); text-align: center; width: 22px; height: 22px; border-radius: 50%; border: 1.5px solid var(--ink); }
+.where { font-size: 13.5px; color: var(--mute); }
+.ideas { display: grid; gap: 12px; }
+.idea { display: grid; grid-template-columns: auto 1fr; gap: 14px; align-items: start; }
+.idea .n { font: 900 28px/1 var(--head); min-width: 30px; }
+.idea > div { display: grid; gap: 4px; min-width: 0; }
+.q { display: grid; gap: 8px; }
+.q label { font-weight: 600; }
+.q label span { font-family: var(--head); font-weight: 800; margin-right: 6px; }
+textarea { width: 100%; min-height: 64px; resize: vertical; font: 15px/1.45 var(--body); color: var(--ink); background: var(--paper);
+  border: 1.5px solid var(--soft); border-radius: 10px; padding: 10px 12px; }
+textarea:focus-visible { outline: none; border-color: var(--ink); }
+.actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+button { font: 800 13px/1 var(--head); letter-spacing: .08em; text-transform: uppercase; cursor: pointer;
+  min-height: 44px; padding: 0 18px; border-radius: 999px; border: 2px solid var(--ink); background: var(--ink); color: var(--paper); }
+button.ghost { background: transparent; color: var(--ink); }
+button:focus-visible { outline: 3px solid var(--mute); outline-offset: 2px; }
+#copied { font-size: 14px; color: var(--good); }
+#fallback { width: 100%; min-height: 140px; }
+footer { font-size: 13px; color: var(--mute); border-top: 1px solid var(--soft); padding-top: 14px; }
+@media (prefers-reduced-motion: no-preference) { nav a { transition: background .15s, color .15s; } }
+</style>
+
+<div class="wrap">
+  <header class="hero">
+    <div class="eyebrow">Train With Euro · coach notes</div>
+    <h1>Range over ego: mobility notes</h1>
+    <p>A biomechanical read of Strength Side's free strength and mobility plan: what to keep, what to fix, and how to build a version that hits the same joints but is clearly yours. Each fix comes as two tiers, <span class="tier entry">Entry</span> for the near-sedentary half of the roster and <span class="tier active">Active</span> for the athletes.</p>
+    <nav aria-label="Sections">
+      <a href="#keep">What works</a>
+      <a href="#strength">Strength days</a>
+      <a href="#mobility">Mobility days</a>
+      <a href="#crawls">Crawls</a>
+      <a href="#yours">Make it yours</a>
+      <a href="#questions">Questions</a>
+    </nav>
+  </header>
+
+  <section id="keep">
+    <h2>What works</h2>
+    <div class="keep">
+      <div><h3>Smart pairing</h3><p class="mute">Push with squat, pull with hinge, as supersets. Efficient and balanced.</p></div>
+      <div><h3>Volume vs intensity days</h3><p class="mute">Alternating the two days, 2 to 4 sessions a week, is a sound frame.</p></div>
+      <div><h3>Self-regulation</h3><p class="mute">"If in doubt, pick the easier version; a steady breath means the right level." Keep this.</p></div>
+      <div><h3>Mixed methods</h3><p class="mute">Passive holds, end-range reps and isometrics, with shoulders and hips every day.</p></div>
+    </div>
+  </section>
+
+  <section id="strength">
+    <h2>Strength days</h2>
+    <div class="scroll">
+      <table>
+        <thead><tr><th>Issue</th><th>Why it matters</th><th>Fix</th></tr></thead>
+        <tbody>
+          <tr><td>"Intensity" day with bodyweight</td><td>5–8 bodyweight toe squats aren't intense for anyone fit. Intensity needs load, slower tempo, more range or one leg at a time.</td><td>Ladder each move: goblet → rear-foot-elevated split squat → slower tempo or a pause at the bottom.</td></tr>
+          <tr><td>No lunge or single-leg squat</td><td>Only a two-leg squat and a single-leg RDL. Side-to-side imbalances and runners' needs go unaddressed.</td><td>Add a split squat or step-up on Day 1.</td></tr>
+          <tr><td>Dips at 5–8 reps</td><td><span class="flag">Heavy load at the end of shoulder extension.</span> Hard on the front of the shoulder for sedentary clients or a cranky shoulder. Bench dips are worse.</td><td><span class="tier entry">Entry</span>support hold → assisted dip. Or swap for close-grip or deficit push-ups.</td></tr>
+          <tr><td>Pull-ups at 5–8</td><td>Most of the sedentary half can't do one.</td><td>Inverted row → band-assisted → 3–5 s negatives → full pull-up.</td></tr>
+          <tr><td>Missing pieces</td><td>No overhead push, no front-of-core anti-extension, no carries, no calves or tibialis.</td><td>Pike push-up on Day 2. Dead bug or a suitcase carry. Tibialis raises (knee-over-toe work).</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section id="mobility">
+    <h2>Mobility days</h2>
+    <div class="scroll">
+      <table>
+        <thead><tr><th>Exercise</th><th>Concern</th><th>Better</th></tr></thead>
+        <tbody>
+          <tr><td>Hang 30–60 s</td><td>Many sedentary clients can't hold 30 s, and it trains shoulder flexion only, no rotation.</td><td><span class="tier entry">Entry</span>feet-supported hang<br><span class="tier active">Active</span>active hang with scap pulls. Add slow shoulder circles.</td></tr>
+          <tr><td>Jefferson curl, held 30–60 s</td><td><span class="flag">Holding loaded spinal flexion at end range</span> is a questionable dose for deconditioned backs or a disc history. It should be slow reps, bodyweight first.</td><td><span class="tier entry">Entry</span>Spinal Waves or a seated good morning<br><span class="tier active">Active</span>slow reps with a light weight</td></tr>
+          <tr><td>Couch stretch, both days, passive</td><td>Plenty of length, no strength in that range.</td><td>Add lift-offs: squeeze the glute and lift the back knee 2 s. Strength at end range.</td></tr>
+          <tr><td>Elevated pigeon hinge</td><td>Knee torque if the shin isn't supported.</td><td><span class="tier entry">Entry</span>figure-4 on a chair, foot flexed. Or Shinbox to Hip Extension.</td></tr>
+          <tr><td>Crab stretch, 10 reps</td><td>Wrists and the front of the shoulder at end range.</td><td><span class="tier entry">Entry</span>seated, hands behind, small hip lifts.</td></tr>
+          <tr><td>Gaps</td><td>No ankle dorsiflexion work, almost no thoracic rotation, the long inner-thigh muscles skipped, hip internal rotation only on Day B.</td><td>Knee-over-toe ankle rocks, open book or thread the needle, Russian baby maker or Cossack rocks.</td></tr>
+          <tr><td>No progression rule</td><td>"30–60 s" with no next step.</td><td>Progress by active control (end-range lift-offs) or load, not just longer holds.</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section id="crawls">
+    <h2>A crawl in every mobility day</h2>
+    <p>A crawl covers what the plan lacks entirely: opposite arm and leg coordination, shoulder stability on the ground, anti-rotation core, and getting down to the floor and back up. That last one matters most for the sedentary half. Place it first, 2 × 20–30 s: it warms everything up and shows who's moving well that day.</p>
+    <div class="crawls">
+      <div class="box">
+        <div class="eyebrow">Everyone · opener</div>
+        <h3>Bear crawl</h3>
+        <ol class="ladder">
+          <li>Knee-hover hold, 3 × 10 s</li>
+          <li>Hover with shoulder taps</li>
+          <li>Bear crawl forward and back</li>
+          <li>Lateral bear crawl</li>
+        </ol>
+      </div>
+      <div class="box">
+        <div class="eyebrow">Mobility A · squat and hip flexion</div>
+        <h3>Ape crawl</h3>
+        <p class="where">Stays in a deep squat moving sideways, so it loads the squat and inner thighs that day trains.</p>
+        <ol class="ladder">
+          <li>Squat-to-stand rocks</li>
+          <li>Ape crawl, hands on a bench</li>
+          <li>Full ape crawl</li>
+        </ol>
+      </div>
+      <div class="box">
+        <div class="eyebrow">Mobility B · hinge and rotation</div>
+        <h3>Crab walk</h3>
+        <p class="where">Hip extension plus shoulder extension, the same ranges that day stretches.</p>
+        <ol class="ladder">
+          <li>Table-top hold</li>
+          <li>Crab hold with hip lifts</li>
+          <li>Crab walk</li>
+        </ol>
+      </div>
+    </div>
+  </section>
+
+  <section id="yours">
+    <h2>Make it yours, same targets</h2>
+    <div class="ideas">
+      <div class="idea"><div class="n">1</div><div><h3>Stretch, then own it</h3><p class="mute">Every passive position is followed by an active end-range contraction: a lift-off, a hover, an isometric. Strength Side is mostly passive. This is range over ego, literally.</p></div></div>
+      <div class="idea"><div class="n">2</div><div><h3>Floor to standing</h3><p class="mute">Start lying down, crawl, finish standing. It trains getting up off the floor, a big deal for sedentary clients, and matches the block names already in your programs.</p></div></div>
+      <div class="idea"><div class="n">3</div><div><h3>Dose by breath, not by clock</h3><p class="mute">"5 slow breaths" for Entry, "8 breaths + lift-offs" for Active. It fits the somatic style and removes timer anxiety.</p></div></div>
+      <div class="idea"><div class="n">4</div><div><h3>Signature swaps</h3><p class="mute">Same joint, same direction, your movement.</p></div></div>
+    </div>
+    <div class="scroll">
+      <table>
+        <thead><tr><th>Their move</th><th>Your move</th><th>Shared target</th></tr></thead>
+        <tbody>
+          <tr><td>Deep squat hold</td><td>Russian baby maker</td><td>Deep hip flexion, adductors, ankles</td></tr>
+          <tr><td>Jefferson curl</td><td>Spinal Waves, slow, then lightly loaded</td><td>Segmental spinal flexion</td></tr>
+          <tr><td>Wall butterfly</td><td>Butterfly Openers</td><td>Hip external rotation, short adductors</td></tr>
+          <tr><td>Elevated pigeon hinge</td><td>Shinbox to Hip Extension</td><td>Hip rotation both ways, glutes</td></tr>
+          <tr><td>Butcher block</td><td>Bench lat stretch or puppy pose</td><td>Shoulder flexion, lats, T-spine</td></tr>
+          <tr><td>Straight-leg hinge</td><td>Single-leg pike stretch</td><td>Hamstrings, hinge pattern</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="idea"><div class="n">5</div><div><h3>Your names for the blocks</h3><p class="mute">"Hang &amp; Breathe", "Open the Front", "Rotate &amp; Own It". Your own language is part of what makes it yours.</p></div></div>
+  </section>
+
+  <section id="questions">
+    <h2>Questions for your coach brain</h2>
+    <p class="mute">Answer the ones that spark something. Notes stay in this browser only. When you're done, copy them and paste them into the chat.</p>
+    <div class="box quiet" id="qs"></div>
+    <div class="actions">
+      <button type="button" id="copy">Copy my answers</button>
+      <button type="button" class="ghost" id="clear">Clear</button>
+      <span id="copied" role="status"></span>
+    </div>
+    <textarea id="fallback" hidden readonly aria-label="Your answers, select and copy"></textarea>
+  </section>
+
+  <footer>Written for Euro's coaching playbook. A coaching opinion based on common biomechanics, not medical advice: anyone with pain or a known injury gets screened first.</footer>
+</div>
+
+<script>
+const QUESTIONS = [
+  "Mobility goals: for your sedentary half vs your athletic half, what's the one thing mobility must do for each?",
+  "Screening: if you could use only 3 tests (sit-and-rise, deep squat, toe touch, wall shoulder flexion, split gap), which ones and why?",
+  "Passive vs active: where do you stand? What do you say to someone who \"just wants to stretch\"?",
+  "Progression: how do you decide someone moves up a level? Reps, breath, pain-free, how it looks on video?",
+  "Loaded spinal flexion: do you program Jefferson curls? For whom never?",
+  "Somatic: what does it mean in your coaching, and how do you cue it?",
+  "Your voice: which words or phrases do you always use, and which will you never say?",
+  "First session: what should a client feel after session one that makes them come back?",
+  "Drop-off: where do clients usually fall off, and what's your move when they do?"
+];
+const KEY = "roe-mobility-answers";
+const load = () => { try { return JSON.parse(localStorage.getItem(KEY) || "{}"); } catch { return {}; } };
+const save = (v) => { try { localStorage.setItem(KEY, JSON.stringify(v)); } catch {} };
+let answers = load();
+const box = document.getElementById("qs");
+QUESTIONS.forEach((q, i) => {
+  const wrap = document.createElement("div");
+  wrap.className = "q";
+  const id = "q" + (i + 1);
+  const label = document.createElement("label");
+  label.htmlFor = id;
+  const n = document.createElement("span"); n.textContent = (i + 1) + ".";
+  label.append(n, document.createTextNode(q));
+  const ta = document.createElement("textarea");
+  ta.id = id; ta.value = answers[id] || "";
+  ta.addEventListener("input", () => { answers[id] = ta.value; save(answers); });
+  wrap.append(label, ta);
+  box.append(wrap);
+});
+const status = document.getElementById("copied");
+const fallback = document.getElementById("fallback");
+const text = () => QUESTIONS.map((q, i) => {
+  const a = (answers["q" + (i + 1)] || "").trim();
+  return a ? `${i + 1}. ${q}\n${a}` : null;
+}).filter(Boolean).join("\n\n");
+document.getElementById("copy").addEventListener("click", () => {
+  const t = text();
+  if (!t) { status.textContent = "Write an answer first."; return; }
+  const showFallback = () => { fallback.hidden = false; fallback.value = t; fallback.focus(); fallback.select(); status.textContent = "Select the text below and copy it."; };
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(t).then(() => { status.textContent = "Copied. Paste it into the chat."; }, showFallback);
+  } else showFallback();
+});
+document.getElementById("clear").addEventListener("click", () => {
+  answers = {}; save(answers);
+  box.querySelectorAll("textarea").forEach(t => t.value = "");
+  fallback.hidden = true; status.textContent = "Cleared.";
+});
+</script>
