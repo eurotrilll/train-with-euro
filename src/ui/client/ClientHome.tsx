@@ -7,6 +7,7 @@ import { Err, Loading, useLoad } from "../common";
 import ActivityCard from "./Activities";
 import NotifyPrompt from "./NotifyPrompt";
 import IntakeCard from "./IntakeCard";
+import { WarmupCard } from "./DailyWarmup";
 import WeeklyCheckin from "./CheckIn";
 
 export default function ClientHome({ me }: { me: Profile }) {
@@ -25,6 +26,7 @@ export default function ClientHome({ me }: { me: Profile }) {
     <>
       <div className="hero"><h1>Hi {me.name.split(" ")[0]}</h1></div>
       <IntakeCard me={me} />
+      <WarmupCard />
       <ActivityCard me={me} settings={data.settings} />
     </>
   );
@@ -106,6 +108,7 @@ export default function ClientHome({ me }: { me: Profile }) {
         })}
       </div>
 
+      <WarmupCard />
       <ActivityCard me={me} settings={data.settings} />
       <NotifyPrompt me={me} />
 

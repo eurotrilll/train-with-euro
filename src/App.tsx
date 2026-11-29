@@ -12,6 +12,7 @@ import CoachHome from "./ui/coach/CoachHome";
 import ClientDetail from "./ui/coach/ClientDetail";
 import CoachShell from "./ui/coach/CoachShell";
 import Settings from "./ui/Settings";
+import DailyWarmup from "./ui/client/DailyWarmup";
 
 export default function App() {
   const [me, setMe] = useState<Profile | null | undefined>(undefined);
@@ -77,6 +78,7 @@ export default function App() {
           <Route path="/w/:id" element={<WorkoutPage me={me} />} />
           <Route path="/progress" element={<Progress me={me} />} />
           <Route path="/settings" element={<Settings me={me} onSignOut={signOut} onRenamed={setMe} />} />
+          <Route path="/warmup" element={<DailyWarmup me={me} />} />
           <Route path="/join" element={<Navigate to="/" />} />
           <Route path="*" element={<Navigate to="/" />} />
         </Routes>

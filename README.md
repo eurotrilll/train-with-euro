@@ -6,6 +6,7 @@ Euro's coaching app: adaptive programs, set-by-set logging, form checks, and a c
 
 | When | What the client does | What the app does |
 |---|---|---|
+| Every day | **Morning warm-up**: Euro's 10-move somatic routine (5 min), guided by his own video (each move loops its slice), with his cue, a timer that moves on by itself, and an easier version of every move; a streak, and "Do the 5-min warm-up first" before workouts | A line in the change log each time; edit moves, cues and timings in `src/lib/warmup.ts`, the video is `public/warmup/morning.mp4` |
 | Opening a workout | Sees the overview first: blocks (A, B, C), each move with its video thumbnail and prescription at a glance, ⓘ for the how-to, expand for every set, equipment needed, total exercises and sets. **Start workout** | Coach sees the same screen in a phone preview (client page and Programs → Preview), with a kg/lb switch |
 | Before a session | 30-second check-in: sleep, energy, soreness, time, gym/hotel/home | Builds today's version: lighter on a low day, shorter when time is short, travel swaps away from the gym, pain swaps |
 | Every set | Logs weight, reps, RPE; ✓ or ✗ | A failed set opens a drop set; the weaker side sets the weight on single-arm and single-leg moves |

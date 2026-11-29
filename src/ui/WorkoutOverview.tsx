@@ -18,9 +18,9 @@ function Thumb({ ex }: { ex?: Exercise; name: string }) {
  * the prescription at a glance, ⓘ for the how-to, expand for every set, and a Start button.
  * Used by the client before training and by the coach's phone preview.
  */
-export default function WorkoutOverview({ title, minutes, blocks, units, lib, eyebrow, note, onStart, startLabel = "Start workout", onBack }: {
+export default function WorkoutOverview({ title, minutes, blocks, units, lib, eyebrow, note, onStart, startLabel = "Start workout", onBack, warmupLink }: {
   title: string; minutes?: number; blocks: Block[]; units: string; lib: Map<string, Exercise>;
-  eyebrow?: string; note?: string; onStart?: () => void; startLabel?: string; onBack?: () => void;
+  eyebrow?: string; note?: string; onStart?: () => void; startLabel?: string; onBack?: () => void; warmupLink?: () => void;
 }) {
   const [info, setInfo] = useState<string | null>(null);
   const [open, setOpen] = useState<Set<string>>(new Set());
@@ -42,6 +42,7 @@ export default function WorkoutOverview({ title, minutes, blocks, units, lib, ey
         {equip && <span className="ovequip" title="Equipment">⚒ {equip}</span>}
       </div>
       {note && <p className="ovnote">{note}</p>}
+      {warmupLink && <a href="/warmup" className="ovwarm" onClick={e => { e.preventDefault(); warmupLink(); }}>Do the 5-min morning warm-up first ›</a>}
       {blocks.map((b, bi) => (
         <section key={bi} className="ovblock">
           <h3><span className="ovletter">{blockLetter(bi)}</span>{b.title || `Block ${blockLetter(bi)}`}{b.superset && <span className="ovtag">Superset</span>}</h3>

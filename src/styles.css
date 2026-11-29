@@ -353,3 +353,23 @@ input[type="search"] { width: 100%; }
 .nprompt .nlater { display: block; margin: 14px auto 4px; font-size: 15px; }
 .card.intake { border-width: 2px; }
 .card.intake .btn.ghost { text-decoration: none; }
+/* daily warm-up */
+.wu-card { margin-top: 12px; gap: 12px; text-decoration: none; }
+.wu-card img { width: 56px; height: 72px; object-fit: cover; border-radius: 10px; flex: none; }
+.wu-poster { display: block; width: 100%; max-height: 320px; object-fit: cover; object-position: center 30%; border-radius: 16px; }
+.wu-list { margin: 14px 0 0; padding-left: 22px; font-size: 15px; }
+.wu-list li + li { margin-top: 6px; }
+.wu { padding-top: 10px; }
+.wu-top { display: flex; justify-content: space-between; align-items: center; }
+.wu-video { position: relative; margin-top: 8px; border-radius: 18px; overflow: hidden; background: #000; }
+.wu-video video { display: block; width: 100%; max-height: 52vh; object-fit: cover; object-position: center 35%; }
+.wu-bar { position: absolute; left: 0; right: 0; bottom: 0; height: 6px; background: #ffffff33; }
+.wu-bar span { display: block; height: 100%; background: #fff; transition: width 1s linear; }
+.wu-info { margin-top: 12px; }
+.wu-info h2 { font-size: 26px; }
+.wu-cue { font-family: Georgia, "Times New Roman", serif; font-style: italic; font-size: 18px; color: var(--mute); margin-top: 2px; }
+.wu-clock { text-align: center; font: 900 64px/1 var(--head); font-variant-numeric: tabular-nums; margin: 10px 0; }
+.wu-controls { flex-wrap: nowrap; }
+.wu-done { padding-top: 24px; }
+@media (prefers-reduced-motion: reduce) { .wu-bar span { transition: none; } }
+.ovwarm { display: block; margin-top: 12px; padding: 12px 14px; border-radius: 12px; border: 1px solid #ffffff2e; color: #fff; text-decoration: none; font-weight: 600; font-size: 14px; }
