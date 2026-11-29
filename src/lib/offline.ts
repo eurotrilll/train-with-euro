@@ -5,7 +5,7 @@
    - Reads remember their last good answer, so the app still opens and shows today's workout offline.
    Real server errors (not "no signal") still surface, so nothing fails silently. */
 import type { Store } from "./store";
-import type { Session } from "./types";
+import type { MobilityCheck, Session } from "./types";
 
 const OUTBOX = "twe-outbox-v1";
 const CACHE = "twe-cache-v1";
@@ -13,7 +13,7 @@ const CACHE = "twe-cache-v1";
 export interface SyncState { pending: number; online: boolean; syncing: boolean; lastError?: string }
 
 type Op = { id: string; method: QueuedMethod; args: unknown[]; at: number; tries: number };
-type QueuedMethod = "saveSession" | "addLog" | "addSuggestions" | "saveActivity" | "addCheckin";
+type QueuedMethod = "saveSession" | "addLog" | "addSuggestions" | "saveActivity" | "addCheckin" | "addMobilityCheck";
 
 /** Did this fail because there's no connection (vs. the server saying no)? */
 export function isNetworkError(e: unknown): boolean {
@@ -131,6 +131,12 @@ export function withOffline(inner: Store, opts: { flushEveryMs?: number; slowRea
     listExercises: cached("listExercises", () => inner.listExercises()),
     listActivities: cached("listActivities", (id: string, since?: string) => inner.listActivities(id, since)),
     listCheckins: cached("listCheckins", (f?: Parameters<Store["listCheckins"]>[0]) => inner.listCheckins(f)),
+    listMobilityChecks: async (id: string) => {
+      // a check saved offline shows straight away
+      const waiting = outbox.filter(o => o.method === "addMobilityCheck").map(o => o.args[0] as MobilityCheck).filter(m => m.clientId === id);
+      const live = await cached("listMobilityChecks", (x: string) => inner.listMobilityChecks(x))(id);
+      return [...waiting.filter(w => !live.some(l => l.id === w.id)), ...live];
+    },
     listSessions: async (id: string) => overlay(await cached("listSessions", (x: string) => inner.listSessions(x))(id), id),
     getSession: async (cid: string, wid: string) => {
       const mine = pendingSessions().find(p => p.clientId === cid && p.workoutId === wid);
@@ -142,6 +148,7 @@ export function withOffline(inner: Store, opts: { flushEveryMs?: number; slowRea
     addSuggestions: queued("addSuggestions") as Store["addSuggestions"],
     saveActivity: queued("saveActivity") as Store["saveActivity"],
     addCheckin: queued("addCheckin") as Store["addCheckin"],
+    addMobilityCheck: queued("addMobilityCheck") as Store["addMobilityCheck"],
     signOut: async () => { await sync().catch(() => undefined); cache = {}; ls.set(CACHE, {}); return inner.signOut(); },
   };
   return Object.assign(s, { sync, syncState: state, onSync: (cb: (st: SyncState) => void) => { subs.add(cb); return () => { subs.delete(cb); }; } });

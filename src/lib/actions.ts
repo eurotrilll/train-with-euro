@@ -3,6 +3,7 @@ import { applyPatch, cardioSuggestions, recoverySuggestion, describePatch, loadC
 import type { CheckIn, Patch, Readiness, Session, Suggestion, Workout } from "./types";
 import { store } from "./store";
 import { addDays, fromYmd, uid, workoutDate, ymd } from "./util";
+import { levelSuggestions } from "./mobility";
 
 /** Start (or reopen) today's session for a workout, applying the readiness check. */
 export async function startSession(clientId: string, w: Workout, r: Readiness | undefined): Promise<Session> {
@@ -53,9 +54,13 @@ export async function finishSession(session: Session, w: Workout): Promise<{ sug
   const sugs = suggestionsFromSession(session, w, all, settings);
   // a lift that already moves up or down next week isn't also deloaded
   const moving = new Set(session.blocks.flatMap(b => b.items)
-    .filter(rx => ["up", "down"].includes(loadCall(rx, session.logs[rx.id], settings).decision)).map(rx => rx.id));
+    .filter(rx => ["up", "down"].includes(loadCall(rx, session.logs[rx.id], settings, session.range?.[rx.id]).decision)).map(rx => rx.id));
   sugs.push(...stallSuggestions(session, w, all, history, settings, moving));
   sugs.push(...cardioSuggestions(session, w, all));
+  // mobility: skip a level change the coach hasn't answered yet
+  const waiting = new Set((await store.listSuggestions({ clientId: session.clientId, status: "pending" }).catch(() => [] as Suggestion[]))
+    .filter(x => x.kind === "level").map(x => x.summary));
+  sugs.push(...levelSuggestions(session, w, all, history).filter(x => !waiting.has(x.summary)));
   await store.addSuggestions(sugs);
   const prs = sessionPRs(session, history.filter(h => h.done), all);
   await store.addLog({

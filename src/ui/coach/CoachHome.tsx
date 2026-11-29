@@ -13,6 +13,8 @@ import WeeklyReview from "./WeeklyReview";
 import { refreshCounts } from "./CoachShell";
 import { notify } from "../../lib/push";
 import { adherence, type Adherence } from "../../lib/adherence";
+import { balanceFor } from "../../lib/balance";
+import { BalanceTag } from "./Balance";
 
 const TABS = [
   { k: "approvals", t: "Approvals" },
@@ -76,7 +78,7 @@ function Approvals({ pending, clients, onChange }: { pending: Suggestion[]; clie
   );
 }
 
-const KIND: Record<Suggestion["kind"], string> = { load: "Weights", volume: "Sets", swap: "Swap", today: "Today", deload: "Deload", run: "Runs", recovery: "Recovery" };
+const KIND: Record<Suggestion["kind"], string> = { load: "Weights", volume: "Sets", swap: "Swap", today: "Today", deload: "Deload", run: "Runs", recovery: "Recovery", level: "Mobility" };
 
 function SuggestionCard({ s, who, workouts, onDone }: { s: Suggestion; who: string; workouts: Map<string, Workout>; onDone: () => void }) {
   const [patches, setPatches] = useState<Patch[]>(s.patches);
@@ -130,7 +132,7 @@ function Clients({ clients }: { clients: Profile[] }) {
         store.listPrograms(c.id), store.listWorkouts(c.id), store.listSessions(c.id), store.getSettings(c.id),
       ]);
       const program = programs[programs.length - 1];
-      return { c, program, tags: settings.tags || [], matched: !!settings.intakeMatched, a: adherence(program, workouts, sessions) };
+      return { c, program, tags: settings.tags || [], matched: !!settings.intakeMatched, a: adherence(program, workouts, sessions), bal: balanceFor(program, workouts) };
     }));
     const rank = { off: 0, watch: 1, ok: 2 } as const;
     return rows.sort((x, y) => rank[x.a.flag] - rank[y.a.flag] || x.c.name.localeCompare(y.c.name));
@@ -157,9 +159,9 @@ function Clients({ clients }: { clients: Profile[] }) {
 
       {/* computer: table */}
       <table className="members">
-        <thead><tr><th>Name</th><th>Tags</th><th>Today</th><th>This week</th><th>4 weeks</th><th>Last workout</th><th>Status</th></tr></thead>
+        <thead><tr><th>Name</th><th>Tags</th><th>Today</th><th>This week</th><th>4 weeks</th><th>Last workout</th><th>Balance</th><th>Status</th></tr></thead>
         <tbody>
-          {shown.map(({ c, program, tags, a, matched }) => (
+          {shown.map(({ c, program, tags, a, matched, bal }) => (
             <tr key={c.id}>
               <td><Link to={`/client/${c.id}`} className="who"><span className="av dark">{c.name.slice(0, 1).toUpperCase()}</span><span><b>{c.name}</b><small>{program ? program.title : "No program yet"}</small></span></Link></td>
               <td><TagList tags={tags} /></td>
@@ -167,6 +169,7 @@ function Clients({ clients }: { clients: Profile[] }) {
               <td>{program ? `${a.weekDone}/${a.weekTotal}` : "–"}</td>
               <td>{a.pct == null ? "–" : a.pct + "%"}</td>
               <td>{lastLabel(a)}</td>
+              <td><BalanceTag b={bal} /></td>
               <td>{program ? <FlagTag a={a} /> : <IntakeTag c={c} matched={matched} />}</td>
             </tr>
           ))}
@@ -175,13 +178,13 @@ function Clients({ clients }: { clients: Profile[] }) {
 
       {/* phone: cards */}
       <div className="stack members-cards">
-        {shown.map(({ c, program, tags, a, matched }) => (
+        {shown.map(({ c, program, tags, a, matched, bal }) => (
           <Link key={c.id} to={`/client/${c.id}`} className={`card flat tap${a.flag === "off" ? " warn" : ""}`}>
             <div className="row">
               <div className="grow"><h3>{c.name}</h3><div className="small mute">{program ? program.title : "No program yet"}</div></div>
               {program ? <FlagTag a={a} /> : <IntakeTag c={c} matched={matched} />}
             </div>
-            {(tags.length > 0 || a.today) && <div className="row" style={{ marginTop: 8 }}><TagList tags={tags} /><TodayPill a={a} /></div>}
+            {(tags.length > 0 || a.today || (bal && bal.flags.length > 0)) && <div className="row" style={{ marginTop: 8 }}><TagList tags={tags} /><TodayPill a={a} />{bal && bal.flags.length > 0 && <BalanceTag b={bal} />}</div>}
             {program && <AdherenceStats a={a} />}
           </Link>
         ))}

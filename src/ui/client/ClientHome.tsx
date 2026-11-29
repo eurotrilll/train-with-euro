@@ -9,6 +9,7 @@ import NotifyPrompt from "./NotifyPrompt";
 import IntakeCard from "./IntakeCard";
 import { WarmupCard } from "./DailyWarmup";
 import WeeklyCheckin from "./CheckIn";
+import { MobilityCard } from "./MobilityCheck";
 
 export default function ClientHome({ me }: { me: Profile }) {
   const { data, error } = useLoad(async () => {
@@ -26,6 +27,7 @@ export default function ClientHome({ me }: { me: Profile }) {
     <>
       <div className="hero"><h1>Hi {me.name.split(" ")[0]}</h1></div>
       <IntakeCard me={me} />
+      <MobilityCard me={me} settings={data.settings} />
       <WarmupCard />
       <ActivityCard me={me} settings={data.settings} />
     </>
@@ -55,6 +57,7 @@ export default function ClientHome({ me }: { me: Profile }) {
         const inWk = ws.filter(w => { const d = workoutDate(program.startDate, w.week, w.day); return d >= wkFrom && d <= today; });
         return <WeeklyCheckin me={me} settings={data.settings} workoutsDone={inWk.filter(w => sessOf(w)?.done).length} workoutsDue={inWk.length} />;
       })()}
+      <MobilityCard me={me} settings={data.settings} />
 
       {(todays || next) && (() => {
         const w = todays && !sessOf(todays)?.done ? todays : next;
