@@ -351,3 +351,5 @@ input[type="search"] { width: 100%; }
 .nprompt h2 { font-size: 26px; }
 .nprompt p { margin: 12px 0 20px; font-size: 16px; }
 .nprompt .nlater { display: block; margin: 14px auto 4px; font-size: 15px; }
+.card.intake { border-width: 2px; }
+.card.intake .btn.ghost { text-decoration: none; }

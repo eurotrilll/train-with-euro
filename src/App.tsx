@@ -69,7 +69,7 @@ export default function App() {
         {joined && (
           <div className="banner" role="status" style={{ marginTop: 16 }}>
             <b>Welcome to Train With Euro{joined !== "ok" ? `, ${joined.split(" ")[0]}` : ""}!</b>
-            <div className="small">Euro set you up. Your program is below. <button className="link" onClick={() => setJoined(null)}>OK</button></div>
+            <div className="small">Euro set you up. <button className="link" onClick={() => setJoined(null)}>OK</button></div>
           </div>
         )}
         <Routes>

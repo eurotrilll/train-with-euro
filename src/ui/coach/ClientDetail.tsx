@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import type { Activity, ClientSettings, Profile, Program, Rx, Session, SetLog, Workout } from "../../lib/types";
+import { INTAKE_FORM, type Activity, type ClientSettings, type Profile, type Program, type Rx, type Session, type SetLog, type Workout } from "../../lib/types";
 import { store } from "../../lib/store";
 import { addDays, fmtDate, fromYmd, uid, workoutDate, ymd } from "../../lib/util";
 import { INTENSITY, fmtMins, weekStart } from "../client/Activities";
@@ -44,6 +44,7 @@ export default function ClientDetail() {
           </div>
         );
       })()}
+      <IntakePanel client={data.client} settings={data.settings} hasProgram={!!program} onChange={reload} />
       {(data.settings.trackActivities || data.activities.length > 0) && <ActivitySummary sessions={data.sessions} workouts={data.workouts} activities={data.activities} />}
       <h2 style={{ marginTop: 8 }}>Check-ins</h2>
       <CheckinHistory clientId={id} settings={data.settings} />
@@ -55,6 +56,38 @@ export default function ClientDetail() {
         : <p className="mute">No program yet.</p>}
       {program && <CopyProgram program={program} workouts={data.workouts.filter(w => w.programId === program.id)} from={data.client} clients={data.clients} onDone={reload} />}
       <ImportProgram clientId={id} onDone={reload} hasProgram={!!program} />
+    </div>
+  );
+}
+
+/* ---------- intake (Jotform) ---------- */
+
+function IntakePanel({ client, settings, hasProgram, onChange }: { client: Profile; settings: ClientSettings; hasProgram: boolean; onChange: () => void }) {
+  const [copied, setCopied] = useState(false);
+  const when = client.intakeAt ? fmtDate(new Date(client.intakeAt), { month: "short", day: "numeric" }) : "";
+  const status = client.intake === "done" ? `Filled out the intake form${when ? ` · ${when}` : ""}`
+    : client.intake === "later" ? "Said they'll fill it out later" : "Hasn't answered yet";
+  // once they're training and you've matched it, keep this out of the way
+  if (hasProgram && settings.intakeMatched) return null;
+  return (
+    <div className={`card flat${client.intake === "done" && !settings.intakeMatched ? " warn" : ""}`} style={{ marginBottom: 16 }}>
+      <div className="row">
+        <h3 className="grow">Intake</h3>
+        {settings.intakeMatched ? <span className="tag ok">Matched</span> : client.intake === "done" ? <span className="tag warn">To match</span> : <span className="tag">Waiting</span>}
+      </div>
+      <p className="small" style={{ margin: "6px 0 0" }}>{status}</p>
+      <div className="row" style={{ marginTop: 10 }}>
+        <a className="btn ghost small" href={INTAKE_FORM.submissions} target="_blank" rel="noopener" style={{ textDecoration: "none" }}>Open submissions in Jotform</a>
+        <button className="link small" onClick={async () => { try { await navigator.clipboard.writeText(INTAKE_FORM.url); setCopied(true); } catch { /* ignore */ } }}>{copied ? "Form link copied" : "Copy the form link"}</button>
+      </div>
+      <label className="switch small" style={{ marginTop: 10 }}>
+        <input type="checkbox" checked={!!settings.intakeMatched} onChange={async e => {
+          await store.saveSettings({ ...settings, intakeMatched: e.target.checked });
+          await store.addLog({ clientId: client.id, by: "coach", text: e.target.checked ? "Intake matched in Jotform" : "Intake un-matched" });
+          onChange();
+        }} /> Matched to their Jotform answers
+      </label>
+      {!hasProgram && <p className="small mute" style={{ margin: "8px 0 0" }}>When it's matched, add their program below.</p>}
     </div>
   );
 }

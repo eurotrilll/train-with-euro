@@ -78,6 +78,8 @@ With no Supabase keys it runs in **demo mode**: a sample client, everything save
     3. Redeploy (or merge anything). The hourly check-in reminder runs on its own (`triggers.crons` in `wrangler.jsonc`).
     On iPhone, notifications need the app on the home screen (Share → Add to Home Screen); the app explains this to clients.
 
+12. **Intake** (one time): run `supabase/migrations/007_intake.sql` in the SQL Editor. New clients without a program are asked whether they've filled out the intake form (Jotform "range over ego | 2026 training intake", link in `src/lib/types.ts` → `INTAKE_FORM`); the coach matches it in Jotform, ticks "Matched" on the client page, then adds their program.
+
 Coach → Clients shows each client's week, 4-week adherence, last workout and recent pain, with anyone slipping at the top. Open a client to see **what they did** in each workout (check-in, every set, feedback, their note), or to **copy their program** to someone else or run it again from a new start date.
 
 **Inviting clients:** Coach → Clients → **+ Invite client**. Add their name, and optionally their email, tags and a program from your library with a start date. You get a link and a code (like `7LFN-LB6A`) to text or DM, and if you added their email the app emails them the sign-in link too. They open the link, enter their email, tap the sign-in link, and land on their program: name, tags, settings and program are already set up. Pending invites stay listed until they join; copy, resend or cancel them there. Someone can also type the code on the sign-in screen.

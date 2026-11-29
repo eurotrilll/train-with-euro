@@ -18,7 +18,13 @@ export interface Profile {
   name: string;
   role: Role;
   email?: string;
+  /** The client's answer to "have you filled out my intake form?" (the form is in Jotform) */
+  intake?: "done" | "later";
+  intakeAt?: string;
 }
+
+/** Euro's intake form (Jotform). The client fills it out; the coach matches it before assigning a program. */
+export const INTAKE_FORM = { url: "https://form.jotform.com/262427502588058", submissions: "https://www.jotform.com/inbox/262427502588058", title: "range over ego | 2026 training intake" };
 
 /** Per-client settings the coach controls. */
 export interface ClientSettings {
@@ -42,6 +48,8 @@ export interface ClientSettings {
   checkinDay?: number;
   /** Turn the weekly check-in off for this client */
   checkinsOff?: boolean;
+  /** Coach has matched the client's Jotform intake answers */
+  intakeMatched?: boolean;
 }
 
 /** One prescribed exercise inside a workout. */

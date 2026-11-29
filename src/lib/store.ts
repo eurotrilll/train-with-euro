@@ -26,6 +26,8 @@ export interface Store {
   demoSignIn?(role: "coach" | "client"): Promise<void>;
   signOut(): Promise<void>;
   updateProfile(p: Profile): Promise<void>;
+  /** Client: "I've filled out the intake form" / "later" */
+  setIntake(clientId: string, intake: "done" | "later"): Promise<void>;
 
   listClients(): Promise<Profile[]>;
   getSettings(clientId: string): Promise<ClientSettings>;
@@ -184,6 +186,7 @@ export function demoStore(): Store {
     demoSignIn: async role => { db.me = role === "coach" ? DEMO_COACH.id : DEMO_CLIENT.id; save(); subs.forEach(f => f()); },
     signOut: async () => { db.me = null; save(); subs.forEach(f => f()); },
     updateProfile: async p => { upsert(db.profiles, p); return ok(); },
+    setIntake: async (id, intake) => { const p = db.profiles.find(x => x.id === id); if (p) Object.assign(p, { intake, intakeAt: new Date().toISOString() }); return ok(); },
 
     listClients: async () => c(db.profiles.filter(p => p.role === "client")),
     getSettings: async id => c(db.settings[id] || defaultSettings(id)),
@@ -310,7 +313,7 @@ export function cloudStore(url: string, key: string): Store {
     return r.data as T;
   };
 
-  const toProfile = (r: any): Profile => ({ id: r.id, name: r.name, role: r.role, email: r.email });
+  const toProfile = (r: any): Profile => ({ id: r.id, name: r.name, role: r.role, email: r.email, intake: r.intake || undefined, intakeAt: r.intake_at || undefined });
   const toProgram = (r: any): Program => ({ id: r.id, clientId: r.client_id, title: r.title, startDate: r.start_date, weeks: r.weeks, createdAt: r.created_at || undefined });
   const toWorkout = (r: any): Workout => ({ id: r.id, programId: r.program_id, week: r.week, day: r.day, title: r.title, minutes: r.minutes, note: r.note || undefined, blocks: r.blocks || [] });
   const toSession = (r: any): Session => ({ ...(r.data || {}), id: r.id, clientId: r.client_id, workoutId: r.workout_id, date: r.date, done: r.done });
@@ -370,6 +373,11 @@ export function cloudStore(url: string, key: string): Store {
     },
     signOut: async () => { await sb.auth.signOut(); },
     updateProfile: async p => { must(await sb.from("profiles").update({ name: p.name }).eq("id", p.id)); },
+    setIntake: async (id, intake) => {
+      const r = await sb.from("profiles").update({ intake, intake_at: new Date().toISOString() }).eq("id", id);
+      if (r.error && /intake/.test(r.error.message)) throw new Error("Couldn't save that yet: Euro needs to run supabase/migrations/007_intake.sql.");
+      must(r);
+    },
 
     listClients: async () => must(await sb.from("profiles").select("*").eq("role", "client").order("name")).map(toProfile),
     getSettings: async id => {
