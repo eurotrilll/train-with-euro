@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  applyPatch, cardioSuggestions, e1rm, parseClock, planToday as plan2, exposures, isStalled, loadCall, painSwap, parseReps, planToday, sessionPRs, stallSuggestions,
+  applyPatch, cardioSuggestions, hardLoadYesterday, recoverySuggestion, e1rm, parseClock, planToday as plan2, exposures, isStalled, loadCall, painSwap, parseReps, planToday, sessionPRs, stallSuggestions,
   suggestionsFromSession, volumeDelta,
 } from "./engine";
 import type { ClientSettings, Rx, Session, Workout } from "./types";
@@ -287,5 +287,37 @@ describe("runs", () => {
     const t = plan2(w, { sleep: 1, energy: 1, soreness: 4, minutes: 60, location: "gym" }, S);
     expect(t.blocks[0].items[0]).toMatchObject({ targetSec: 2160, reps: "36 min", rpe: 3 });
     expect(loadCall(run("r"), [{ sec: 1800, rpe: 3 }], S).decision).toBe("none");
+  });
+});
+
+describe("life outside the program", () => {
+  const legDay = W(1, [rx({ id: "sq", name: "Squat", muscles: ["quads"], sets: 4, rpe: 8 }), rx({ id: "bp", name: "Bench", muscles: ["chest"], sets: 4, rpe: 8 })]);
+  const act = (type: string, intensity: 1 | 2 | 3, minutes: number, date: string) => ({ id: type + date, clientId: "c1", date, type, minutes, intensity });
+  const today = new Date(2026, 11, 2); // Wed Dec 2
+
+  it("eases only the body part a hard session yesterday hit", () => {
+    const hit = hardLoadYesterday([act("Run", 3, 60, "2026-12-01")], legDay.blocks, today);
+    expect(hit?.area).toBe("legs");
+    expect(hardLoadYesterday([act("Run", 2, 60, "2026-12-01")], legDay.blocks, today)).toBeNull(); // moderate: fine
+    expect(hardLoadYesterday([act("Run", 3, 30, "2026-12-01")], legDay.blocks, today)).toBeNull(); // short: fine
+    expect(hardLoadYesterday([act("Yoga", 3, 90, "2026-12-01")], legDay.blocks, today)).toBeNull();
+    expect(hardLoadYesterday([act("Run", 3, 60, "2026-11-29")], legDay.blocks, today)).toBeNull(); // not yesterday
+  });
+
+  it("does nothing to a workout without a check-in or a hard day", () => {
+    const t = planToday(legDay, undefined, S, []);
+    expect(t.changes).toEqual([]);
+  });
+
+  it("suggests a lighter week only when two or more things say so", () => {
+    const ci = (a: object) => ({ id: "c", clientId: "c1", weekOf: "2026-11-29", answers: a, status: "new" as const, createdAt: "" });
+    expect(recoverySuggestion("c1", ci({ sleep: 2, stress: 3 }), [], [legDay], S)).toBeNull();
+    const sug = recoverySuggestion("c1", ci({ sleep: 2, stress: 4 }), [], [legDay], S)!;
+    expect(sug.kind).toBe("recovery");
+    expect(sug.summary).toMatch(/sleep 2\/5, stress 4\/5/);
+    expect(sug.patches).toContainEqual({ type: "load", workoutId: "w1", rxId: "sq", from: 20, to: 17.5 });
+    expect(sug.patches).toContainEqual({ type: "sets", workoutId: "w1", rxId: "sq", from: 4, to: 3 });
+    const busy = [act("Boxing", 3, 60, "2026-11-24"), act("MMA", 3, 60, "2026-11-26"), act("Run", 3, 60, "2026-11-27")];
+    expect(recoverySuggestion("c1", ci({ sleep: 2 }), busy, [legDay], S)?.reason).toMatch(/3 hard sessions/);
   });
 });

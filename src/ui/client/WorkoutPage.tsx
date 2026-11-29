@@ -10,8 +10,9 @@ import CardioLog from "./Cardio";
 import { finishSession, startSession } from "../../lib/actions";
 import { fmtClock, painSwap, parseReps, trainedMuscles, type PR } from "../../lib/engine";
 import { extractFrames } from "../../lib/frames";
+import { notify } from "../../lib/push";
 import { fmtDate, uid, workoutDate } from "../../lib/util";
-import { Chips, Err, Loading, useLoad } from "../common";
+import { Chips, Err, Loading, useLoad, useSync } from "../common";
 
 const AREAS = ["knee", "shoulder", "low back", "hip", "elbow", "wrist", "ankle", "neck"];
 
@@ -79,6 +80,12 @@ export default function WorkoutPage({ me }: { me: Profile }) {
         <Feedback session={session} onDone={async fb => {
           const s = { ...session, feedback: fb };
           const out = await finishSession(s, w);
+          notify("coach", `${me.name.split(" ")[0]} finished ${w.title}`, [
+            out.prs.length ? `PR: ${out.prs.map(p => p.name).join(", ")}` : null,
+            s.pain.length ? `Pain: ${s.pain.map(p => `${p.area} ${p.score}/10`).join(", ")}` : null,
+            out.suggestions.length ? `${out.suggestions.length} change${out.suggestions.length > 1 ? "s" : ""} to review` : null,
+            s.note || null,
+          ].filter(Boolean).join(" · ") || "Workout done.", "/coach/review");
           setSession(s); setFiled(out.suggestions); setPrs(out.prs); setStage("done");
         }} />
       )}
@@ -140,11 +147,13 @@ function Train({ session, setSession, settings, prev, prevW, lib, onFinish }: {
 }) {
   const timer = useRef<number>();
   const [saved, setSaved] = useState(true);
+  const [saveErr, setSaveErr] = useState<string | null>(null);
+  const sync = useSync();
   const update = (fn: (s: Session) => Session) => {
     const next = fn(JSON.parse(JSON.stringify(session)));
     setSession(next); setSaved(false);
     window.clearTimeout(timer.current);
-    timer.current = window.setTimeout(() => store.saveSession(next).then(() => setSaved(true)), 500);
+    timer.current = window.setTimeout(() => store.saveSession(next).then(() => { setSaved(true); setSaveErr(null); }).catch(e => setSaveErr(String(e?.message || e))), 500);
   };
   useEffect(() => () => window.clearTimeout(timer.current), []);
   const [rest, setRest] = useState<{ until: number; total: number; label: string } | null>(null);
@@ -183,7 +192,9 @@ function Train({ session, setSession, settings, prev, prevW, lib, onFinish }: {
       <label className="f" style={{ marginTop: 20 }}>Notes for Euro
         <textarea value={session.note || ""} onChange={e => update(s => ({ ...s, note: e.target.value }))} placeholder="How it felt, sleep, anything to change" />
       </label>
-      <p className="small mute center">{saved ? "Saved" : "Saving…"}</p>
+      <p className={`small center${saveErr ? "" : " mute"}`} role="status" style={saveErr ? { color: "var(--warn)" } : undefined}>
+        {saveErr ? `Couldn't save: ${saveErr}` : !saved ? "Saving…" : sync.pending ? "Saved on this phone · sends when you have signal" : "Saved"}
+      </p>
       <button className="btn block" onClick={() => store.saveSession(session).then(onFinish)}>Finish workout</button>
       {rest && <RestTimer rest={rest} onChange={setRest} />}
     </div>
@@ -511,6 +522,7 @@ function FormCheckPanel({ rx, session, onClose }: { rx: Rx; session: Session; on
   const send = async () => {
     setBusy("Sending…");
     await store.addFormCheck({ id: uid(), clientId: session.clientId, sessionId: session.id, rxId: rx.id, exercise: rx.name, frames, note, status: "new", createdAt: new Date().toISOString() });
+    notify("coach", `Form check: ${rx.name}`, note || "New video frames to look at.", "/coach/form");
     setBusy(null); setSent(true);
   };
   if (sent) return <div className="card flat" style={{ marginTop: 10 }}>Sent to Euro ✓ <button className="link" onClick={onClose}>Close</button></div>;

@@ -18,6 +18,26 @@ export function useLoad<T>(fn: () => Promise<T>, deps: unknown[] = []) {
   return { data, error, reload, setData };
 }
 
+type Sync = { pending: number; online: boolean; syncing: boolean; lastError?: string };
+/** Live sync status (live app only; demo mode is always "saved"). */
+export function useSync(): Sync {
+  const [st, setSt] = useState<Sync>(() => store.syncState?.() ?? { pending: 0, online: true, syncing: false });
+  useEffect(() => store.onSync?.(setSt), []);
+  return st;
+}
+
+/** "Offline" / "3 waiting to sync" pill. Says nothing when all is well. */
+export function SyncBadge({ dark = true }: { dark?: boolean }) {
+  const st = useSync();
+  if (st.online && !st.pending) return null;
+  const txt = !st.online ? (st.pending ? `Offline · ${st.pending} saved on phone` : "Offline") : st.syncing ? "Syncing…" : `${st.pending} waiting to sync`;
+  return (
+    <button className={`syncbadge${dark ? "" : " light"}`} onClick={() => store.sync?.()} title="Everything is saved on this phone and sends when there's signal" aria-live="polite">
+      <span className={`dot${st.online ? "" : " off"}`} aria-hidden="true" />{txt}
+    </button>
+  );
+}
+
 export function Top({ me, onSignOut }: { me: Profile; onSignOut: () => void }) {
   return (
     <header className="top">
@@ -25,6 +45,7 @@ export function Top({ me, onSignOut }: { me: Profile; onSignOut: () => void }) {
         <img src="/icons/logo.png" alt="" />
         <span className="brand">Train With Euro</span>
         <span className="sp" />
+        <SyncBadge />
         {store.mode === "demo" && <span className="tag" style={{ borderColor: "#fff8", color: "#fff" }}>Demo</span>}
         <button onClick={onSignOut} aria-label={`Sign out ${me.name}`}>Sign out</button>
       </div>

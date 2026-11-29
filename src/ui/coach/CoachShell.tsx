@@ -2,7 +2,8 @@ import { useEffect, useState, type ReactNode } from "react";
 import { NavLink, useLocation } from "react-router-dom";
 import type { Profile } from "../../lib/types";
 import { store } from "../../lib/store";
-import { useLoad } from "../common";
+import { SyncBadge, useLoad } from "../common";
+import { NotifyToggle } from "../NotifyCard";
 
 /* Line icons, 20px, drawn with currentColor so they follow the sidebar's text color */
 const I = {
@@ -11,6 +12,7 @@ const I = {
   video: "M3 6h12v12H3zM15 10l6-3v10l-6-3",
   book: "M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3zM5 17a3 3 0 0 1 3-3h11",
   cal: "M4 6h16v14H4zM4 10h16M8 3v5M16 3v5",
+  review: "M4 5h16M4 12h10M4 19h7M17 15l2 2 4-4",
   clock: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 7v5l3 2",
   check: "M5 4h14v16H5zM9 9l2 2 4-4M9 15h6",
   menu: "M4 7h16M4 12h16M4 17h16",
@@ -40,7 +42,10 @@ export default function CoachShell({ me, onSignOut, children }: { me: Profile; o
     const [pending, forms, checkins] = await Promise.all([
       store.listSuggestions({ status: "pending" }), store.listFormChecks(), store.listCheckins().catch(() => []),
     ]);
-    return { approvals: pending.length, forms: forms.filter(f => f.status === "new").length, checkins: checkins.filter(c => c.status === "new").length };
+    const fresh = checkins.filter(c => c.status === "new");
+    // clients with something to review: a new check-in or changes waiting
+    const review = new Set([...pending.map(s => s.clientId), ...fresh.map(c => c.clientId)]).size;
+    return { approvals: pending.length, forms: forms.filter(f => f.status === "new").length, checkins: fresh.length, review };
   }, [loc.pathname, loc.key]);
   useEffect(() => {
     window.addEventListener(COUNTS_EVENT, reload);
@@ -62,6 +67,7 @@ export default function CoachShell({ me, onSignOut, children }: { me: Profile; o
         </button>
         <img src="/icons/logo.png" alt="" />
         <span className="brand">Train With Euro</span>
+        <span style={{ marginLeft: "auto" }}><SyncBadge /></span>
       </header>
 
       <aside className={`side${open ? " open" : ""}`} aria-label="Coach menu">
@@ -71,6 +77,7 @@ export default function CoachShell({ me, onSignOut, children }: { me: Profile; o
           <button className="iconbtn close" onClick={() => setOpen(false)} aria-label="Close menu"><Icon d={I.close} /></button>
         </div>
         <nav>
+          {item("/coach/review", I.review, "Weekly review", counts?.review)}
           {item("/", I.inbox, "Approvals", counts?.approvals, true)}
           {item("/coach/clients", I.people, "Clients")}
           {item("/coach/form", I.video, "Form checks", counts?.forms)}
@@ -81,7 +88,9 @@ export default function CoachShell({ me, onSignOut, children }: { me: Profile; o
           <div className="grp">History</div>
           {item("/coach/log", I.clock, "Change log")}
         </nav>
+        <div style={{ padding: "0 8px 8px" }}><NotifyToggle /></div>
         <div className="side-foot">
+          <SyncBadge />
           {store.mode === "demo" && <span className="tag" style={{ borderColor: "#fff8", color: "#fff" }}>Demo</span>}
           <div className="who"><span className="av">{me.name.slice(0, 1).toUpperCase()}</span><span className="grow">{me.name}<small>Coach</small></span></div>
           <button className="iconbtn" onClick={onSignOut} aria-label="Sign out" title="Sign out"><Icon d={I.out} /></button>

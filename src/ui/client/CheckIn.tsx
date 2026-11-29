@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import type { CheckIn, CheckInAnswers, ClientSettings, Profile } from "../../lib/types";
 import { store } from "../../lib/store";
-import { SCALES, checkinState } from "../../lib/checkin";
+import { SCALES, checkinFlags, checkinState } from "../../lib/checkin";
+import { notify } from "../../lib/push";
+import { checkinFollowUp } from "../../lib/actions";
 import { addDays, fmtDate, fromYmd, uid, ymd } from "../../lib/util";
 import { Chips, useLoad } from "../common";
 import { fmtMins } from "./Activities";
@@ -89,7 +91,11 @@ function CheckinDialog({ me, settings, weekOf, prev, workoutsDone, workoutsDue, 
     try {
       const w = weightTxt.trim() ? Number(weightTxt.replace(",", ".")) : undefined;
       const answers: CheckInAnswers = { ...a, weight: w && Number.isFinite(w) ? w : undefined };
-      await store.addCheckin({ id: uid(), clientId: me.id, weekOf, answers, status: "new", createdAt: new Date().toISOString() });
+      const ci: CheckIn = { id: uid(), clientId: me.id, weekOf, answers, status: "new", createdAt: new Date().toISOString() };
+      await store.addCheckin(ci);
+      const follow = await checkinFollowUp(ci).catch(() => null); // a lighter-week suggestion for Euro, if the week calls for it
+      const flags = checkinFlags(answers, prev?.answers);
+      notify("coach", `${me.name.split(" ")[0]} checked in`, [flags.join(", "), follow ? "Lighter week suggested" : null, answers.note].filter(Boolean).join(" · ") || "Weekly check-in is in.", "/coach/review");
       await store.addLog({ clientId: me.id, by: "client", text: `Weekly check-in (${weekOf})${answers.weight ? ` · ${answers.weight} ${settings.units}` : ""}` });
       onSent();
     } catch (e: any) { setErr(e?.message || String(e)); } finally { setBusy(false); }

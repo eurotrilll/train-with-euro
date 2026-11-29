@@ -3,7 +3,7 @@
    proposes changes (Suggestions made of Patches). The coach approves them. */
 
 import type {
-  Block, ClientSettings, Equipment, Muscle, MuscleFeedback, Patch, Readiness,
+  Activity, Block, CheckIn, ClientSettings, Equipment, Muscle, MuscleFeedback, Patch, Readiness,
   Rx, Session, SessionMode, SetLog, Suggestion, Workout,
 } from "./types";
 import { clone, uid } from "./util";
@@ -57,10 +57,21 @@ export interface TodayPlan {
 /** Readiness score 3–15 (higher = fresher). */
 export const readinessScore = (r: Readiness) => r.sleep + r.energy + (6 - r.soreness);
 
-export function planToday(w: Workout, r: Readiness | undefined, s: ClientSettings): TodayPlan {
+export function planToday(w: Workout, r: Readiness | undefined, s: ClientSettings, recent: Activity[] = []): TodayPlan {
   const blocks = clone(w.blocks);
   const changes: string[] = [];
   let mode: SessionMode = "normal";
+  const hardYesterday = hardLoadYesterday(recent, blocks);
+  if (!r && !hardYesterday) return { mode, blocks, changes };
+  if (hardYesterday) {
+    for (const rx of allItems(blocks)) {
+      if (!isTrainable(rx) || rx.locked || !hardYesterday.muscles.has(rx.muscles[0])) continue;
+      if (rx.sets > 2) rx.sets -= 1;
+      if (rx.rpe) rx.rpe = Math.max(5, rx.rpe - 1);
+    }
+    changes.push(`Hard ${hardYesterday.label} yesterday: 1 less set and RPE 1 lower on ${hardYesterday.area}`);
+    mode = "light";
+  }
   if (!r) return { mode, blocks, changes };
 
   // Travel / home: use the travel version of each move
@@ -528,4 +539,74 @@ export function cardioSuggestions(session: Session, workout: Workout, all: Worko
     summary: `Runs for Week ${nxt.week}: ${patches.length} change${patches.length > 1 ? "s" : ""}`,
     reason: lines.join("\n"), patches, status: "pending",
   }];
+}
+
+/* ---------- 10. Life outside the program ---------- */
+
+const LEGS: Muscle[] = ["quads", "hamstrings", "glutes", "calves", "adductors"];
+const UPPER: Muscle[] = ["chest", "back", "shoulders", "biceps", "triceps"];
+/** Which body parts an outside activity mostly loads. Pilates and yoga are treated as recovery. */
+export const ACTIVITY_LOAD: Record<string, Muscle[]> = {
+  "Run": LEGS, "Bike": LEGS, "Hike": LEGS, "Dance class": LEGS, "Team sport": LEGS,
+  "Boxing": UPPER, "Rock climbing": UPPER, "Swimming": UPPER,
+  "Kickboxing": [...LEGS, ...UPPER], "MMA": [...LEGS, ...UPPER],
+};
+
+/** A hard (intensity 3), 45+ minute activity yesterday that loads muscles today's workout trains. */
+export function hardLoadYesterday(recent: Activity[], blocks: Block[], today = new Date()): { label: string; area: string; muscles: Set<Muscle> } | null {
+  const y = new Date(today); y.setHours(0, 0, 0, 0); y.setDate(y.getDate() - 1);
+  const yd = `${y.getFullYear()}-${String(y.getMonth() + 1).padStart(2, "0")}-${String(y.getDate()).padStart(2, "0")}`;
+  const trained = new Set(allItems(blocks).filter(isTrainable).map(rx => rx.muscles[0]).filter(Boolean));
+  for (const a of recent) {
+    if (a.date !== yd || a.intensity < 3 || a.minutes < 45) continue;
+    const hit = (ACTIVITY_LOAD[a.type] || []).filter(m => trained.has(m));
+    if (!hit.length) continue;
+    const legs = hit.some(m => LEGS.includes(m)), upper = hit.some(m => UPPER.includes(m));
+    return { label: a.type.toLowerCase(), area: legs && upper ? "legs and upper body" : legs ? "legs" : "upper body", muscles: new Set(hit) };
+  }
+  return null;
+}
+
+/** What in a week says "recover", in plain words. */
+export function recoverySignals(c: CheckIn | undefined, activities: Activity[]): string[] {
+  const out: string[] = [];
+  const a = c?.answers || {};
+  if (a.sleep != null && a.sleep <= 2) out.push(`sleep ${a.sleep}/5`);
+  if (a.stress != null && a.stress >= 4) out.push(`stress ${a.stress}/5`);
+  if (a.recovery != null && a.recovery <= 2) out.push(`recovery ${a.recovery}/5`);
+  if (a.energy != null && a.energy <= 2) out.push(`energy ${a.energy}/5`);
+  const hard = activities.filter(x => x.intensity === 3);
+  const mins = activities.reduce((n, x) => n + x.minutes, 0);
+  if (hard.length >= 3) out.push(`${hard.length} hard sessions outside the gym`);
+  else if (mins >= 300) out.push(`${Math.round(mins / 60)}h of activity outside the gym`);
+  return out;
+}
+
+/**
+ * Two or more recovery signals in a week → suggest a lighter next 7 days: about 10% less weight and
+ * one less set on the main lifts. The coach approves it like any other change.
+ */
+export function recoverySuggestion(
+  clientId: string, c: CheckIn | undefined, activities: Activity[], upcoming: Workout[], s: ClientSettings, now = new Date().toISOString(),
+): Suggestion | null {
+  const why = recoverySignals(c, activities);
+  if (why.length < 2) return null;
+  const patches: Patch[] = [];
+  for (const w of upcoming) for (const rx of allItems(w.blocks)) {
+    if (!isTrainable(rx) || rx.locked) continue;
+    if (rx.load) {
+      const step = stepFor(rx, s);
+      let to = roundTo(rx.load * 0.9, step);
+      if (to >= rx.load && step) to = rx.load - step;
+      if (to > 0 && to < rx.load) patches.push({ type: "load", workoutId: w.id, rxId: rx.id, from: rx.load, to });
+    }
+    if (rx.sets > 2) patches.push({ type: "sets", workoutId: w.id, rxId: rx.id, from: rx.sets, to: rx.sets - 1 });
+  }
+  if (!patches.length) return null;
+  return {
+    id: uid(), clientId, createdAt: now, kind: "recovery",
+    summary: `Lighter next ${upcoming.length === 1 ? "workout" : `${upcoming.length} workouts`}: ${why.slice(0, 2).join(", ")}`,
+    reason: `This week: ${why.join(", ")}.\nAbout 10% lighter and 1 less set on the main lifts, then back to plan.`,
+    patches, status: "pending",
+  };
 }

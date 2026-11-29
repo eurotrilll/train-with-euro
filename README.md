@@ -15,6 +15,9 @@ Euro's coaching app: adaptive programs, set-by-set logging, form checks, and a c
 | A run is logged | Time, distance, heart rate, effort per run or interval (pace worked out) | Runs progress on their own track: about 10% more time or one more interval when it felt easy, hold the build when it felt much harder. Low-energy days shorten runs ~20% |
 | Life outside the gym | Logs pilates, yoga, climbing, swimming, boxing, MMA, dance… with minutes and Easy / Moderate / Hard | The coach sees total weekly activity (program + outside). Hidden for gym-only clients until they log something or the coach turns it on |
 | Weekly check-in | Pops up on their check-in day (Sunday by default): weight, sleep, energy, stress, recovery, eating (1–5), wins, what was hard, notes. "Later" brings it back next open; a catch-up card for 2 days after | The coach sees it under **Check-ins** with the change from last week, flags (poor sleep, high stress, big drops) and who hasn't checked in, and replies; the reply shows on the client's home screen. Day or off per client |
+| No signal at the gym | Keeps logging: everything saves on the phone and sends when there's signal ("Saved on this phone") | Nothing is lost; the app also opens offline with the last known program |
+| Things happen | Gets a notification for the Sunday check-in (10 am their time), Euro's replies, plan changes and new programs | Gets one for check-ins, finished workouts (PRs, pain, changes to review) and form checks |
+| Weekly review | | **Coach → Weekly review**: one page per client per week (check-in, training, outside activity, every change waiting), approve together and reply. Poor sleep / high stress / lots of hard outside sessions suggest a lighter week; a hard session yesterday eases today's matching muscles |
 | A lift stops moving | Nothing | After 3 sessions with no new best estimated max, suggests a deload week: about 10% lighter, 1 less set |
 
 **Nothing changes the program until Euro approves it.** Every suggestion lands in **Coach → Approvals**, where it can be approved, edited, or declined. Today's check-in changes can apply right away (default) or wait for approval too, set per client. Locked exercises are never touched. Every change gets a dated line in the change log.
@@ -67,6 +70,14 @@ With no Supabase keys it runs in **demo mode**: a sample client, everything save
     3. **Supabase → Authentication → Sign In / Providers → Google**: turn it on, paste the Client ID and secret, Save.
     The same email signs in to the same account either way (your Gmail stays the coach).
 
+11. **Notifications** (one time):
+    1. Run `supabase/migrations/006_push.sql` in the SQL Editor.
+    2. In the app as coach, open **Weekly review**: the **Set up notifications** card makes the key pair in your browser. In **Cloudflare → Workers & Pages → train-with-euro → Settings → Variables and Secrets → Add**, add three **Secrets**:
+       - `VAPID_PUBLIC_KEY` and `VAPID_PRIVATE_KEY`: copy them from that card. Keep the private one secret; if it's ever lost, make new keys there (everyone then turns notifications on again). `node scripts/vapid-keys.mjs` makes a pair too.
+       - `SUPABASE_SERVICE_ROLE_KEY`: Supabase → Project Settings → API keys → **service_role** (secret). It stays on the server and is never sent to a phone.
+    3. Redeploy (or merge anything). The hourly check-in reminder runs on its own (`triggers.crons` in `wrangler.jsonc`).
+    On iPhone, notifications need the app on the home screen (Share → Add to Home Screen); the app explains this to clients.
+
 Coach → Clients shows each client's week, 4-week adherence, last workout and recent pain, with anyone slipping at the top. Open a client to see **what they did** in each workout (check-in, every set, feedback, their note), or to **copy their program** to someone else or run it again from a new start date.
 
 **Inviting clients:** Coach → Clients → **+ Invite client**. Add their name, and optionally their email, tags and a program from your library with a start date. You get a link and a code (like `7LFN-LB6A`) to text or DM, and if you added their email the app emails them the sign-in link too. They open the link, enter their email, tap the sign-in link, and land on their program: name, tags, settings and program are already set up. Pending invites stay listed until they join; copy, resend or cancel them there. Someone can also type the code on the sign-in screen.
@@ -89,7 +100,8 @@ Programs are JSON so Claude can write them from any log or plan. See the example
 - `src/lib/actions.ts`: start/finish session, approve/decline
 - `src/lib/store.ts`: Supabase + demo storage
 - `src/ui/client/*`, `src/ui/coach/*`: screens
-- `worker/index.ts`: video API (upload / stream / delete, backed by R2)
+- `worker/index.ts`: video API (R2), notifications (`/api/push/*`) and the hourly check-in reminder; `worker/webpush.ts`: Web Push encryption and signing
+- `src/lib/offline.ts`: save-on-the-phone-first outbox and offline reads
 - `src/ui/coach/Library.tsx`, `src/ui/ExerciseDemo.tsx`, `src/ui/MuscleMap.tsx`: exercise library, client demo view, anatomical muscle map
 - `supabase/migrations/001_init.sql`: tables and row-level security (clients only see their own data)
 
