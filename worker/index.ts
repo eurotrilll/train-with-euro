@@ -6,7 +6,15 @@
    DELETE /api/videos/<key>      coach only
 
    "Coach" is checked against Supabase: the browser sends the signed-in user's
-   access token + the public anon key, and we ask Supabase who that is. */
+   access token + the public anon key, and we ask Supabase who that is.
+
+   Notifications (Web Push):
+   GET    /api/push/key          the public VAPID key browsers subscribe with
+   POST   /api/push/notify       { to: "coach" | <user id>, title, body, url } · the coach can notify
+                                 anyone, a client only the coach
+   cron   hourly                 the weekly check-in reminder, 10 am in each client's time zone */
+
+import { sendPush, type VapidKeys } from "./webpush";
 
 interface R2ObjectBody {
   body: ReadableStream;
@@ -25,6 +33,10 @@ interface Env {
   ASSETS: { fetch(req: Request): Promise<Response> };
   VIDEOS: R2Bucket;
   SUPABASE_URL: string;
+  /** Notifications: set in Cloudflare → Worker → Settings → Variables and Secrets */
+  VAPID_PUBLIC_KEY?: string;
+  VAPID_PRIVATE_KEY?: string;
+  SUPABASE_SERVICE_ROLE_KEY?: string;
 }
 
 const MAX_BYTES = 95 * 1024 * 1024; // Cloudflare caps a single upload at 100 MB on the free plan
@@ -83,9 +95,104 @@ async function stream(req: Request, env: Env, key: string): Promise<Response> {
   return new Response(obj.body, { headers });
 }
 
+/* ---------- notifications ---------- */
+
+const pushReady = (env: Env) => !!(env.VAPID_PUBLIC_KEY && env.VAPID_PRIVATE_KEY && env.SUPABASE_SERVICE_ROLE_KEY);
+const vapid = (env: Env): VapidKeys => ({ publicKey: env.VAPID_PUBLIC_KEY!, privateKey: env.VAPID_PRIVATE_KEY!, subject: "https://trainwitheuro.app" });
+
+/** Supabase with the service key: only used here on the server, never sent to a browser. */
+async function svc<T>(env: Env, path: string, init: RequestInit = {}): Promise<T> {
+  const k = env.SUPABASE_SERVICE_ROLE_KEY!;
+  const r = await fetch(`${env.SUPABASE_URL}/rest/v1/${path}`, { ...init, headers: { apikey: k, authorization: `Bearer ${k}`, "content-type": "application/json", ...(init.headers || {}) } });
+  if (!r.ok) throw new Error(`Supabase ${r.status}: ${await r.text()}`);
+  return (r.status === 204 ? null : await r.json()) as T;
+}
+
+/** Who is calling (from their own sign-in token), and their role. */
+async function caller(req: Request, env: Env): Promise<{ id: string; role: string; name: string } | null> {
+  const authorization = req.headers.get("authorization"), apikey = req.headers.get("apikey");
+  if (!authorization || !apikey) return null;
+  const u = await fetch(`${env.SUPABASE_URL}/auth/v1/user`, { headers: { authorization, apikey } });
+  if (!u.ok) return null;
+  const user = (await u.json()) as { id?: string };
+  if (!user.id) return null;
+  const rows = await svc<{ role: string; name: string }[]>(env, `profiles?select=role,name&id=eq.${encodeURIComponent(user.id)}`);
+  return rows[0] ? { id: user.id, role: rows[0].role, name: rows[0].name } : null;
+}
+
+type Sub = { user_id: string; endpoint: string; p256dh: string; auth: string; tz?: string };
+
+/** Send to every phone/computer a person turned notifications on for; forget ones that are gone. */
+async function pushTo(env: Env, userIds: string[], message: { title: string; body?: string; url?: string; tag?: string }): Promise<number> {
+  if (!userIds.length) return 0;
+  const subs = await svc<Sub[]>(env, `push_subscriptions?select=user_id,endpoint,p256dh,auth&user_id=in.(${userIds.map(encodeURIComponent).join(",")})`);
+  let sent = 0;
+  await Promise.all(subs.map(async s => {
+    try {
+      const status = await sendPush(s, message, vapid(env));
+      if (status === 404 || status === 410) await svc(env, `push_subscriptions?endpoint=eq.${encodeURIComponent(s.endpoint)}`, { method: "DELETE" });
+      else if (status < 300) sent++;
+    } catch (e) { console.warn("push failed", e); }
+  }));
+  return sent;
+}
+
+async function notify(req: Request, env: Env): Promise<Response> {
+  if (!pushReady(env)) return json({ sent: 0, off: true });
+  const me = await caller(req, env);
+  if (!me) return json({ error: "Please sign in again." }, 401);
+  const b = (await req.json().catch(() => ({}))) as { to?: string; title?: string; body?: string; url?: string; tag?: string };
+  if (!b.to || !b.title) return json({ error: "Needs to and title." }, 400);
+  let ids: string[];
+  if (b.to === "coach") ids = (await svc<{ id: string }[]>(env, "profiles?select=id&role=eq.coach")).map(r => r.id);
+  else if (me.role === "coach") ids = [b.to];
+  else return json({ error: "Clients can only notify their coach." }, 403);
+  const url = typeof b.url === "string" && b.url.startsWith("/") ? b.url : "/";
+  const sent = await pushTo(env, ids.filter(id => id !== me.id), { title: b.title.slice(0, 80), body: b.body?.slice(0, 200), url, tag: b.tag });
+  return json({ sent });
+}
+
+/** Local weekday (0 = Sunday), hour and date in a time zone. */
+function localNow(tz: string, now = new Date()) {
+  try {
+    const parts = Object.fromEntries(new Intl.DateTimeFormat("en-US", { timeZone: tz, weekday: "short", hour: "numeric", hourCycle: "h23", year: "numeric", month: "2-digit", day: "2-digit" })
+      .formatToParts(now).map(p => [p.type, p.value]));
+    return { day: ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].indexOf(parts.weekday), hour: Number(parts.hour), date: `${parts.year}-${parts.month}-${parts.day}` };
+  } catch { return null; }
+}
+
+/** Hourly: remind clients at 10 am on their check-in day, if they haven't checked in yet. */
+export async function checkinReminders(env: Env, now = new Date()): Promise<number> {
+  if (!pushReady(env)) return 0;
+  const subs = await svc<Sub[]>(env, "push_subscriptions?select=user_id,tz");
+  const due = new Map<string, string>(); // user → local date
+  const settings = new Map((await svc<{ client_id: string; data: { checkinDay?: number; checkinsOff?: boolean } }[]>(env, "client_settings?select=client_id,data")).map(r => [r.client_id, r.data || {}]));
+  const clients = new Set((await svc<{ id: string }[]>(env, "profiles?select=id&role=eq.client")).map(r => r.id));
+  for (const s of subs) {
+    if (!clients.has(s.user_id) || due.has(s.user_id)) continue;
+    const st = settings.get(s.user_id) || {};
+    if (st.checkinsOff) continue;
+    const t = localNow(s.tz || "America/New_York", now);
+    if (t && t.hour === 10 && t.day === (st.checkinDay ?? 0)) due.set(s.user_id, t.date);
+  }
+  let sent = 0;
+  for (const [user, date] of due) {
+    const done = await svc<unknown[]>(env, `checkins?select=id&client_id=eq.${user}&week_of=eq.${date}`);
+    if (done.length) continue;
+    sent += await pushTo(env, [user], { title: "Weekly check-in", body: "1 minute: how was your week? Euro reads every one.", url: "/", tag: "checkin" });
+  }
+  return sent;
+}
+
 export default {
+  async scheduled(_event: unknown, env: Env, ctx: { waitUntil(p: Promise<unknown>): void }) {
+    ctx.waitUntil(checkinReminders(env).catch(e => console.warn("reminders failed", e)));
+  },
+
   async fetch(req: Request, env: Env): Promise<Response> {
     const url = new URL(req.url);
+    if (url.pathname === "/api/push/key") return json({ key: pushReady(env) ? env.VAPID_PUBLIC_KEY : null });
+    if (url.pathname === "/api/push/notify" && req.method === "POST") return notify(req, env);
     if (url.pathname === "/api/videos" && req.method === "POST") return upload(req, env);
 
     const m = url.pathname.match(/^\/api\/videos\/(exercises\/[A-Za-z0-9-]+\.(?:mp4|mov|webm|m4v))$/);

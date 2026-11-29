@@ -21,6 +21,10 @@
   "r2_buckets": [
     { "binding": "VIDEOS", "bucket_name": "twe-videos" }
   ],
+  // Hourly: weekly check-in reminders (10 am in each client's time zone)
+  "triggers": { "crons": ["0 * * * *"] },
+  // Notifications: VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY and SUPABASE_SERVICE_ROLE_KEY are set as
+  // secrets in Cloudflare (the coach makes the key pair in the app: Weekly review → Set up notifications)
   "vars": {
     // Public project address (not a secret); used to check who's uploading
     "SUPABASE_URL": "https://ejzbipofxncmmiaoyjmu.supabase.co"

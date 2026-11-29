@@ -6,6 +6,7 @@ import { SCALES, checkinFlags, checkinState, delta } from "../../lib/checkin";
 import { addDays, fmtDate, fromYmd, ymd } from "../../lib/util";
 import { Empty, Loading, Spark, useLoad } from "../common";
 import { refreshCounts } from "./CoachShell";
+import { notify } from "../../lib/push";
 
 /** Coach → Check-ins: new ones to read (with change from last week), who hasn't checked in, and recent reviewed ones. */
 export default function CheckIns({ clients }: { clients: Profile[] }) {
@@ -72,6 +73,7 @@ export function CheckinCard({ c, prev, who, units, onDone }: { c: CheckIn; prev?
         setBusy(true);
         try {
           await store.reviewCheckin(c.id, note);
+          if (note.trim()) notify(c.clientId, "Euro replied to your check-in", note.trim(), "/");
           await store.addLog({ clientId: c.clientId, by: "coach", text: `Check-in reviewed (${c.weekOf})${note.trim() ? ": " + note.trim() : ""}` });
           onDone();
         } finally { setBusy(false); }

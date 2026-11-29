@@ -343,3 +343,5 @@ input[type="search"] { width: 100%; }
   .rvlist { position: static; flex-direction: row; overflow-x: auto; padding-bottom: 4px; }
   .rvitem { flex: none; min-width: 150px; }
 }
+.notify { border-color: var(--ink); margin-top: 12px; }
+.notify .bell { font-size: 22px; }

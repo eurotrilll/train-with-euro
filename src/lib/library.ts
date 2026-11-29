@@ -3,6 +3,7 @@
 import type { Block, Program, Workout } from "./types";
 import { store } from "./store";
 import { uid } from "./util";
+import { notify } from "./push";
 
 export interface ProgramFile {
   title: string;
@@ -53,6 +54,7 @@ export async function assignProgram(clientId: string, src: any, opts: { startDat
   }
   const prog = await store.createProgram({ clientId, title, startDate: opts.startDate, weeks: p.weeks }, p.workouts);
   await store.addLog({ clientId, by: "coach", text: `Added program ${title} (${p.weeks} weeks, ${p.workouts.length} workouts, starts ${opts.startDate})${opts.from ? " from " + opts.from : ""}` });
+  notify(clientId, "New program from Euro", `${title} starts ${opts.startDate}. Open the app to see your first workout.`, "/");
   return prog;
 }
 

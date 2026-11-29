@@ -10,7 +10,9 @@ import Programs from "./Programs";
 import Invites from "./Invites";
 import CheckIns from "./CheckIns";
 import WeeklyReview from "./WeeklyReview";
+import NotifyCard from "../NotifyCard";
 import { refreshCounts } from "./CoachShell";
+import { notify } from "../../lib/push";
 import { adherence, type Adherence } from "../../lib/adherence";
 
 const TABS = [
@@ -52,7 +54,7 @@ export default function CoachHome() {
       {tab === "library" && <Library />}
       {tab === "programs" && <Programs clients={data.clients} />}
       {tab === "checkins" && <CheckIns clients={data.clients} />}
-      {tab === "review" && <WeeklyReview clients={data.clients} />}
+      {tab === "review" && <><NotifyCard who="coach" /><div style={{ height: 12 }} /><WeeklyReview clients={data.clients} /></>}
     </div>
   );
 }
@@ -111,7 +113,7 @@ function SuggestionCard({ s, who, workouts, onDone }: { s: Suggestion; who: stri
         </div>
       )}
       <div className="row" style={{ marginTop: 12 }}>
-        <button className="btn small" disabled={busy} onClick={() => act(() => approve(s, patches))}>{s.autoApplied ? "Got it" : "Approve"}</button>
+        <button className="btn small" disabled={busy} onClick={() => act(async () => { await approve(s, patches); if (s.kind !== "today") notify(s.clientId, "Euro updated your plan", s.summary, "/"); })}>{s.autoApplied ? "Got it" : "Approve"}</button>
         {!s.autoApplied && <button className="btn ghost small" disabled={busy} onClick={() => act(() => reject(s))}>Decline</button>}
       </div>
     </div>

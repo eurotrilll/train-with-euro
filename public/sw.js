@@ -1,6 +1,6 @@
-// Train With Euro service worker: makes the app installable and opens fast.
+// Train With Euro service worker: makes the app installable, opens fast, and shows notifications.
 // Pages are always fetched fresh when online; the shell is cached for offline starts.
-const CACHE = "twe-shell-v4";
+const CACHE = "twe-shell-v5";
 self.addEventListener("install", e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(["/", "/manifest.webmanifest", "/icons/logo.png"])).then(() => self.skipWaiting()));
 });
@@ -21,4 +21,22 @@ self.addEventListener("fetch", e => {
       return res;
     }).catch(() => caches.match(req.mode === "navigate" ? "/" : req).then(r => r || Response.error()))
   );
+});
+
+// Notifications from the app's server (worker/index.ts)
+self.addEventListener("push", e => {
+  let m = {};
+  try { m = e.data ? e.data.json() : {}; } catch { m = { title: "Train With Euro", body: e.data && e.data.text() }; }
+  e.waitUntil(self.registration.showNotification(m.title || "Train With Euro", {
+    body: m.body || "", icon: "/icons/icon-192.png", badge: "/icons/favicon.png", tag: m.tag, data: { url: m.url || "/" },
+  }));
+});
+// Tap → open (or bring forward) the app on the right screen
+self.addEventListener("notificationclick", e => {
+  e.notification.close();
+  const url = new URL((e.notification.data && e.notification.data.url) || "/", self.location.origin).href;
+  e.waitUntil(self.clients.matchAll({ type: "window", includeUncontrolled: true }).then(list => {
+    for (const c of list) if (c.url.startsWith(self.location.origin) && "focus" in c) { c.navigate(url); return c.focus(); }
+    return self.clients.openWindow(url);
+  }));
 });

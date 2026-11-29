@@ -10,6 +10,7 @@ import { addDays, fmtDate, fromYmd, workoutDate, ymd } from "../../lib/util";
 import { Empty, Loading, useLoad } from "../common";
 import { AdherenceStats, FlagTag } from "./CoachHome";
 import { refreshCounts } from "./CoachShell";
+import { notify } from "../../lib/push";
 import { INTENSITY, fmtMins } from "../client/Activities";
 
 const KIND: Record<Suggestion["kind"], string> = { load: "Weights", volume: "Sets", swap: "Swap", today: "Today", deload: "Deload", run: "Runs", recovery: "Recovery" };
@@ -109,6 +110,9 @@ function ClientWeek({ client, checkin, prev, pending, onDone, last }: {
     setBusy(true); setErr(null);
     try {
       for (const s of pending) if (picked.has(s.id)) await approve(s);
+      const approvedN = pending.filter(s => picked.has(s.id) && s.kind !== "today").length;
+      if (reply.trim()) notify(client.id, "Euro replied to your check-in", reply.trim(), "/");
+      else if (approvedN) notify(client.id, "Euro updated your plan", `${approvedN} change${approvedN > 1 ? "s" : ""} to your coming workouts.`, "/");
       if (checkin) {
         await store.reviewCheckin(checkin.id, reply);
         await store.addLog({ clientId: client.id, by: "coach", text: `Weekly review (${checkin.weekOf})${reply.trim() ? ": " + reply.trim() : ""}` });

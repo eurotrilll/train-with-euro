@@ -10,6 +10,7 @@ import CardioLog from "./Cardio";
 import { finishSession, startSession } from "../../lib/actions";
 import { fmtClock, painSwap, parseReps, trainedMuscles, type PR } from "../../lib/engine";
 import { extractFrames } from "../../lib/frames";
+import { notify } from "../../lib/push";
 import { fmtDate, uid, workoutDate } from "../../lib/util";
 import { Chips, Err, Loading, useLoad, useSync } from "../common";
 
@@ -79,6 +80,12 @@ export default function WorkoutPage({ me }: { me: Profile }) {
         <Feedback session={session} onDone={async fb => {
           const s = { ...session, feedback: fb };
           const out = await finishSession(s, w);
+          notify("coach", `${me.name.split(" ")[0]} finished ${w.title}`, [
+            out.prs.length ? `PR: ${out.prs.map(p => p.name).join(", ")}` : null,
+            s.pain.length ? `Pain: ${s.pain.map(p => `${p.area} ${p.score}/10`).join(", ")}` : null,
+            out.suggestions.length ? `${out.suggestions.length} change${out.suggestions.length > 1 ? "s" : ""} to review` : null,
+            s.note || null,
+          ].filter(Boolean).join(" · ") || "Workout done.", "/coach/review");
           setSession(s); setFiled(out.suggestions); setPrs(out.prs); setStage("done");
         }} />
       )}
@@ -515,6 +522,7 @@ function FormCheckPanel({ rx, session, onClose }: { rx: Rx; session: Session; on
   const send = async () => {
     setBusy("Sending…");
     await store.addFormCheck({ id: uid(), clientId: session.clientId, sessionId: session.id, rxId: rx.id, exercise: rx.name, frames, note, status: "new", createdAt: new Date().toISOString() });
+    notify("coach", `Form check: ${rx.name}`, note || "New video frames to look at.", "/coach/form");
     setBusy(null); setSent(true);
   };
   if (sent) return <div className="card flat" style={{ marginTop: 10 }}>Sent to Euro ✓ <button className="link" onClick={onClose}>Close</button></div>;

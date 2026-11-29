@@ -75,6 +75,11 @@ export interface Store {
   claimInvite(code?: string): Promise<string | null>;
   /** Coach: email the client their sign-in link for an invite. Doesn't touch the coach's own session. */
   emailInvite(inv: Invite): Promise<void>;
+  /** Notifications: remember this device for the signed-in person */
+  savePushSubscription(endpoint: string, p256dh: string, auth: string, tz: string): Promise<void>;
+  deletePushSubscription(endpoint: string): Promise<void>;
+  /** The signed-in person's request headers, for the app's own server (/api/...) */
+  authHeaders?(): Promise<Record<string, string>>;
   /** Offline support (live app only): send what's waiting, and watch the outbox. */
   sync?(): Promise<void>;
   syncState?(): { pending: number; online: boolean; syncing: boolean; lastError?: string };
@@ -270,6 +275,8 @@ export function demoStore(): Store {
       await ok(); return x.name || "ok";
     },
     emailInvite: async () => { throw new Error("Demo mode can't send email. Copy the link instead."); },
+    savePushSubscription: async () => { throw new Error("Notifications work on the live app, not in demo mode."); },
+    deletePushSubscription: async () => {},
     demoJoin: async (code, email) => {
       const x = (db.invites || []).find(i => i.code === normCode(code) && i.status === "pending");
       if (!x) throw new Error("This invite isn't valid anymore.");
@@ -481,6 +488,12 @@ export function cloudStore(url: string, key: string): Store {
       if (r.error) { if (/claim_invite/.test(r.error.message)) return null; throw new Error(r.error.message); }
       return (r.data as string | null) || null;
     },
+    savePushSubscription: async (endpoint, p256dh, auth, tz) => {
+      const r = await sb.rpc("save_push_subscription", { p_endpoint: endpoint, p_p256dh: p256dh, p_auth: auth, p_tz: tz });
+      if (r.error) throw new Error(/save_push_subscription/.test(r.error.message) ? "Notifications aren't switched on yet: run supabase/migrations/006_push.sql in Supabase." : r.error.message);
+    },
+    deletePushSubscription: async endpoint => { await sb.from("push_subscriptions").delete().eq("endpoint", endpoint); },
+    authHeaders: () => authHeaders(),
     emailInvite: async inv => {
       if (!inv.email) throw new Error("Add their email first.");
       // a throwaway client so sending their link never signs the coach out
