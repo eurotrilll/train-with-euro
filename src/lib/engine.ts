@@ -57,11 +57,31 @@ export interface TodayPlan {
 /** Readiness score 3–15 (higher = fresher). */
 export const readinessScore = (r: Readiness) => r.sleep + r.energy + (6 - r.soreness);
 
-export function planToday(w: Workout, r: Readiness | undefined, s: ClientSettings, recent: Activity[] = []): TodayPlan {
+/** Days without a finished workout before the first one back starts lighter. */
+export const COMEBACK_DAYS = 10;
+
+/**
+ * Today's version of a workout. `daysOff` = days since their last finished workout:
+ * 10 or more and the first session back is about 10% lighter (strength barely drops in two weeks off,
+ * but joints and tendons like an easy first day back).
+ */
+export function planToday(w: Workout, r: Readiness | undefined, s: ClientSettings, recent: Activity[] = [], daysOff?: number): TodayPlan {
   const blocks = clone(w.blocks);
   const changes: string[] = [];
   let mode: SessionMode = "normal";
   const hardYesterday = hardLoadYesterday(recent, blocks);
+  const comeback = daysOff != null && daysOff >= COMEBACK_DAYS;
+  if (comeback) {
+    for (const rx of allItems(blocks)) {
+      if (!isTrainable(rx) || rx.locked || !rx.load) continue;
+      const step = stepFor(rx, s);
+      let to = roundTo(rx.load * 0.9, step);
+      if (to >= rx.load && step) to = rx.load - step; // big jumps (kettlebells): at least one step down
+      if (to > 0) rx.load = to;
+    }
+    changes.push(`Back after ${daysOff} days: about 10% lighter today`);
+    mode = "light";
+  }
   if (!r && !hardYesterday) return { mode, blocks, changes };
   if (hardYesterday) {
     for (const rx of allItems(blocks)) {
@@ -116,9 +136,9 @@ export function planToday(w: Workout, r: Readiness | undefined, s: ClientSetting
       if (!isTrainable(rx) || rx.locked) continue;
       if (rx.sets > 1) rx.sets -= 1;
       if (rx.rpe) rx.rpe = Math.max(5, rx.rpe - 1);
-      if (rx.load) rx.load = roundTo(rx.load * 0.9, stepFor(rx, s));
+      if (rx.load && !comeback) rx.load = roundTo(rx.load * 0.9, stepFor(rx, s)); // already lighter after a break
     }
-    changes.push("Low-energy day: 1 less set, RPE 1 lower, about 10% lighter");
+    changes.push(comeback ? "Low-energy day: 1 less set, RPE 1 lower" : "Low-energy day: 1 less set, RPE 1 lower, about 10% lighter");
     if (mode === "normal") mode = "light";
   }
 

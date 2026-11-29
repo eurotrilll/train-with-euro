@@ -52,6 +52,10 @@ export interface ClientSettings {
   intakeMatched?: boolean;
   /** Turn off the mobility check (every 8 weeks by default) */
   mobilityChecksOff?: boolean;
+  /** What their body weight should do: drives the "weight flat 3 weeks" flag (off for "maintain") */
+  weightGoal?: "lose" | "gain" | "maintain";
+  /** Daily protein target in grams, shown in the weekly check-in */
+  proteinTarget?: number;
 }
 
 /** One prescribed exercise inside a workout. */
@@ -180,6 +184,8 @@ export interface Session {
   painOpened?: boolean;
   /** Lifts: "Full range on every rep?" Short = the weight holds, whatever the reps say. */
   range?: Record<string, "full" | "short">;
+  /** First workout back after this many days off (10+): it started lighter */
+  comeback?: number;
   /** Mobility moves: how it felt. Easy twice in a row = ready for the next level. */
   feel?: Record<string, Feel>;
   done: boolean;
@@ -292,6 +298,8 @@ export interface CheckInAnswers {
   stress?: number;
   recovery?: number;
   nutrition?: number;
+  /** Days this week they hit their protein, 0–7 */
+  proteinDays?: number;
   wins?: string;
   hard?: string;
   note?: string;

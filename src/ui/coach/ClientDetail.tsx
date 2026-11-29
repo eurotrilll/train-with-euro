@@ -175,6 +175,8 @@ function Settings({ s, onSaved }: { s: ClientSettings; onSaved: () => void }) {
     if ((x.checkinDay ?? 0) !== (s.checkinDay ?? 0) || !!x.checkinsOff !== !!s.checkinsOff) diff.push(x.checkinsOff ? "weekly check-in off" : `weekly check-in on ${DAYS[x.checkinDay ?? 0]}`);
     if (!!x.trackActivities !== !!s.trackActivities) diff.push(`activity outside the gym ${x.trackActivities ? "shown" : "hidden"}`);
     if (!!x.mobilityChecksOff !== !!s.mobilityChecksOff) diff.push(`mobility check ${x.mobilityChecksOff ? "off" : "on (every 8 weeks)"}`);
+    if (x.weightGoal !== s.weightGoal) diff.push(`weight goal ${x.weightGoal || "not set"}`);
+    if (x.proteinTarget !== s.proteinTarget) diff.push(`protein target ${x.proteinTarget ? x.proteinTarget + " g" : "not set"}`);
     if (diff.length) await store.addLog({ clientId: x.clientId, by: "coach", text: "Settings · " + diff.join("; ") });
     setMsg("Saved"); onSaved();
   };
@@ -210,6 +212,18 @@ function Settings({ s, onSaved }: { s: ClientSettings; onSaved: () => void }) {
       <p className="small mute" style={{ margin: 0 }}>Pops up when they open the app that day; a catch-up card for two days after.</p>
       <label className="switch"><input type="checkbox" checked={!!x.trackActivities} onChange={e => set({ trackActivities: e.target.checked })} /> Track activity outside the gym</label>
       <p className="small mute" style={{ margin: 0 }}>For clients who also do pilates, yoga, climbing, swimming, boxing, dance and so on. On: an "Outside the gym" log on their home screen. Off: they only see a small link, and it turns on by itself once they log something.</p>
+      <div className="row">
+        <label className="f grow">Body weight goal
+          <select value={x.weightGoal || ""} onChange={e => set({ weightGoal: (e.target.value || undefined) as ClientSettings["weightGoal"] })}>
+            <option value="">Not set</option><option value="lose">Lose</option><option value="gain">Gain</option><option value="maintain">Maintain</option>
+          </select>
+        </label>
+        <label className="f grow">Protein a day (g)
+          <input type="number" inputMode="numeric" min={0} max={400} placeholder={x.units === "lb" ? "e.g. 150" : "e.g. 140"} value={x.proteinTarget ?? ""}
+            onChange={e => set({ proteinTarget: e.target.value === "" ? undefined : Math.max(0, Math.round(Number(e.target.value))) })} />
+        </label>
+      </div>
+      <p className="small mute" style={{ margin: 0 }}>The weekly check-in asks how many days they hit their protein. If weight hasn't moved for 3 weeks you get a flag (not for "Maintain"). A good start: about 0.7–1 g per lb of body weight.</p>
       <label className="switch"><input type="checkbox" checked={!x.mobilityChecksOff} onChange={e => set({ mobilityChecksOff: !e.target.checked })} /> Mobility check every 8 weeks</label>
       <p className="small mute" style={{ margin: 0 }}>Five quick tests (ankles, toe touch, deep squat, sit to stand, arms up the wall). A card on their home screen when it's due; results on their page and yours.</p>
       <label className="switch"><input type="checkbox" checked={x.autoApplyToday} onChange={e => set({ autoApplyToday: e.target.checked })} /> Apply today's check-in changes right away</label>

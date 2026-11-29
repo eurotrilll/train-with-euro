@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import type { CheckIn, ClientSettings, Profile } from "../../lib/types";
 import { store } from "../../lib/store";
-import { SCALES, checkinFlags, checkinState, delta } from "../../lib/checkin";
+import { FLAT_FIX, SCALES, checkinFlags, checkinState, delta } from "../../lib/checkin";
 import { addDays, fmtDate, fromYmd, ymd } from "../../lib/util";
 import { Empty, Loading, Spark, useLoad } from "../common";
 import { refreshCounts } from "./CoachShell";
@@ -34,21 +34,23 @@ export default function CheckIns({ clients }: { clients: Profile[] }) {
     <div className="stack">
       {missing.length > 0 && <p className="small" style={{ margin: 0 }}><b>Not in yet this week:</b> {missing.map(c => c.name).join(", ")}</p>}
       {!fresh.length && <Empty>No new check-ins. Clients get a check-in pop-up on their check-in day (Sunday unless you change it in their settings).</Empty>}
-      {fresh.map(c => <CheckinCard key={c.id} c={c} prev={prevOf(c)} who={name(c.clientId)} units={data.settings.get(c.clientId)?.units || "kg"} onDone={changed} />)}
+      {fresh.map(c => <CheckinCard key={c.id} c={c} prev={prevOf(c)} who={name(c.clientId)} settings={data.settings.get(c.clientId)} history={data.all.filter(x => x.clientId === c.clientId)} onDone={changed} />)}
       {done.length > 0 && (
         <>
           <button className="link" style={{ alignSelf: "flex-start" }} onClick={() => setShowDone(!showDone)}>{showDone ? "Hide" : "Show"} reviewed ({done.length})</button>
-          {showDone && done.map(c => <CheckinCard key={c.id} c={c} prev={prevOf(c)} who={name(c.clientId)} units={data.settings.get(c.clientId)?.units || "kg"} onDone={changed} />)}
+          {showDone && done.map(c => <CheckinCard key={c.id} c={c} prev={prevOf(c)} who={name(c.clientId)} settings={data.settings.get(c.clientId)} history={data.all.filter(x => x.clientId === c.clientId)} onDone={changed} />)}
         </>
       )}
     </div>
   );
 }
 
-export function CheckinCard({ c, prev, who, units, onDone }: { c: CheckIn; prev?: CheckIn; who?: string; units: string; onDone: () => void }) {
+export function CheckinCard({ c, prev, who, settings, history = [], onDone }: { c: CheckIn; prev?: CheckIn; who?: string; settings?: ClientSettings; history?: CheckIn[]; onDone: () => void }) {
   const [note, setNote] = useState(c.coachNote || "");
   const [busy, setBusy] = useState(false);
-  const flags = checkinFlags(c.answers, prev?.answers);
+  const units = settings?.units || "kg";
+  const flags = checkinFlags(c.answers, prev?.answers, { history, weekOf: c.weekOf, units, goal: settings?.weightGoal });
+  const flat = flags.some(f => f.startsWith("Weight flat"));
   const a = c.answers, p = prev?.answers;
   return (
     <div className={`card${flags.length && c.status === "new" ? " warn" : ""}`}>
@@ -58,12 +60,14 @@ export function CheckinCard({ c, prev, who, units, onDone }: { c: CheckIn; prev?
         <span className="small mute">week of {fmtDate(fromYmd(c.weekOf), { month: "short", day: "numeric" })}</span>
       </div>
       {flags.length > 0 && <div className="row" style={{ marginTop: 8 }}>{flags.map(f => <span key={f} className="tag warn">{f}</span>)}</div>}
+      {flat && <p className="small" style={{ margin: "8px 0 0" }}>{FLAT_FIX}</p>}
       <div className="cigrid">
         {a.weight != null && <div><b>{a.weight}<small> {units}</small></b><span>Weight{delta(a.weight, p?.weight) ? ` · ${delta(a.weight, p?.weight)}` : ""}</span></div>}
         {SCALES.map(s => {
           const v = a[s.k] as number | undefined, d = delta(v, p?.[s.k] as number | undefined, 0);
           return <div key={s.k}><b>{v ?? "–"}<small>/5</small></b><span>{s.label}{d && d !== "+0" ? ` · ${d}` : ""}</span></div>;
         })}
+        {a.proteinDays != null && <div><b>{a.proteinDays}<small>/7</small></b><span>Protein days{p?.proteinDays != null && a.proteinDays !== p.proteinDays ? ` · ${delta(a.proteinDays, p.proteinDays, 0)}` : ""}</span></div>}
       </div>
       {a.wins && <p className="small" style={{ margin: "10px 0 0" }}><b>Wins:</b> {a.wins}</p>}
       {a.hard && <p className="small" style={{ margin: "6px 0 0" }}><b>Hard:</b> {a.hard}</p>}
@@ -96,19 +100,20 @@ export function CheckinHistory({ clientId, settings }: { clientId: string; setti
       )}
       <div style={{ overflowX: "auto" }}>
         <table className="logt citable">
-          <thead><tr><th>Week of</th><th>Wt</th>{SCALES.map(s => <th key={s.k}>{s.label.split(" ")[0]}</th>)}</tr></thead>
+          <thead><tr><th>Week of</th><th>Wt</th>{SCALES.map(s => <th key={s.k}>{s.label.split(" ")[0]}</th>)}<th>Protein</th></tr></thead>
           <tbody>
             {data.map(c => (
               <tr key={c.id}>
                 <td>{fmtDate(fromYmd(c.weekOf), { month: "short", day: "numeric" })}{c.status === "new" ? " •" : ""}</td>
                 <td>{c.answers.weight ?? "–"}</td>
                 {SCALES.map(s => <td key={s.k}>{(c.answers[s.k] as number | undefined) ?? "–"}</td>)}
+                <td>{c.answers.proteinDays != null ? `${c.answers.proteinDays}/7` : "–"}</td>
               </tr>
             ))}
           </tbody>
         </table>
       </div>
-      {data.filter(c => c.status === "new").map(c => <CheckinCard key={c.id} c={c} prev={data.find(x => x.weekOf < c.weekOf)} units={settings.units} onDone={reload} />)}
+      {data.filter(c => c.status === "new").map(c => <CheckinCard key={c.id} c={c} prev={data.find(x => x.weekOf < c.weekOf)} settings={settings} history={data} onDone={reload} />)}
     </div>
   );
 }

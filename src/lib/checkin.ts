@@ -1,6 +1,6 @@
 /* Weekly check-in timing and the numbers the coach sees. Pure functions. */
 import type { CheckIn, CheckInAnswers, ClientSettings } from "./types";
-import { addDays, ymd } from "./util";
+import { addDays, fromYmd, ymd } from "./util";
 
 /** How long after the check-in day it can still be filled in (catch-up card, no pop-up). */
 export const GRACE_DAYS = 2;
@@ -37,14 +37,41 @@ export const SCALES: { k: keyof CheckInAnswers; label: string; lo: string; hi: s
   { k: "nutrition", label: "Eating on track", lo: "off", hi: "on point" },
 ];
 
-/** Things worth the coach's attention. */
-export function checkinFlags(a: CheckInAnswers, prev?: CheckInAnswers): string[] {
+/** Weeks of no change before body weight counts as flat. */
+export const FLAT_WEEKS = 3;
+
+/**
+ * Body weight hasn't moved for 3 weeks (4 weigh-ins, within ½ kg / 1 lb), counting back from `weekOf`.
+ * Off when the goal is to maintain. Returns the flag text, or null.
+ * The fix is one change, not five: protein, portions, or training effort.
+ */
+export function weightFlat(history: CheckIn[], weekOf: string, units: "kg" | "lb", goal?: ClientSettings["weightGoal"]): string | null {
+  if (goal === "maintain") return null;
+  const pts = history.filter(c => c.weekOf <= weekOf && c.answers.weight != null)
+    .sort((a, b) => b.weekOf.localeCompare(a.weekOf));
+  const seen = new Set<string>();
+  const uniq = pts.filter(c => (seen.has(c.weekOf) ? false : (seen.add(c.weekOf), true))).slice(0, FLAT_WEEKS + 1);
+  if (uniq.length < FLAT_WEEKS + 1) return null;
+  const span = Math.round((fromYmd(uniq[0].weekOf).getTime() - fromYmd(uniq[uniq.length - 1].weekOf).getTime()) / 864e5);
+  if (span < FLAT_WEEKS * 7 - 1 || span > (FLAT_WEEKS + 2) * 7) return null; // need weekly weigh-ins, not old ones
+  const ws = uniq.map(c => c.answers.weight!);
+  if (Math.max(...ws) - Math.min(...ws) > (units === "kg" ? 0.5 : 1)) return null;
+  return goal === "lose" ? "Weight flat 3 weeks (goal: lose)" : goal === "gain" ? "Weight flat 3 weeks (goal: gain)" : "Weight flat 3 weeks";
+}
+
+/** What to do about a flat weight, in one line. */
+export const FLAT_FIX = "Change one thing, not five: more protein, smaller or bigger portions, or more training effort.";
+
+/** Things worth the coach's attention. With `ctx`, also looks back over earlier check-ins (flat weight). */
+export function checkinFlags(a: CheckInAnswers, prev?: CheckInAnswers, ctx?: { history: CheckIn[]; weekOf: string; units: "kg" | "lb"; goal?: ClientSettings["weightGoal"] }): string[] {
   const f: string[] = [];
   if (a.sleep != null && a.sleep <= 2) f.push("Poor sleep");
   if (a.energy != null && a.energy <= 2) f.push("Low energy");
   if (a.stress != null && a.stress >= 4) f.push("High stress");
   if (a.recovery != null && a.recovery <= 2) f.push("Not recovering");
   if (a.nutrition != null && a.nutrition <= 2) f.push("Eating off track");
+  if (a.proteinDays != null && a.proteinDays <= 2) f.push(`Protein ${a.proteinDays}/7 days`);
+  if (ctx) { const flat = weightFlat(ctx.history, ctx.weekOf, ctx.units, ctx.goal); if (flat) f.push(flat); }
   if (prev) for (const s of SCALES) {
     const now = a[s.k] as number | undefined, was = prev[s.k] as number | undefined;
     if (now == null || was == null) continue;
