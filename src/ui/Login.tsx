@@ -26,6 +26,9 @@ export default function Login() {
             className="codebox" style={{ flex: 1, width: "auto", color: "var(--ink)" }} autoCapitalize="characters" autoComplete="off" />
           <button className="btn ghost small" style={{ color: "#fff", borderColor: "#fff" }} disabled={!code.trim()}>Join</button>
         </form>
+        <p className="center small" style={{ color: "#8f8b84", marginTop: 20 }}>
+          <a href="/privacy" style={{ color: "inherit" }}>Privacy</a> · <a href="/terms" style={{ color: "inherit" }}>Terms</a>
+        </p>
       </div>
     </div>
   );
