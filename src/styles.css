@@ -324,3 +324,7 @@ input[type="search"] { width: 100%; }
 .fbdot { flex: none; width: 24px; height: 24px; border-radius: 50%; border: 2px solid var(--soft); display: inline-flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 800; }
 .fbdot.done { background: var(--ink); border-color: var(--ink); color: #fff; }
 .sets .x[data-on="filled"] { color: var(--mute); border-style: dashed; }
+.syncbadge { display: inline-flex; align-items: center; gap: 6px; background: #ffffff14; border: 1px solid #fff5; color: #fff; border-radius: 999px; padding: 4px 10px; font-size: 12px; font-weight: 600; cursor: pointer; white-space: nowrap; }
+.syncbadge.light { background: var(--paper); color: var(--ink); border-color: var(--soft); }
+.syncbadge .dot { width: 8px; height: 8px; border-radius: 50%; background: #e0b341; }
+.syncbadge .dot.off { background: #e5484d; }

@@ -11,7 +11,7 @@ import { finishSession, startSession } from "../../lib/actions";
 import { fmtClock, painSwap, parseReps, trainedMuscles, type PR } from "../../lib/engine";
 import { extractFrames } from "../../lib/frames";
 import { fmtDate, uid, workoutDate } from "../../lib/util";
-import { Chips, Err, Loading, useLoad } from "../common";
+import { Chips, Err, Loading, useLoad, useSync } from "../common";
 
 const AREAS = ["knee", "shoulder", "low back", "hip", "elbow", "wrist", "ankle", "neck"];
 
@@ -140,11 +140,13 @@ function Train({ session, setSession, settings, prev, prevW, lib, onFinish }: {
 }) {
   const timer = useRef<number>();
   const [saved, setSaved] = useState(true);
+  const [saveErr, setSaveErr] = useState<string | null>(null);
+  const sync = useSync();
   const update = (fn: (s: Session) => Session) => {
     const next = fn(JSON.parse(JSON.stringify(session)));
     setSession(next); setSaved(false);
     window.clearTimeout(timer.current);
-    timer.current = window.setTimeout(() => store.saveSession(next).then(() => setSaved(true)), 500);
+    timer.current = window.setTimeout(() => store.saveSession(next).then(() => { setSaved(true); setSaveErr(null); }).catch(e => setSaveErr(String(e?.message || e))), 500);
   };
   useEffect(() => () => window.clearTimeout(timer.current), []);
   const [rest, setRest] = useState<{ until: number; total: number; label: string } | null>(null);
@@ -183,7 +185,9 @@ function Train({ session, setSession, settings, prev, prevW, lib, onFinish }: {
       <label className="f" style={{ marginTop: 20 }}>Notes for Euro
         <textarea value={session.note || ""} onChange={e => update(s => ({ ...s, note: e.target.value }))} placeholder="How it felt, sleep, anything to change" />
       </label>
-      <p className="small mute center">{saved ? "Saved" : "Saving…"}</p>
+      <p className={`small center${saveErr ? "" : " mute"}`} role="status" style={saveErr ? { color: "var(--warn)" } : undefined}>
+        {saveErr ? `Couldn't save: ${saveErr}` : !saved ? "Saving…" : sync.pending ? "Saved on this phone · sends when you have signal" : "Saved"}
+      </p>
       <button className="btn block" onClick={() => store.saveSession(session).then(onFinish)}>Finish workout</button>
       {rest && <RestTimer rest={rest} onChange={setRest} />}
     </div>

@@ -2,7 +2,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { NavLink, useLocation } from "react-router-dom";
 import type { Profile } from "../../lib/types";
 import { store } from "../../lib/store";
-import { useLoad } from "../common";
+import { SyncBadge, useLoad } from "../common";
 
 /* Line icons, 20px, drawn with currentColor so they follow the sidebar's text color */
 const I = {
@@ -62,6 +62,7 @@ export default function CoachShell({ me, onSignOut, children }: { me: Profile; o
         </button>
         <img src="/icons/logo.png" alt="" />
         <span className="brand">Train With Euro</span>
+        <span style={{ marginLeft: "auto" }}><SyncBadge /></span>
       </header>
 
       <aside className={`side${open ? " open" : ""}`} aria-label="Coach menu">
@@ -82,6 +83,7 @@ export default function CoachShell({ me, onSignOut, children }: { me: Profile; o
           {item("/coach/log", I.clock, "Change log")}
         </nav>
         <div className="side-foot">
+          <SyncBadge />
           {store.mode === "demo" && <span className="tag" style={{ borderColor: "#fff8", color: "#fff" }}>Demo</span>}
           <div className="who"><span className="av">{me.name.slice(0, 1).toUpperCase()}</span><span className="grow">{me.name}<small>Coach</small></span></div>
           <button className="iconbtn" onClick={onSignOut} aria-label="Sign out" title="Sign out"><Icon d={I.out} /></button>

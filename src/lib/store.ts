@@ -9,6 +9,7 @@ import type {
 } from "./types";
 import { DEMO_CLIENT, DEMO_COACH, DEMO_LIBRARY, defaultSettings, demoProgram } from "./seed";
 import { uid } from "./util";
+import { withOffline } from "./offline";
 
 export interface Store {
   mode: "demo" | "cloud";
@@ -74,6 +75,10 @@ export interface Store {
   claimInvite(code?: string): Promise<string | null>;
   /** Coach: email the client their sign-in link for an invite. Doesn't touch the coach's own session. */
   emailInvite(inv: Invite): Promise<void>;
+  /** Offline support (live app only): send what's waiting, and watch the outbox. */
+  sync?(): Promise<void>;
+  syncState?(): { pending: number; online: boolean; syncing: boolean; lastError?: string };
+  onSync?(cb: (s: { pending: number; online: boolean; syncing: boolean; lastError?: string }) => void): () => void;
   /** Demo only: join as a new client from an invite. */
   demoJoin?(code: string, email: string): Promise<void>;
 
@@ -322,10 +327,14 @@ export function cloudStore(url: string, key: string): Store {
   return {
     mode: "cloud",
     me: async () => {
-      const { data } = await sb.auth.getUser();
-      if (!data.user) return null;
-      const r = await sb.from("profiles").select("*").eq("id", data.user.id).maybeSingle();
-      return r.data ? toProfile(r.data) : { id: data.user.id, name: data.user.email || "", role: "client", email: data.user.email || undefined };
+      // the session is kept on the phone, so this works without signal
+      const { data } = await sb.auth.getSession();
+      const user = data.session?.user;
+      if (!user) return null;
+      const r = await sb.from("profiles").select("*").eq("id", user.id).maybeSingle();
+      // no signal: throw, so the offline layer answers with the last known profile (never guess "client")
+      if (r.error) throw new Error(r.error.message);
+      return r.data ? toProfile(r.data) : { id: user.id, name: user.email || "", role: "client", email: user.email || undefined };
     },
     onAuthChange: cb => {
       const { data } = sb.auth.onAuthStateChange(() => cb());
@@ -523,4 +532,4 @@ export function cloudStore(url: string, key: string): Store {
 const URL_ = import.meta.env.VITE_SUPABASE_URL as string | undefined;
 const KEY_ = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined;
 
-export const store: Store = URL_ && KEY_ ? cloudStore(URL_, KEY_) : demoStore();
+export const store: Store = URL_ && KEY_ ? withOffline(cloudStore(URL_, KEY_)) : demoStore();
