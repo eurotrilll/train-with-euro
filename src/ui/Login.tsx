@@ -10,7 +10,7 @@ export default function Login() {
       <div style={{ width: "100%", maxWidth: 380 }} className="stack">
         <img src="/icons/logo.png" alt="Train With Euro" style={{ width: 120, height: 120, borderRadius: "50%", background: "#fff", display: "block", margin: "0 auto 8px" }} />
         <h1 className="center" style={{ fontSize: 30 }}>Train With Euro</h1>
-        <p className="center" style={{ color: "#bdb9b1", marginTop: 4 }}>Join RangeGang</p>
+        <p className="center" style={{ color: "#bdb9b1", marginTop: 4 }}>Join Range Gang</p>
 
         {store.mode === "demo" ? (
           <div className="stack" style={{ marginTop: 24 }}>

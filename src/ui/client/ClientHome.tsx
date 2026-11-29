@@ -5,6 +5,7 @@ import { store } from "../../lib/store";
 import { fmtDate, programPos, workoutDate } from "../../lib/util";
 import { Empty, Err, Loading, useLoad } from "../common";
 import ActivityCard from "./Activities";
+import NotifyPrompt from "./NotifyPrompt";
 import WeeklyCheckin from "./CheckIn";
 
 export default function ClientHome({ me }: { me: Profile }) {
@@ -19,7 +20,7 @@ export default function ClientHome({ me }: { me: Profile }) {
   if (error) return <Err msg={error} />;
   if (!data) return <Loading />;
   const program = data.programs[data.programs.length - 1];
-  if (!program) return <><WeeklyCheckin me={me} settings={data.settings} workoutsDone={0} workoutsDue={0} /><Empty>Euro hasn't added your program yet. Check back soon.</Empty><ActivityCard me={me} settings={data.settings} /></>;
+  if (!program) return <><NotifyPrompt me={me} /><WeeklyCheckin me={me} settings={data.settings} workoutsDone={0} workoutsDue={0} /><Empty>Euro hasn't added your program yet. Check back soon.</Empty><ActivityCard me={me} settings={data.settings} /></>;
 
   const today = new Date(); today.setHours(0, 0, 0, 0);
   const pos = programPos(program.startDate, program.weeks, today);
@@ -99,6 +100,7 @@ export default function ClientHome({ me }: { me: Profile }) {
       </div>
 
       <ActivityCard me={me} settings={data.settings} />
+      <NotifyPrompt me={me} />
 
       <Link to="/progress" className="btn ghost block" style={{ marginTop: 24 }}>My progress</Link>
     </div>

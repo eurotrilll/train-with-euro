@@ -235,7 +235,7 @@ input[type="search"] { width: 100%; }
 @media (min-width: 700px) { .sheet-backdrop { align-items: center; } .sheet { border-radius: 20px; padding: 24px; } }
 @keyframes sheet-up { from { transform: translateY(40px); opacity: 0; } to { transform: none; opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .sheet { animation: none; } }
-.checkin-card { width: 100%; margin-top: 12px; background: #fff; font: inherit; color: inherit; border-color: var(--ink); }
+.checkin-card { flex-wrap: nowrap; width: 100%; margin-top: 12px; background: #fff; font: inherit; color: inherit; border-color: var(--ink); }
 .cigrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; margin-top: 10px; }
 .cigrid > div { border: 2px solid var(--soft); border-radius: 12px; padding: 8px 10px; }
 .cigrid b { display: block; font: 800 20px/1.1 var(--head); }
@@ -346,3 +346,8 @@ input[type="search"] { width: 100%; }
 .pushsetup { margin-top: 4px; }
 .setrow { padding: 10px 0 0; border-top: 1px solid var(--soft); }
 .top .topbtn { border: 1px solid #fff5; color: #fff; border-radius: 999px; padding: 6px 12px; font-size: 13px; text-decoration: none; }
+/* notifications ask, right after joining */
+.nprompt { text-align: center; padding-top: 28px; }
+.nprompt h2 { font-size: 26px; }
+.nprompt p { margin: 12px 0 20px; font-size: 16px; }
+.nprompt .nlater { display: block; margin: 14px auto 4px; font-size: 15px; }
