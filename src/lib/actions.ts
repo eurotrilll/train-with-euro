@@ -1,15 +1,19 @@
 /* High-level actions that tie the engine to the store. */
-import { applyPatch, cardioSuggestions, describePatch, loadCall, planToday, sessionPRs, stallSuggestions, suggestionsFromSession, type PR } from "./engine";
-import type { Patch, Readiness, Session, Suggestion, Workout } from "./types";
+import { applyPatch, cardioSuggestions, recoverySuggestion, describePatch, loadCall, planToday, sessionPRs, stallSuggestions, suggestionsFromSession, type PR } from "./engine";
+import type { CheckIn, Patch, Readiness, Session, Suggestion, Workout } from "./types";
 import { store } from "./store";
-import { uid, ymd } from "./util";
+import { addDays, fromYmd, uid, workoutDate, ymd } from "./util";
 
 /** Start (or reopen) today's session for a workout, applying the readiness check. */
 export async function startSession(clientId: string, w: Workout, r: Readiness | undefined): Promise<Session> {
   const existing = await store.getSession(clientId, w.id);
   if (existing && (existing.done || existing.readiness)) return existing;
-  const s = await store.getSettings(clientId);
-  const plan = planToday(w, r, s);
+  const yesterday = new Date(); yesterday.setDate(yesterday.getDate() - 1);
+  const [s, recent] = await Promise.all([
+    store.getSettings(clientId),
+    store.listActivities(clientId, ymd(yesterday)).catch(() => []), // outside activity is optional
+  ]);
+  const plan = planToday(w, r, s, recent);
   const session: Session = {
     id: existing?.id || uid(), clientId, workoutId: w.id, date: ymd(new Date()),
     readiness: r, mode: plan.mode, blocks: w.blocks, todayChanges: [], logs: existing?.logs || {}, pain: [], done: false,
@@ -91,4 +95,22 @@ export async function approve(sug: Suggestion, patches: Patch[] = sug.patches): 
 export async function reject(sug: Suggestion): Promise<void> {
   await store.updateSuggestion({ ...sug, status: "rejected", decidedAt: new Date().toISOString() });
   await store.addLog({ clientId: sug.clientId, by: "coach", text: "Declined · " + sug.summary });
+}
+
+/** After a weekly check-in: if the week says "recover", file a lighter-week suggestion for the coach. */
+export async function checkinFollowUp(c: CheckIn): Promise<Suggestion | null> {
+  const [settings, programs, workouts, acts] = await Promise.all([
+    store.getSettings(c.clientId), store.listPrograms(c.clientId), store.listWorkouts(c.clientId),
+    store.listActivities(c.clientId, ymd(addDays(fromYmd(c.weekOf), -6))).catch(() => []),
+  ]);
+  const program = programs[programs.length - 1];
+  if (!program) return null;
+  const from = fromYmd(c.weekOf), to = addDays(from, 7);
+  const upcoming = workouts.filter(w => w.programId === program.id)
+    .filter(w => { const d = workoutDate(program.startDate, w.week, w.day); return d > from && d <= to; });
+  const sug = recoverySuggestion(c.clientId, c, acts.filter(a => a.date <= c.weekOf), upcoming, settings);
+  if (!sug) return null;
+  await store.addSuggestions([sug]);
+  await store.addLog({ clientId: c.clientId, by: "engine", text: `Check-in ${c.weekOf}: ${sug.summary}` });
+  return sug;
 }

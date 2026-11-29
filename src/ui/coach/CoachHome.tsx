@@ -9,11 +9,13 @@ import Library from "./Library";
 import Programs from "./Programs";
 import Invites from "./Invites";
 import CheckIns from "./CheckIns";
+import WeeklyReview from "./WeeklyReview";
 import { refreshCounts } from "./CoachShell";
 import { adherence, type Adherence } from "../../lib/adherence";
 
 const TABS = [
   { k: "approvals", t: "Approvals" },
+  { k: "review", t: "Weekly review" },
   { k: "clients", t: "Clients" },
   { k: "form", t: "Form checks" },
   { k: "checkins", t: "Check-ins" },
@@ -50,6 +52,7 @@ export default function CoachHome() {
       {tab === "library" && <Library />}
       {tab === "programs" && <Programs clients={data.clients} />}
       {tab === "checkins" && <CheckIns clients={data.clients} />}
+      {tab === "review" && <WeeklyReview clients={data.clients} />}
     </div>
   );
 }
@@ -72,7 +75,7 @@ function Approvals({ pending, clients, onChange }: { pending: Suggestion[]; clie
   );
 }
 
-const KIND: Record<Suggestion["kind"], string> = { load: "Weights", volume: "Sets", swap: "Swap", today: "Today", deload: "Deload", run: "Runs" };
+const KIND: Record<Suggestion["kind"], string> = { load: "Weights", volume: "Sets", swap: "Swap", today: "Today", deload: "Deload", run: "Runs", recovery: "Recovery" };
 
 function SuggestionCard({ s, who, workouts, onDone }: { s: Suggestion; who: string; workouts: Map<string, Workout>; onDone: () => void }) {
   const [patches, setPatches] = useState<Patch[]>(s.patches);
