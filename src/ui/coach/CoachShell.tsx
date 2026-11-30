@@ -3,6 +3,8 @@ import { NavLink, useLocation } from "react-router-dom";
 import type { Profile } from "../../lib/types";
 import { store } from "../../lib/store";
 import { SyncBadge, useLoad } from "../common";
+import { needsAttendance } from "../../lib/sessions";
+import { addDays, ymd } from "../../lib/util";
 
 /* Line icons, 20px, drawn with currentColor so they follow the sidebar's text color */
 const I = {
@@ -18,6 +20,8 @@ const I = {
   menu: "M4 7h16M4 12h16M4 17h16",
   close: "M6 6l12 12M18 6 6 18",
   out: "M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10",
+  alert: "M12 3 2 20h20zM12 9v5M12 17v.5",
+  session: "M4 6h16v14H4zM4 10h16M8 3v5M16 3v5M9 15l2 2 4-4",
 };
 /** Fire after approving, declining or reviewing so the sidebar badges update. */
 export const COUNTS_EVENT = "twe:counts";
@@ -39,13 +43,15 @@ export default function CoachShell({ me, onSignOut, children }: { me: Profile; o
   }, [open]);
   // badge counts, refreshed whenever the coach moves between sections
   const { data: counts, reload } = useLoad(async () => {
-    const [pending, forms, checkins] = await Promise.all([
-      store.listSuggestions({ status: "pending" }), store.listFormChecks(), store.listCheckins().catch(() => []),
+    const [pending, forms, checkins, errors, bookings] = await Promise.all([
+      store.listSuggestions({ status: "pending" }), store.listFormChecks(), store.listCheckins().catch(() => []), store.listErrors().catch(() => []),
+      store.listBookings({ from: ymd(addDays(new Date(), -30)), to: ymd(addDays(new Date(), 1)) }).catch(() => []),
     ]);
     const fresh = checkins.filter(c => c.status === "new");
     // clients with something to review: a new check-in or changes waiting
     const review = new Set([...pending.map(s => s.clientId), ...fresh.map(c => c.clientId)]).size;
-    return { approvals: pending.length, forms: forms.filter(f => f.status === "new").length, checkins: fresh.length, review };
+    return { approvals: pending.length, forms: forms.filter(f => f.status === "new").length, checkins: fresh.length, review, problems: new Set(errors.map(e => e.message)).size,
+      sessions: needsAttendance(bookings).length + bookings.filter(b => !b.clientId && b.status !== "canceled").length };
   }, [loc.pathname, loc.key]);
   useEffect(() => {
     window.addEventListener(COUNTS_EVENT, reload);
@@ -82,11 +88,13 @@ export default function CoachShell({ me, onSignOut, children }: { me: Profile; o
           {item("/coach/clients", I.people, "Clients")}
           {item("/coach/form", I.video, "Form checks", counts?.forms)}
           {item("/coach/checkins", I.check, "Check-ins", counts?.checkins)}
+          {item("/coach/sessions", I.session, "Sessions", counts?.sessions)}
           <div className="grp">Library</div>
           {item("/coach/library", I.book, "Exercises")}
           {item("/coach/programs", I.cal, "Programs")}
           <div className="grp">History</div>
           {item("/coach/log", I.clock, "Change log")}
+          {item("/coach/problems", I.alert, "Problems", counts?.problems)}
           <div className="grp">Account</div>
           {item("/coach/settings", I.gear, "Settings")}
         </nav>

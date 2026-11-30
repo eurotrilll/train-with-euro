@@ -1,7 +1,9 @@
 import { useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams } from "react-router-dom";
+import { downloadJson, exportClientData, exportFileName } from "../../lib/export";
 import { proteinGoal } from "../../lib/checkin";
-import { INTAKE_FORM, type Activity, type CheckIn, type ClientSettings, type MobilityCheck, type Profile, type Program, type Rx, type Session, type SetLog, type Workout } from "../../lib/types";
+import { ClientSessionsPanel } from "../Sessions";
+import { INTAKE_FORM, type Activity, type Booking, type CheckIn, type ClientSettings, type MobilityCheck, type Profile, type Program, type Rx, type Session, type SetLog, type Workout } from "../../lib/types";
 import { balanceFor } from "../../lib/balance";
 import { BalancePanel } from "./Balance";
 import { checkState, ladderFor, levelOf, splitStep } from "../../lib/mobility";
@@ -15,20 +17,21 @@ import { AdherenceStats, FlagTag } from "./CoachHome";
 import { fmtClock } from "../../lib/engine";
 import { CheckinHistory, DAYS } from "./CheckIns";
 import PhonePreview from "./PhonePreview";
-import { assignProgram, convertProgramUnits, nextMonday, switchClientUnits } from "../../lib/library";
+import { assignProgram, convertProgramUnits, defaultStart, nextMonday, switchClientUnits } from "../../lib/library";
 import { convertBlocks, convertLoad } from "../../lib/units";
 import { programStats, useLibrary } from "./Programs";
 
 export default function ClientDetail() {
   const { id = "" } = useParams();
   const { data, error, reload } = useLoad(async () => {
-    const [clients, settings, programs, workouts, sessions, activities, checks, checkins] = await Promise.all([
+    const [clients, settings, programs, workouts, sessions, activities, checks, checkins, bookings] = await Promise.all([
       store.listClients(), store.getSettings(id), store.listPrograms(id), store.listWorkouts(id), store.listSessions(id),
       store.listActivities(id, ymd(addDays(new Date(), -34))).catch(() => [] as Activity[]),
       store.listMobilityChecks(id).catch(() => [] as MobilityCheck[]),
       store.listCheckins({ clientId: id, since: ymd(addDays(new Date(), -84)) }).catch(() => [] as CheckIn[]),
+      store.listBookings({ clientId: id }).catch(() => [] as Booking[]),
     ]);
-    return { client: clients.find(c => c.id === id), clients, settings, programs, workouts, sessions, activities, checks, checkins };
+    return { client: clients.find(c => c.id === id), clients, settings, programs, workouts, sessions, activities, checks, checkins, bookings };
   }, [id]);
   if (error) return <Err msg={error} />;
   if (!data) return <Loading />;
@@ -43,7 +46,7 @@ export default function ClientDetail() {
         <p className="mute" style={{ margin: "4px 0 0" }}>{data.client.email}</p>
       </div>
       {program && (() => {
-        const a = adherence(program, data.workouts, data.sessions);
+        const a = adherence(program, data.workouts, data.sessions, new Date(), data.bookings);
         return (
           <div className="card flat" style={{ marginBottom: 16 }}>
             <div className="row"><h3 className="grow">Training</h3><FlagTag a={a} /></div>
@@ -52,6 +55,7 @@ export default function ClientDetail() {
           </div>
         );
       })()}
+      <ClientSessionsPanel settings={data.settings} bookings={data.bookings} onChange={reload} />
       <IntakePanel client={data.client} settings={data.settings} hasProgram={!!program} onChange={reload} />
       <BalancePanel b={balanceFor(program, data.workouts)} />
       <MobilityPanel checks={data.checks} settings={data.settings} />
@@ -66,6 +70,53 @@ export default function ClientDetail() {
         : <p className="mute">No program yet.</p>}
       {program && <CopyProgram program={program} workouts={data.workouts.filter(w => w.programId === program.id)} from={data.client} clients={data.clients} units={data.settings.units} onDone={reload} />}
       <ImportProgram clientId={id} onDone={reload} hasProgram={!!program} />
+      <ClientData client={data.client} />
+    </div>
+  );
+}
+
+/* ---------- their data: download, delete ---------- */
+
+function ClientData({ client }: { client: Profile }) {
+  const nav = useNavigate();
+  const [open, setOpen] = useState(false);
+  const [typed, setTyped] = useState("");
+  const [busy, setBusy] = useState<string | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  const first = client.name.trim().split(/\s+/)[0] || client.name;
+  const download = async () => {
+    setBusy("Getting everything together…"); setErr(null);
+    try { downloadJson(exportFileName(client.name), await exportClientData(client.id)); } catch (e: any) { setErr(e?.message || String(e)); } finally { setBusy(null); }
+  };
+  const remove = async () => {
+    setBusy("Deleting…"); setErr(null);
+    try {
+      await store.deleteClient(client.id);
+      nav("/coach/clients", { replace: true });
+    } catch (e: any) { setErr(e?.message || String(e)); setBusy(null); }
+  };
+  return (
+    <div className="card flat stack" style={{ marginTop: 20 }}>
+      <h3>Their data</h3>
+      <p className="small mute" style={{ margin: 0 }}>Download a copy of everything the app holds for {first} (one file), for your records or when they ask for it.</p>
+      <button className="btn ghost small" style={{ alignSelf: "flex-start" }} disabled={!!busy} onClick={download}>Download their data</button>
+      {!open ? (
+        <button className="link small" style={{ alignSelf: "flex-start", color: "var(--warn)" }} onClick={() => setOpen(true)}>Delete {first} and everything they logged…</button>
+      ) : (
+        <div className="card flat stack" style={{ borderColor: "var(--warn)" }}>
+          <b style={{ color: "var(--warn)" }}>Delete {client.name}?</b>
+          <p className="small" style={{ margin: 0 }}>This removes their account, programs, every logged workout, check-ins, activity, mobility checks, form checks and notes. It can't be undone. Download their data first if you might need it.</p>
+          <label className="f small">Type <b>{first}</b> to confirm
+            <input type="text" value={typed} onChange={e => setTyped(e.target.value)} autoComplete="off" aria-label={`Type ${first} to confirm`} />
+          </label>
+          <div className="row">
+            <button className="btn warn small" disabled={!!busy || typed.trim().toLowerCase() !== first.toLowerCase()} onClick={remove}>Delete forever</button>
+            <button className="link small" onClick={() => { setOpen(false); setTyped(""); }}>Cancel</button>
+          </div>
+        </div>
+      )}
+      {busy && <p className="small" role="status" style={{ margin: 0 }}>{busy}</p>}
+      {err && <p className="small" role="alert" style={{ color: "var(--warn)", margin: 0 }}>{err}</p>}
     </div>
   );
 }
@@ -533,7 +584,7 @@ function ImportProgram({ clientId, onDone, hasProgram }: { clientId: string; onD
         </div>
         {mode === "library" ? (<>
           <label className="f">Program
-            <select value={slug} onChange={e => setSlug(e.target.value)}>
+            <select value={slug} onChange={e => { setSlug(e.target.value); setStart(defaultStart(lib?.find(x => x.slug === e.target.value)?.p)); }}>
               <option value="">{lib ? "Choose…" : "Loading…"}</option>
               {lib?.map(({ slug: s, p }) => { const st = programStats(p); return <option key={s} value={s}>{p.title} · {st.weeks} wk · {st.perWeek}/wk</option>; })}
             </select>

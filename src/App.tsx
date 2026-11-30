@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { Navigate, Route, Routes, useLocation } from "react-router-dom";
 import type { Profile } from "./lib/types";
 import { resetDemo, store } from "./lib/store";
@@ -6,14 +6,17 @@ import { Loading, Top } from "./ui/common";
 import Login from "./ui/Login";
 import Join, { forgetInvite, pendingInvite } from "./ui/Join";
 import ClientHome from "./ui/client/ClientHome";
-import WorkoutPage from "./ui/client/WorkoutPage";
-import Progress from "./ui/client/Progress";
-import CoachHome from "./ui/coach/CoachHome";
-import ClientDetail from "./ui/coach/ClientDetail";
-import CoachShell from "./ui/coach/CoachShell";
-import Settings from "./ui/Settings";
-import DailyWarmup from "./ui/client/DailyWarmup";
-import MobilityCheckPage from "./ui/client/MobilityCheck";
+
+// Each screen downloads when it's first opened: clients never download the coach's screens, and the
+// home screen opens without waiting for the workout logger, progress charts or settings.
+const WorkoutPage = lazy(() => import("./ui/client/WorkoutPage"));
+const Progress = lazy(() => import("./ui/client/Progress"));
+const DailyWarmup = lazy(() => import("./ui/client/DailyWarmup"));
+const MobilityCheckPage = lazy(() => import("./ui/client/MobilityCheck"));
+const Settings = lazy(() => import("./ui/Settings"));
+const CoachShell = lazy(() => import("./ui/coach/CoachShell"));
+const CoachHome = lazy(() => import("./ui/coach/CoachHome"));
+const ClientDetail = lazy(() => import("./ui/coach/ClientDetail"));
 
 export default function App() {
   const [me, setMe] = useState<Profile | null | undefined>(undefined);
@@ -51,7 +54,9 @@ export default function App() {
 
   if (me.role === "coach") {
     return (
+      <Suspense fallback={<Loading />}>
       <CoachShell me={me} onSignOut={signOut}>
+        <Suspense fallback={<Loading />}>
         <Routes>
           <Route path="/" element={<CoachHome />} />
           <Route path="/coach/settings" element={<Settings me={me} onSignOut={signOut} onRenamed={setMe} />} />
@@ -59,8 +64,10 @@ export default function App() {
           <Route path="/client/:id" element={<ClientDetail />} />
           <Route path="*" element={<Navigate to="/" />} />
         </Routes>
+        </Suspense>
         {demoNote}
       </CoachShell>
+      </Suspense>
     );
   }
 
@@ -74,6 +81,7 @@ export default function App() {
             <div className="small">Euro set you up. <button className="link" onClick={() => setJoined(null)}>OK</button></div>
           </div>
         )}
+        <Suspense fallback={<Loading />}>
         <Routes>
           <Route path="/" element={<ClientHome key={joined ?? "home"} me={me} />} />
           <Route path="/w/:id" element={<WorkoutPage me={me} />} />
@@ -84,6 +92,7 @@ export default function App() {
           <Route path="/join" element={<Navigate to="/" />} />
           <Route path="*" element={<Navigate to="/" />} />
         </Routes>
+        </Suspense>
         {demoNote}
       </main>
     </>

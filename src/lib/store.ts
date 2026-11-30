@@ -5,7 +5,7 @@
 
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import type {
-  Activity, ChangeLogEntry, CheckIn, Invite, ClientSettings, Exercise, FormCheck, MobilityCheck, Profile, Program, Session, Suggestion, Workout,
+  Activity, AppError, Booking, CalendlyConfig, ChangeLogEntry, CheckIn, Invite, ClientSettings, Exercise, FormCheck, MobilityCheck, Profile, Program, Session, Suggestion, Workout,
 } from "./types";
 import { DEMO_CLIENT, DEMO_COACH, DEMO_LIBRARY, defaultSettings, demoProgram } from "./seed";
 import { uid } from "./util";
@@ -65,6 +65,24 @@ export interface Store {
   addCheckin(c: CheckIn): Promise<void>;
   /** Coach marks it reviewed, with an optional reply the client sees. */
   reviewCheckin(id: string, coachNote?: string): Promise<void>;
+
+  /* sessions booked in Calendly */
+  listBookings(f?: { clientId?: string; from?: string; to?: string }): Promise<Booking[]>;
+  /** Coach: attendance, or linking a booking to a client */
+  updateBooking(id: string, patch: { status?: Booking["status"]; clientId?: string | null }): Promise<void>;
+  getCalendly(): Promise<CalendlyConfig>;
+  /** Coach: booking links */
+  saveCalendly(c: CalendlyConfig): Promise<void>;
+  /** Coach: connect (with a Calendly personal access token), sync again, or disconnect */
+  calendlyAction(action: "connect" | "sync" | "disconnect", token?: string): Promise<{ name?: string; synced?: number }>;
+
+  /** Coach: delete a client and everything they logged. Returns their name. */
+  deleteClient(clientId: string): Promise<string>;
+
+  /* crash reports */
+  reportError(e: Omit<AppError, "id" | "at" | "userId">): Promise<void>;
+  listErrors(): Promise<AppError[]>;
+  clearErrors(ids: string[]): Promise<void>;
 
   /* mobility check (every 8 weeks) */
   listMobilityChecks(clientId: string): Promise<MobilityCheck[]>;
@@ -153,6 +171,9 @@ interface DemoDB {
   invites?: Invite[];
   checkins?: CheckIn[];
   mobility?: MobilityCheck[];
+  errors?: AppError[];
+  bookings?: Booking[];
+  calendly?: CalendlyConfig;
 }
 
 const LS = "twe-demo-v1";
@@ -251,6 +272,44 @@ export function demoStore(): Store {
       if (x) Object.assign(x, { status: "reviewed", coachNote: note || undefined, reviewedAt: new Date().toISOString() });
       return ok();
     },
+
+    listBookings: async (f = {}) => c((db.bookings || [])
+      .filter(b => (!f.clientId || b.clientId === f.clientId) && (!f.from || b.startAt >= f.from) && (!f.to || b.startAt < f.to))
+      .sort((a, b) => a.startAt.localeCompare(b.startAt))),
+    updateBooking: async (id, patch) => {
+      const b = (db.bookings || []).find(x => x.id === id);
+      if (b) { if (patch.status) b.status = patch.status; if (patch.clientId !== undefined) b.clientId = patch.clientId || undefined; }
+      return ok();
+    },
+    getCalendly: async () => c(db.calendly || {}),
+    saveCalendly: async x => { db.calendly = { ...(db.calendly || {}), ...c(x) }; return ok(); },
+    calendlyAction: async () => { throw new Error("Calendly works on the live app, not in demo mode."); },
+
+    deleteClient: async cid => {
+      const p = db.profiles.find(x => x.id === cid && x.role === "client");
+      if (!p) throw new Error("That client doesn't exist.");
+      const progs = new Set(db.programs.filter(x => x.clientId === cid).map(x => x.id));
+      db.profiles = db.profiles.filter(x => x.id !== cid);
+      delete db.settings[cid];
+      db.programs = db.programs.filter(x => x.clientId !== cid);
+      db.workouts = db.workouts.filter(x => !progs.has(x.programId));
+      db.sessions = db.sessions.filter(x => x.clientId !== cid);
+      db.suggestions = db.suggestions.filter(x => x.clientId !== cid);
+      db.log = db.log.filter(x => x.clientId !== cid);
+      db.formChecks = db.formChecks.filter(x => x.clientId !== cid);
+      db.activities = (db.activities || []).filter(x => x.clientId !== cid);
+      db.checkins = (db.checkins || []).filter(x => x.clientId !== cid);
+      db.mobility = (db.mobility || []).filter(x => x.clientId !== cid);
+      db.errors = (db.errors || []).filter(x => x.userId !== cid);
+      db.bookings = (db.bookings || []).filter(x => x.clientId !== cid);
+      await ok(); return p.name;
+    },
+    reportError: async e => {
+      db.errors = [...(db.errors || []), { ...e, id: uid(), at: new Date().toISOString(), userId: db.me || undefined }].slice(-200);
+      save();
+    },
+    listErrors: async () => c((db.errors || []).slice().sort((a, b) => b.at.localeCompare(a.at))),
+    clearErrors: async ids => { db.errors = (db.errors || []).filter(x => !ids.includes(x.id)); return ok(); },
 
     listMobilityChecks: async cid => c((db.mobility || []).filter(m => m.clientId === cid)
       .sort((a, b) => b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt))),
@@ -477,6 +536,59 @@ export function cloudStore(url: string, key: string): Store {
       must(r);
     },
     reviewCheckin: async (id, note) => { must(await sb.from("checkins").update({ status: "reviewed", coach_note: note?.trim() || null, reviewed_at: new Date().toISOString() }).eq("id", id)); },
+
+    listBookings: async (f = {}) => {
+      let q = sb.from("bookings").select("*").order("start_at").limit(500);
+      if (f.clientId) q = q.eq("client_id", f.clientId);
+      if (f.from) q = q.gte("start_at", f.from);
+      if (f.to) q = q.lt("start_at", f.to);
+      const r = await q;
+      if (r.error && /bookings/.test(r.error.message)) return []; // 010_sessions.sql not run yet
+      return must(r).map((x: any): Booking => ({
+        id: x.id, clientId: x.client_id || undefined, email: x.email, name: x.name, eventName: x.event_name, startAt: x.start_at, endAt: x.end_at,
+        kind: x.kind, location: x.location || undefined, joinUrl: x.join_url || undefined, status: x.status, cancelUrl: x.cancel_url || undefined, rescheduleUrl: x.reschedule_url || undefined,
+      }));
+    },
+    updateBooking: async (id, patch) => {
+      const row: Record<string, unknown> = { updated_at: new Date().toISOString() };
+      if (patch.status) row.status = patch.status;
+      if (patch.clientId !== undefined) row.client_id = patch.clientId;
+      must(await sb.from("bookings").update(row).eq("id", id));
+    },
+    getCalendly: async () => {
+      const r = await sb.from("app_config").select("value").eq("key", "calendly").maybeSingle();
+      if (r.error) return {};
+      return ((r.data as any)?.value || {}) as CalendlyConfig;
+    },
+    saveCalendly: async x => {
+      const cur = await sb.from("app_config").select("value").eq("key", "calendly").maybeSingle();
+      const r = await sb.from("app_config").upsert({ key: "calendly", value: { ...((cur.data as any)?.value || {}), ...x }, updated_at: new Date().toISOString() });
+      if (r.error && /app_config/.test(r.error.message)) throw new Error("Sessions aren't switched on yet: run supabase/migrations/010_sessions.sql in Supabase.");
+      must(r);
+    },
+    calendlyAction: async (action, token) => {
+      const r = await fetch(`/api/calendly/${action}`, { method: "POST", headers: { ...(await authHeaders()), "content-type": "application/json" }, body: JSON.stringify(token ? { token } : {}) });
+      const body = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(body.error || `Couldn't reach Calendly (${r.status}).`);
+      return body;
+    },
+
+    deleteClient: async cid => {
+      const r = await sb.rpc("delete_client", { p_client: cid });
+      if (r.error) throw new Error(/delete_client/.test(r.error.message) && /function|exist|schema/.test(r.error.message)
+        ? "Deleting clients isn't switched on yet: run supabase/migrations/009_safety.sql in Supabase." : r.error.message);
+      return (r.data as string) || "";
+    },
+    reportError: async e => {
+      // best effort: a crash report must never cause another one
+      try { await sb.from("app_errors").insert({ message: e.message.slice(0, 500), stack: e.stack?.slice(0, 4000) ?? null, page: e.page?.slice(0, 300) ?? null, device: e.device?.slice(0, 300) ?? null, version: e.version?.slice(0, 40) ?? null }); } catch { /* ignore */ }
+    },
+    listErrors: async () => {
+      const r = await sb.from("app_errors").select("*").order("at", { ascending: false }).limit(300);
+      if (r.error && /app_errors/.test(r.error.message)) return []; // 009_safety.sql not run yet
+      return must(r).map((x: any): AppError => ({ id: x.id, userId: x.user_id || undefined, at: x.at, message: x.message, stack: x.stack || undefined, page: x.page || undefined, device: x.device || undefined, version: x.version || undefined }));
+    },
+    clearErrors: async ids => { if (ids.length) must(await sb.from("app_errors").delete().in("id", ids)); },
 
     listMobilityChecks: async cid => {
       const r = await sb.from("mobility_checks").select("*").eq("client_id", cid).order("date", { ascending: false }).order("created_at", { ascending: false }).limit(100);

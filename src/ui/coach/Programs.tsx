@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import type { Profile } from "../../lib/types";
-import { LIBRARY, assignProgram, nextMonday, type ProgramFile } from "../../lib/library";
+import { LIBRARY, assignProgram, defaultStart, type ProgramFile } from "../../lib/library";
 import { Empty, Err, Loading, useLoad } from "../common";
 import PhonePreview from "./PhonePreview";
 
@@ -79,7 +79,7 @@ function ProgramOpen({ slug, p, clients }: { slug: string; p: ProgramFile; clien
 
 function AssignForm({ slug, p, clients }: { slug: string; p: ProgramFile; clients: Profile[] }) {
   const [to, setTo] = useState(clients[0]?.id || "");
-  const [start, setStart] = useState(nextMonday());
+  const [start, setStart] = useState(defaultStart(p));
   const [title, setTitle] = useState(p.title);
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState<{ id: string; name: string } | null>(null);

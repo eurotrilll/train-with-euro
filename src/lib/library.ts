@@ -68,6 +68,18 @@ export async function assignProgram(clientId: string, src: any, opts: { startDat
   return prog;
 }
 
+/**
+ * Where a program should start: its own start date when that's recent or coming up (a program copied
+ * from an athlete's Relay calendar keeps its days), otherwise next Monday.
+ */
+export function defaultStart(p?: { startDate?: string }, from = new Date()): string {
+  if (p?.startDate && /^\d{4}-\d{2}-\d{2}$/.test(p.startDate)) {
+    const days = (new Date(p.startDate + "T00:00:00").getTime() - from.getTime()) / 864e5;
+    if (days > -21 && days < 60) return p.startDate;
+  }
+  return nextMonday(from);
+}
+
 /** Next Monday (or today if it's Monday), as YYYY-MM-DD. */
 export function nextMonday(from = new Date()): string {
   const d = new Date(from); d.setHours(0, 0, 0, 0);
