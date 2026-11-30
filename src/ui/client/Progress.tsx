@@ -1,8 +1,9 @@
 import { Link, useSearchParams } from "react-router-dom";
-import type { Activity, CheckIn, ClientSettings, MobilityCheck, Profile, Session, Workout } from "../../lib/types";
+import type { Activity, Booking, CheckIn, ClientSettings, MobilityCheck, Profile, Session, Workout } from "../../lib/types";
 import { store } from "../../lib/store";
 import { adherence } from "../../lib/adherence";
 import { checkState } from "../../lib/mobility";
+import { sessionStats } from "../../lib/sessions";
 import { proteinGoal } from "../../lib/checkin";
 import { bodySummary, liftProgress, rangeHeadline, strengthHeadline, type LiftProgress } from "../../lib/progress";
 import { warmupDays, warmupStreak } from "../../lib/warmup";
@@ -18,13 +19,14 @@ const LANES: Lane[] = ["strength", "range", "body"];
 export default function Progress({ me }: { me: Profile }) {
   const { data, error } = useLoad(async () => {
     const since = ymd(addDays(new Date(), -27));
-    const [programs, workouts, sessions, settings, checks, checkins, activities] = await Promise.all([
+    const [programs, workouts, sessions, settings, checks, checkins, activities, bookings] = await Promise.all([
       store.listPrograms(me.id), store.listWorkouts(me.id), store.listSessions(me.id), store.getSettings(me.id),
       store.listMobilityChecks(me.id).catch(() => [] as MobilityCheck[]),
       store.listCheckins({ clientId: me.id, since: ymd(addDays(new Date(), -365)) }).catch(() => [] as CheckIn[]),
       store.listActivities(me.id, since).catch(() => [] as Activity[]),
+      store.listBookings({ clientId: me.id, from: since }).catch(() => [] as Booking[]),
     ]);
-    return { programs, workouts, sessions, settings, checks, checkins, activities };
+    return { programs, workouts, sessions, settings, checks, checkins, activities, bookings };
   }, [me.id]);
   const [params, setParams] = useSearchParams();
   if (error) return <Err msg={error} />;
@@ -35,7 +37,8 @@ export default function Progress({ me }: { me: Profile }) {
   const lifts = liftProgress(data.sessions, data.workouts);
   const done = data.sessions.filter(s => s.done).sort((a, b) => b.date.localeCompare(a.date));
   const program = data.programs[data.programs.length - 1];
-  const a = adherence(program, data.workouts, data.sessions);
+  const a = adherence(program, data.workouts, data.sessions, new Date(), data.bookings);
+  const sess = sessionStats(data.bookings);
   const body = bodySummary(data.checkins);
 
   const sH = strengthHeadline(lifts);
@@ -72,7 +75,7 @@ export default function Progress({ me }: { me: Profile }) {
       <div id="lane-panel" role="tabpanel" aria-labelledby={`lane-${lane}`} style={{ marginTop: 16 }}>
         {lane === "strength" && <StrengthLane lifts={lifts} done={done} workouts={data.workouts} unit={unit} />}
         {lane === "range" && <RangeLane checks={data.checks} settings={data.settings} />}
-        {lane === "body" && <BodyLane settings={data.settings} body={body} a={a} hasProgram={!!program} activities={data.activities} checkins={data.checkins} />}
+        {lane === "body" && <BodyLane settings={data.settings} body={body} a={a} hasProgram={!!program} activities={data.activities} checkins={data.checkins} sess={sess} />}
       </div>
     </div>
   );
@@ -145,8 +148,9 @@ function RangeLane({ checks, settings }: { checks: MobilityCheck[]; settings: Cl
   );
 }
 
-function BodyLane({ settings, body, a, hasProgram, activities, checkins }: {
+function BodyLane({ settings, body, a, hasProgram, activities, checkins, sess }: {
   settings: ClientSettings; body: ReturnType<typeof bodySummary>; a: ReturnType<typeof adherence>; hasProgram: boolean; activities: Activity[]; checkins: CheckIn[];
+  sess: { due: number; attended: number };
 }) {
   const unit = settings.units;
   const streak = warmupStreak();
@@ -163,6 +167,7 @@ function BodyLane({ settings, body, a, hasProgram, activities, checkins }: {
           <div><b>{a.pct == null ? "—" : a.pct + "%"}</b><span>Last 4 weeks</span></div>
           <div><b>{streak > 1 ? streak : warm7}</b><span>{streak > 1 ? "Warm-up days in a row" : "Warm-ups, last 7 days"}</span></div>
         </div>
+        {sess.due > 0 && <p className="small" style={{ margin: "8px 0 0" }}><b>{sess.attended} of {sess.due}</b> sessions with Euro attended in the last 4 weeks (counted in the 4-week number).</p>}
         {outside > 0 && <p className="small mute" style={{ margin: "8px 0 0" }}>Plus {fmtMins(outside)} outside the gym in the last 4 weeks.</p>}
       </div>
 

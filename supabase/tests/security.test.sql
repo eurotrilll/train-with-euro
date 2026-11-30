@@ -23,7 +23,10 @@ do $$ declare c uuid; p uuid; w uuid; begin
     insert into mobility_checks(client_id, date) values (c, '2026-11-02');
     insert into push_subscriptions(user_id, endpoint, p256dh, auth) values (c, 'https://push/' || c, 'k', 'a');
     insert into app_errors(user_id, message) values (c, 'boom');
+    insert into bookings(invitee_uri, client_id, email, start_at, end_at) values ('https://cal/' || c, c, 'x@x.com', now(), now() + interval '1 hour');
   end loop;
+  insert into private_config(key, value) values ('calendly', '{"token":"secret-token"}');
+  insert into app_config(key, value) values ('calendly', '{"inPersonUrl":"https://calendly.com/euro/in-person"}');
   insert into invites(code, name) values ('ABCD-EFGH', 'Carl');
   insert into exercises(name) values ('Squat');
 end $$;
@@ -48,7 +51,7 @@ set role authenticated; set request.jwt.claim.sub = 'aaaaaaaa-0000-0000-0000-000
 select t('A sees no ' || tbl || ' of B', seen(tbl, col, 'bbbbbbbb-0000-0000-0000-00000000000b') = 0) from (values
  ('profiles','id'),('client_settings','client_id'),('programs','client_id'),('workouts','client_id'),('sessions','client_id'),('suggestions','client_id'),
  ('change_log','client_id'),('form_checks','client_id'),('activities','client_id'),('checkins','client_id'),('mobility_checks','client_id'),
- ('push_subscriptions','user_id'),('app_errors','user_id')) v(tbl, col);
+ ('push_subscriptions','user_id'),('app_errors','user_id'),('bookings','client_id')) v(tbl, col);
 select t('A sees own program and sessions', seen('programs','client_id','aaaaaaaa-0000-0000-0000-00000000000a') = 1 and seen('sessions','client_id','aaaaaaaa-0000-0000-0000-00000000000a') = 1);
 select t('A sees no invites', (select count(*) from invites) = 0);
 select t('A sees the exercise library', (select count(*) from exercises) = 1);
@@ -70,6 +73,12 @@ select denied('A deletes client B', $q$select delete_client('bbbbbbbb-0000-0000-
 select denied('A files a crash report as B', $q$insert into app_errors(user_id, message) values ('bbbbbbbb-0000-0000-0000-00000000000b','x')$q$);
 select allowed('A files their own crash report', $q$insert into app_errors(message) values ('oops')$q$);
 select denied('A reviews their own form check', $q$update form_checks set status='reviewed' where client_id='aaaaaaaa-0000-0000-0000-00000000000a'$q$);
+select t('A sees their own session booking', seen('bookings','client_id','aaaaaaaa-0000-0000-0000-00000000000a') = 1);
+select denied('A marks their own session attended', $q$update bookings set status='attended' where client_id='aaaaaaaa-0000-0000-0000-00000000000a'$q$);
+select denied('A fakes a booking', $q$insert into bookings(invitee_uri, client_id, email, start_at, end_at) values ('fake','aaaaaaaa-0000-0000-0000-00000000000a','a@x.com', now(), now())$q$);
+select t('A can read the booking links', (select count(*) from app_config) = 1);
+select denied('A changes the booking links', $q$update app_config set value='{"inPersonUrl":"https://evil.example"}'$q$);
+select denied('A reads the Calendly token', $q$select * from private_config$q$);
 select denied('A hijacks B''s notification device', $q$update push_subscriptions set user_id='aaaaaaaa-0000-0000-0000-00000000000a' where user_id='bbbbbbbb-0000-0000-0000-00000000000b'$q$);
 reset role;
 
@@ -86,6 +95,9 @@ reset role;
 set role authenticated; set request.jwt.claim.sub = 'cccccccc-0000-0000-0000-00000000000c';
 select t('coach sees both clients'' sessions', (select count(*) from sessions) = 2);
 select t('coach sees crash reports', (select count(*) from app_errors) >= 2);
+select allowed('coach marks a session attended', $q$update bookings set status='attended' where client_id='bbbbbbbb-0000-0000-0000-00000000000b'$q$);
+select allowed('coach saves the booking links', $q$update app_config set value='{"inPersonUrl":"https://calendly.com/euro/new"}' where key='calendly'$q$);
+select denied('even the coach''s browser can''t read the Calendly token', $q$select * from private_config$q$);
 select allowed('coach edits a client''s settings', $q$update client_settings set data='{"units":"lb"}' where client_id='bbbbbbbb-0000-0000-0000-00000000000b'$q$);
 select denied('coach deletes themselves as a client', $q$select delete_client('cccccccc-0000-0000-0000-00000000000c')$q$);
 select t('delete_client returns the name', delete_client('aaaaaaaa-0000-0000-0000-00000000000a') = 'Alice M');
@@ -93,6 +105,6 @@ reset role;
 select t('nothing of A left in ' || tbl, seen(tbl, col, 'aaaaaaaa-0000-0000-0000-00000000000a') = 0) from (values
  ('profiles','id'),('client_settings','client_id'),('programs','client_id'),('workouts','client_id'),('sessions','client_id'),('suggestions','client_id'),
  ('change_log','client_id'),('form_checks','client_id'),('activities','client_id'),('checkins','client_id'),('mobility_checks','client_id'),
- ('push_subscriptions','user_id'),('app_errors','user_id')) v(tbl, col);
+ ('push_subscriptions','user_id'),('app_errors','user_id'),('bookings','client_id')) v(tbl, col);
 select t('A''s sign-in account is gone', (select count(*) from auth.users where id='aaaaaaaa-0000-0000-0000-00000000000a') = 0);
 select t('client B untouched', seen('sessions','client_id','bbbbbbbb-0000-0000-0000-00000000000b') = 1);

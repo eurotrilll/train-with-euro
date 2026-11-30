@@ -1,5 +1,5 @@
 /* Who's training, who's slipping: numbers for the coach's client list. Pure functions. */
-import type { Program, Session, Workout } from "./types";
+import type { Booking, Program, Session, Workout } from "./types";
 import { addDays, workoutDate, ymd } from "./util";
 
 export interface Adherence {
@@ -24,7 +24,11 @@ export interface Adherence {
   today?: { id: string; title: string; status: "done" | "started" | "todo" };
 }
 
-export function adherence(program: Program | undefined, workouts: Workout[], sessions: Session[], today = new Date()): Adherence {
+/**
+ * `bookings`: coaching sessions from Calendly. Ones that have taken place in the last 28 days count as
+ * due, attended ones as done, so in-person and virtual clients' adherence includes their sessions.
+ */
+export function adherence(program: Program | undefined, workouts: Workout[], sessions: Session[], today = new Date(), bookings: Booking[] = []): Adherence {
   const t = new Date(today); t.setHours(0, 0, 0, 0);
   const from = addDays(t, -27);
   const doneIds = new Set(sessions.filter(s => s.done).map(s => s.workoutId));
@@ -62,7 +66,10 @@ export function adherence(program: Program | undefined, workouts: Workout[], ses
     .flatMap(s => [...(s.pain || []).map(p => ({ area: p.area, score: p.score })), ...(s.readiness?.pain || []).filter(p => p.score > 0)]
       .map(p => ({ ...p, date: s.date })));
 
-  const pct = due ? Math.round((done / due) * 100) : null;
+  const now = new Date(today);
+  const coached = bookings.filter(b => b.status !== "canceled" && new Date(b.endAt) <= now && new Date(b.startAt) >= from);
+  const due2 = due + coached.length, done2 = done + coached.filter(b => b.status === "attended").length;
+  const pct = due2 ? Math.round((done2 / due2) * 100) : null;
   const flag: Adherence["flag"] = missStreak >= 3 || (pct != null && pct < 50 && due >= 3) ? "off"
     : missStreak >= 1 || (pct != null && pct < 80) || pain.some(p => p.score >= 4) ? "watch" : "ok";
 
@@ -74,7 +81,7 @@ export function adherence(program: Program | undefined, workouts: Workout[], ses
   };
 
   return {
-    today: todayOut, due, done, pct, missed, weekDone: thisWeek.filter(w => doneIds.has(w.id)).length, weekTotal: thisWeek.length,
+    today: todayOut, due: due2, done: done2, pct, missed, weekDone: thisWeek.filter(w => doneIds.has(w.id)).length, weekTotal: thisWeek.length,
     lastDone, daysSince, pain, missStreak, flag,
   };
 }

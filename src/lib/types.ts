@@ -56,6 +56,8 @@ export interface ClientSettings {
   weightGoal?: "lose" | "gain" | "maintain";
   /** Daily protein target in grams, shown in the weekly check-in */
   proteinTarget?: number;
+  /** Other emails this client books Calendly sessions with (linked by the coach) */
+  bookingEmails?: string[];
 }
 
 /** One prescribed exercise inside a workout. */
@@ -337,4 +339,32 @@ export interface AppError {
   page?: string;
   device?: string;
   version?: string;
+}
+
+/** A coaching session booked in Calendly. */
+export interface Booking {
+  id: string;
+  clientId?: string;
+  email: string;
+  name: string;
+  eventName: string;
+  startAt: string;   // ISO
+  endAt: string;
+  kind: "in_person" | "virtual";
+  location?: string;
+  joinUrl?: string;
+  status: "booked" | "canceled" | "attended" | "no_show";
+  cancelUrl?: string;
+  rescheduleUrl?: string;
+}
+
+/** The coach's Calendly setup, readable by everyone signed in (no secrets here). */
+export interface CalendlyConfig {
+  connected?: boolean;
+  name?: string;
+  schedulingUrl?: string;
+  /** Booking pages (event type links) */
+  inPersonUrl?: string;
+  virtualUrl?: string;
+  connectedAt?: string;
 }

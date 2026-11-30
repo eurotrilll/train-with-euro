@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import type { FormCheck, Patch, Profile, Suggestion, Workout } from "../../lib/types";
+import type { Booking, FormCheck, Patch, Profile, Suggestion, Workout } from "../../lib/types";
+import { addDays, ymd } from "../../lib/util";
 import { store } from "../../lib/store";
 import { approve, reject } from "../../lib/actions";
 import { describePatch } from "../../lib/engine";
@@ -11,6 +12,7 @@ import Invites from "./Invites";
 import CheckIns from "./CheckIns";
 import WeeklyReview from "./WeeklyReview";
 import Problems from "./Problems";
+import { CoachSessions } from "../Sessions";
 import { refreshCounts } from "./CoachShell";
 import { notify } from "../../lib/push";
 import { adherence, type Adherence } from "../../lib/adherence";
@@ -27,6 +29,7 @@ const TABS = [
   { k: "programs", t: "Programs" },
   { k: "log", t: "Change log" },
   { k: "problems", t: "Problems" },
+  { k: "sessions", t: "Sessions" },
 ] as const;
 
 export default function CoachHome() {
@@ -59,6 +62,7 @@ export default function CoachHome() {
       {tab === "checkins" && <CheckIns clients={data.clients} />}
       {tab === "review" && <WeeklyReview clients={data.clients} />}
       {tab === "problems" && <Problems clients={data.clients} />}
+      {tab === "sessions" && <CoachSessions clients={data.clients} />}
     </div>
   );
 }
@@ -130,12 +134,13 @@ function Clients({ clients }: { clients: Profile[] }) {
   const [q, setQ] = useState("");
   const [tag, setTag] = useState<string | null>(null);
   const { data } = useLoad(async () => {
+    const bookings = await store.listBookings({ from: ymd(addDays(new Date(), -29)) }).catch(() => [] as Booking[]);
     const rows = await Promise.all(clients.map(async c => {
       const [programs, workouts, sessions, settings] = await Promise.all([
         store.listPrograms(c.id), store.listWorkouts(c.id), store.listSessions(c.id), store.getSettings(c.id),
       ]);
       const program = programs[programs.length - 1];
-      return { c, program, tags: settings.tags || [], matched: !!settings.intakeMatched, a: adherence(program, workouts, sessions), bal: balanceFor(program, workouts) };
+      return { c, program, tags: settings.tags || [], matched: !!settings.intakeMatched, a: adherence(program, workouts, sessions, new Date(), bookings.filter(b => b.clientId === c.id)), bal: balanceFor(program, workouts) };
     }));
     const rank = { off: 0, watch: 1, ok: 2 } as const;
     return rows.sort((x, y) => rank[x.a.flag] - rank[y.a.flag] || x.c.name.localeCompare(y.c.name));

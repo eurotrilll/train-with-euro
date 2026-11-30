@@ -12,9 +12,12 @@
    GET    /api/push/key          the public VAPID key browsers subscribe with
    POST   /api/push/notify       { to: "coach" | <user id>, title, body, url } · the coach can notify
                                  anyone, a client only the coach
-   cron   hourly                 the weekly check-in reminder, 10 am in each client's time zone */
+   cron   hourly                 the weekly check-in reminder, 10 am in each client's time zone
+
+   Calendly (sessions): see worker/calendly.ts */
 
 import { sendPush, type VapidKeys } from "./webpush";
+import { calendly } from "./calendly";
 
 interface R2ObjectBody {
   body: ReadableStream;
@@ -105,7 +108,8 @@ async function svc<T>(env: Env, path: string, init: RequestInit = {}): Promise<T
   const k = env.SUPABASE_SERVICE_ROLE_KEY!;
   const r = await fetch(`${env.SUPABASE_URL}/rest/v1/${path}`, { ...init, headers: { apikey: k, authorization: `Bearer ${k}`, "content-type": "application/json", ...(init.headers || {}) } });
   if (!r.ok) throw new Error(`Supabase ${r.status}: ${await r.text()}`);
-  return (r.status === 204 ? null : await r.json()) as T;
+  const text = r.status === 204 ? "" : await r.text(); // inserts and updates answer with an empty body
+  return (text ? JSON.parse(text) : null) as T;
 }
 
 /** Who is calling (from their own sign-in token), and their role. */
@@ -194,6 +198,14 @@ export default {
     if (url.pathname === "/api/push/key") return json({ key: pushReady(env) ? env.VAPID_PUBLIC_KEY : null });
     if (url.pathname === "/api/push/notify" && req.method === "POST") return notify(req, env);
     if (url.pathname === "/api/videos" && req.method === "POST") return upload(req, env);
+    if (url.pathname.startsWith("/api/calendly/")) {
+      if (!env.SUPABASE_SERVICE_ROLE_KEY) return json({ error: "Add the SUPABASE_SERVICE_ROLE_KEY secret in Cloudflare first (Settings → Notifications in the app shows how)." }, 503);
+      const r = await calendly(req, {
+        svc: (path, init) => svc(env, path, init), caller: r2 => caller(r2, env),
+        pushTo: (ids, m) => (pushReady(env) ? pushTo(env, ids, m) : Promise.resolve(0)),
+      });
+      if (r) return r;
+    }
 
     const m = url.pathname.match(/^\/api\/videos\/(exercises\/[A-Za-z0-9-]+\.(?:mp4|mov|webm|m4v))$/);
     if (m) {

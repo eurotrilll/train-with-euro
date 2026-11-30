@@ -2,7 +2,8 @@ import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { downloadJson, exportClientData, exportFileName } from "../../lib/export";
 import { proteinGoal } from "../../lib/checkin";
-import { INTAKE_FORM, type Activity, type CheckIn, type ClientSettings, type MobilityCheck, type Profile, type Program, type Rx, type Session, type SetLog, type Workout } from "../../lib/types";
+import { ClientSessionsPanel } from "../Sessions";
+import { INTAKE_FORM, type Activity, type Booking, type CheckIn, type ClientSettings, type MobilityCheck, type Profile, type Program, type Rx, type Session, type SetLog, type Workout } from "../../lib/types";
 import { balanceFor } from "../../lib/balance";
 import { BalancePanel } from "./Balance";
 import { checkState, ladderFor, levelOf, splitStep } from "../../lib/mobility";
@@ -23,13 +24,14 @@ import { programStats, useLibrary } from "./Programs";
 export default function ClientDetail() {
   const { id = "" } = useParams();
   const { data, error, reload } = useLoad(async () => {
-    const [clients, settings, programs, workouts, sessions, activities, checks, checkins] = await Promise.all([
+    const [clients, settings, programs, workouts, sessions, activities, checks, checkins, bookings] = await Promise.all([
       store.listClients(), store.getSettings(id), store.listPrograms(id), store.listWorkouts(id), store.listSessions(id),
       store.listActivities(id, ymd(addDays(new Date(), -34))).catch(() => [] as Activity[]),
       store.listMobilityChecks(id).catch(() => [] as MobilityCheck[]),
       store.listCheckins({ clientId: id, since: ymd(addDays(new Date(), -84)) }).catch(() => [] as CheckIn[]),
+      store.listBookings({ clientId: id }).catch(() => [] as Booking[]),
     ]);
-    return { client: clients.find(c => c.id === id), clients, settings, programs, workouts, sessions, activities, checks, checkins };
+    return { client: clients.find(c => c.id === id), clients, settings, programs, workouts, sessions, activities, checks, checkins, bookings };
   }, [id]);
   if (error) return <Err msg={error} />;
   if (!data) return <Loading />;
@@ -44,7 +46,7 @@ export default function ClientDetail() {
         <p className="mute" style={{ margin: "4px 0 0" }}>{data.client.email}</p>
       </div>
       {program && (() => {
-        const a = adherence(program, data.workouts, data.sessions);
+        const a = adherence(program, data.workouts, data.sessions, new Date(), data.bookings);
         return (
           <div className="card flat" style={{ marginBottom: 16 }}>
             <div className="row"><h3 className="grow">Training</h3><FlagTag a={a} /></div>
@@ -53,6 +55,7 @@ export default function ClientDetail() {
           </div>
         );
       })()}
+      <ClientSessionsPanel settings={data.settings} bookings={data.bookings} onChange={reload} />
       <IntakePanel client={data.client} settings={data.settings} hasProgram={!!program} onChange={reload} />
       <BalancePanel b={balanceFor(program, data.workouts)} />
       <MobilityPanel checks={data.checks} settings={data.settings} />
