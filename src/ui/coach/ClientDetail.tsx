@@ -17,7 +17,7 @@ import { AdherenceStats, FlagTag } from "./CoachHome";
 import { fmtClock } from "../../lib/engine";
 import { CheckinHistory, DAYS } from "./CheckIns";
 import PhonePreview from "./PhonePreview";
-import { assignProgram, convertProgramUnits, nextMonday, switchClientUnits } from "../../lib/library";
+import { assignProgram, convertProgramUnits, defaultStart, nextMonday, switchClientUnits } from "../../lib/library";
 import { convertBlocks, convertLoad } from "../../lib/units";
 import { programStats, useLibrary } from "./Programs";
 
@@ -584,7 +584,7 @@ function ImportProgram({ clientId, onDone, hasProgram }: { clientId: string; onD
         </div>
         {mode === "library" ? (<>
           <label className="f">Program
-            <select value={slug} onChange={e => setSlug(e.target.value)}>
+            <select value={slug} onChange={e => { setSlug(e.target.value); setStart(defaultStart(lib?.find(x => x.slug === e.target.value)?.p)); }}>
               <option value="">{lib ? "Choose…" : "Loading…"}</option>
               {lib?.map(({ slug: s, p }) => { const st = programStats(p); return <option key={s} value={s}>{p.title} · {st.weeks} wk · {st.perWeek}/wk</option>; })}
             </select>

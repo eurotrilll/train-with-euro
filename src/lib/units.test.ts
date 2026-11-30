@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { convertBlocks, convertLoad, convertSession } from "./units";
 import type { Session } from "./types";
+import { defaultStart } from "./library";
 
 describe("kg ↔ lb", () => {
   it("rounds to weights a gym has", () => {
@@ -36,5 +37,15 @@ describe("kg ↔ lb", () => {
     expect(out.logs.ht[1].drop?.weight).toBe(60);
     expect(out.logs.run[0].dist).toBe(4.99);
     expect(s.logs.ht[0].weight).toBe(175); // original untouched
+  });
+});
+
+describe("program start date", () => {
+  const now = new Date("2026-11-30T10:00:00");
+  it("keeps a recent program's own start (copied from Relay), otherwise next Monday", () => {
+    expect(defaultStart({ startDate: "2026-11-27" }, now)).toBe("2026-11-27");
+    expect(defaultStart({ startDate: "2026-12-14" }, now)).toBe("2026-12-14");
+    expect(defaultStart({ startDate: "2025-01-06" }, now)).toBe("2026-11-30"); // an old template: next Monday (today is one)
+    expect(defaultStart(undefined, now)).toBe("2026-11-30");
   });
 });

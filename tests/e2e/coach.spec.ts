@@ -20,7 +20,7 @@ test("an lb program given to a kg client who trains is converted, and switching 
   const add = page.locator(".card", { hasText: "Add a program" });
   await expect(add).toBeVisible();
   if (await add.getByRole("button", { name: "Open" }).count()) await add.getByRole("button", { name: "Open" }).click();
-  const jersey = page.getByLabel("Program").locator("option", { hasText: "Jersey Shore" });
+  const jersey = page.getByLabel("Program").locator("option", { hasText: /^Jersey Shore Wave Preseason Cycle/ });
   await expect(jersey).toHaveCount(1); // the library loads in the background
   await page.getByLabel("Program").selectOption({ label: (await jersey.innerText()).trim() });
   await page.getByRole("button", { name: "Add program" }).click();
