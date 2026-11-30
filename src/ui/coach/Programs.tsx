@@ -102,7 +102,7 @@ function AssignForm({ slug, p, clients }: { slug: string; p: ProgramFile; client
         <label className="f grow">Starts <input type="date" value={start} onChange={e => setStart(e.target.value)} /></label>
         <label className="f grow">Title <input type="text" value={title} onChange={e => setTitle(e.target.value)} /></label>
       </div>
-      {p.units && <p className="small mute" style={{ margin: 0 }}>Weights are in {p.units}. The client's units switch to {p.units} to match.</p>}
+      {p.units && <p className="small mute" style={{ margin: 0 }}>Weights are in {p.units}. A new client switches to {p.units}; a client who's already training keeps their units and the weights are converted.</p>}
       {err && <p className="small" style={{ color: "var(--warn)", margin: 0 }}>{err}</p>}
       {done
         ? <p className="small" role="status" style={{ margin: 0 }}>Added for {done.name}. <Link to={`/client/${done.id}`}>Open {done.name} →</Link></p>

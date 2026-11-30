@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { INTAKE_FORM, type Activity, type ClientSettings, type MobilityCheck, type Profile, type Program, type Rx, type Session, type SetLog, type Workout } from "../../lib/types";
+import { proteinGoal } from "../../lib/checkin";
+import { INTAKE_FORM, type Activity, type CheckIn, type ClientSettings, type MobilityCheck, type Profile, type Program, type Rx, type Session, type SetLog, type Workout } from "../../lib/types";
 import { balanceFor } from "../../lib/balance";
 import { BalancePanel } from "./Balance";
 import { checkState, ladderFor, levelOf, splitStep } from "../../lib/mobility";
@@ -14,18 +15,20 @@ import { AdherenceStats, FlagTag } from "./CoachHome";
 import { fmtClock } from "../../lib/engine";
 import { CheckinHistory, DAYS } from "./CheckIns";
 import PhonePreview from "./PhonePreview";
-import { assignProgram, nextMonday } from "../../lib/library";
+import { assignProgram, convertProgramUnits, nextMonday, switchClientUnits } from "../../lib/library";
+import { convertBlocks, convertLoad } from "../../lib/units";
 import { programStats, useLibrary } from "./Programs";
 
 export default function ClientDetail() {
   const { id = "" } = useParams();
   const { data, error, reload } = useLoad(async () => {
-    const [clients, settings, programs, workouts, sessions, activities, checks] = await Promise.all([
+    const [clients, settings, programs, workouts, sessions, activities, checks, checkins] = await Promise.all([
       store.listClients(), store.getSettings(id), store.listPrograms(id), store.listWorkouts(id), store.listSessions(id),
       store.listActivities(id, ymd(addDays(new Date(), -34))).catch(() => [] as Activity[]),
       store.listMobilityChecks(id).catch(() => [] as MobilityCheck[]),
+      store.listCheckins({ clientId: id, since: ymd(addDays(new Date(), -84)) }).catch(() => [] as CheckIn[]),
     ]);
-    return { client: clients.find(c => c.id === id), clients, settings, programs, workouts, sessions, activities, checks };
+    return { client: clients.find(c => c.id === id), clients, settings, programs, workouts, sessions, activities, checks, checkins };
   }, [id]);
   if (error) return <Err msg={error} />;
   if (!data) return <Loading />;
@@ -56,12 +59,12 @@ export default function ClientDetail() {
       <h2 style={{ marginTop: 8 }}>Check-ins</h2>
       <CheckinHistory clientId={id} settings={data.settings} />
       <div style={{ height: 20 }} />
-      <Settings key={JSON.stringify(data.settings)} s={data.settings} onSaved={reload} />
+      <Settings key={JSON.stringify(data.settings)} s={data.settings} autoProtein={proteinGoal({ units: data.settings.units }, data.checkins)?.grams} onSaved={reload} />
       <h2 style={{ marginTop: 28 }}>Program</h2>
       {program
         ? <ProgramView program={program} workouts={data.workouts.filter(w => w.programId === program.id)} sessions={data.sessions} units={data.settings.units} clientId={id} onChange={reload} />
         : <p className="mute">No program yet.</p>}
-      {program && <CopyProgram program={program} workouts={data.workouts.filter(w => w.programId === program.id)} from={data.client} clients={data.clients} onDone={reload} />}
+      {program && <CopyProgram program={program} workouts={data.workouts.filter(w => w.programId === program.id)} from={data.client} clients={data.clients} units={data.settings.units} onDone={reload} />}
       <ImportProgram clientId={id} onDone={reload} hasProgram={!!program} />
     </div>
   );
@@ -159,11 +162,16 @@ function MobilityPanel({ checks, settings }: { checks: MobilityCheck[]; settings
 
 /* ---------- settings ---------- */
 
-function Settings({ s, onSaved }: { s: ClientSettings; onSaved: () => void }) {
+function Settings({ s, autoProtein, onSaved }: { s: ClientSettings; autoProtein?: number; onSaved: () => void }) {
   const [x, setX] = useState<ClientSettings>(s);
   const [msg, setMsg] = useState("");
   const set = (p: Partial<ClientSettings>) => { setX(v => ({ ...v, ...p })); setMsg(""); };
   const save = async () => {
+    if (x.units !== s.units) {
+      const eg = `${s.units === "kg" ? 60 : 135} ${s.units} → ${convertLoad(s.units === "kg" ? 60 : 135, s.units, x.units, "barbell")} ${x.units}`;
+      if (!confirm(`Switch to ${x.units}? Their program weights and everything they've logged convert too (e.g. ${eg}).`)) { setMsg("Units not changed"); return; }
+      await switchClientUnits(x.clientId, s.units, x.units);
+    }
     await store.saveSettings(x);
     const diff: string[] = [];
     if (x.painEnabled !== s.painEnabled) diff.push(`pain tracking ${x.painEnabled ? "on" : "off"}`);
@@ -175,6 +183,8 @@ function Settings({ s, onSaved }: { s: ClientSettings; onSaved: () => void }) {
     if ((x.checkinDay ?? 0) !== (s.checkinDay ?? 0) || !!x.checkinsOff !== !!s.checkinsOff) diff.push(x.checkinsOff ? "weekly check-in off" : `weekly check-in on ${DAYS[x.checkinDay ?? 0]}`);
     if (!!x.trackActivities !== !!s.trackActivities) diff.push(`activity outside the gym ${x.trackActivities ? "shown" : "hidden"}`);
     if (!!x.mobilityChecksOff !== !!s.mobilityChecksOff) diff.push(`mobility check ${x.mobilityChecksOff ? "off" : "on (every 8 weeks)"}`);
+    if (x.weightGoal !== s.weightGoal) diff.push(`weight goal ${x.weightGoal || "none"}`);
+    if (x.proteinTarget !== s.proteinTarget) diff.push(`daily protein goal ${x.proteinTarget ? x.proteinTarget + " g" : "from body weight"}`);
     if (diff.length) await store.addLog({ clientId: x.clientId, by: "coach", text: "Settings · " + diff.join("; ") });
     setMsg("Saved"); onSaved();
   };
@@ -210,6 +220,18 @@ function Settings({ s, onSaved }: { s: ClientSettings; onSaved: () => void }) {
       <p className="small mute" style={{ margin: 0 }}>Pops up when they open the app that day; a catch-up card for two days after.</p>
       <label className="switch"><input type="checkbox" checked={!!x.trackActivities} onChange={e => set({ trackActivities: e.target.checked })} /> Track activity outside the gym</label>
       <p className="small mute" style={{ margin: 0 }}>For clients who also do pilates, yoga, climbing, swimming, boxing, dance and so on. On: an "Outside the gym" log on their home screen. Off: they only see a small link, and it turns on by itself once they log something.</p>
+      <div className="row">
+        <label className="f grow">Daily protein goal (g)
+          <input type="number" inputMode="numeric" min={0} max={400} placeholder={autoProtein ? `${autoProtein} (from body weight)` : "from body weight"} value={x.proteinTarget ?? ""}
+            onChange={e => set({ proteinTarget: e.target.value === "" ? undefined : Math.max(0, Math.round(Number(e.target.value))) })} />
+        </label>
+        <label className="f grow">Body weight goal
+          <select value={x.weightGoal || ""} onChange={e => set({ weightGoal: (e.target.value || undefined) as ClientSettings["weightGoal"] })}>
+            <option value="">None</option><option value="lose">Lose</option><option value="gain">Gain</option><option value="maintain">Maintain</option>
+          </select>
+        </label>
+      </div>
+      <p className="small mute" style={{ margin: 0 }}>Every client gets a daily protein goal and the check-in asks how many days they hit it. Leave it empty to use about 0.8 g per lb of body weight from their latest check-in. Weight goal is only for clients working on their weight: Lose or Gain flags weight that hasn't moved in 3 weeks.</p>
       <label className="switch"><input type="checkbox" checked={!x.mobilityChecksOff} onChange={e => set({ mobilityChecksOff: !e.target.checked })} /> Mobility check every 8 weeks</label>
       <p className="small mute" style={{ margin: 0 }}>Five quick tests (ankles, toe touch, deep squat, sit to stand, arms up the wall). A card on their home screen when it's due; results on their page and yours.</p>
       <label className="switch"><input type="checkbox" checked={x.autoApplyToday} onChange={e => set({ autoApplyToday: e.target.checked })} /> Apply today's check-in changes right away</label>
@@ -217,6 +239,7 @@ function Settings({ s, onSaved }: { s: ClientSettings; onSaved: () => void }) {
       <label className="f">Units
         <select value={x.units} onChange={e => set({ units: e.target.value as "kg" | "lb" })}><option value="kg">kg</option><option value="lb">lb</option></select>
       </label>
+      <p className="small mute" style={{ margin: 0 }}>Every weight they see is in this unit. Changing it converts their program and their logged weights.</p>
       <label className="f">Rules for this client
         <textarea value={x.rules} onChange={e => set({ rules: e.target.value })} placeholder="e.g. No overhead pulling until the shoulder settles" />
       </label>
@@ -247,6 +270,7 @@ function ProgramView({ program, workouts, sessions, units, clientId, onChange }:
           onChange();
         }}>Delete</button>
       </div>
+      <UnitsFix program={program} workouts={workouts} units={units as "kg" | "lb"} clientId={clientId} onChange={onChange} />
       <div className="chips">
         {Array.from({ length: program.weeks }, (_, i) => (
           <button key={i} className="chip" aria-pressed={week === i + 1} onClick={() => setWeek(i + 1)}>W{i + 1}</button>
@@ -276,12 +300,44 @@ function ProgramView({ program, workouts, sessions, units, clientId, onChange }:
               ? <WorkoutEditor w={w} units={units} clientId={clientId} onSaved={() => { setEditing(null); onChange(); }} />
               : <ul className="small" style={{ margin: "8px 0 0", paddingLeft: 18 }}>
                   {w.blocks.flatMap(b => b.items).filter(i => !i.warmup).map(i => (
-                    <li key={i.id}>{i.locked ? "🔒 " : ""}{i.name} · {i.sets}×{i.reps}{i.load != null ? ` @ ${i.load}` : ""}</li>
+                    <li key={i.id}>{i.locked ? "🔒 " : ""}{i.name} · {i.sets}×{i.reps}{i.load != null ? ` @ ${i.load} ${units}` : ""}</li>
                   ))}
                 </ul>}
           </div>
         );
       })}
+    </div>
+  );
+}
+
+/** For a program whose weights were typed in the other unit: convert the numbers, or switch the client's units. */
+function UnitsFix({ program, workouts, units, clientId, onChange }: { program: Program; workouts: Workout[]; units: "kg" | "lb"; clientId: string; onChange: () => void }) {
+  const [open, setOpen] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const other = units === "kg" ? "lb" : "kg";
+  const sample = workouts.flatMap(w => w.blocks.flatMap(b => b.items)).filter(i => i.load != null && !i.warmup).sort((a, b) => (b.load ?? 0) - (a.load ?? 0))[0];
+  if (!sample) return null;
+  const run = async (fn: () => Promise<unknown>) => { setBusy(true); try { await fn(); setOpen(false); onChange(); } finally { setBusy(false); } };
+  return (
+    <div className="small">
+      <span className="mute">Weights in {units} (heaviest: {sample.name} {sample.load} {units}). </span>
+      <button className="link small" onClick={() => setOpen(!open)}>{open ? "Close" : "Wrong unit?"}</button>
+      {open && (
+        <div className="card flat" style={{ marginTop: 8, display: "grid", gap: 6, justifyItems: "start" }}>
+          <button className="btn ghost small" disabled={busy} onClick={() => run(() => convertProgramUnits(clientId, workouts, other, units, program.title))}>
+            These numbers are {other}: convert to {units}
+          </button>
+          <span className="mute">{sample.name}: {sample.load} {other} → {convertLoad(sample.load!, other, units, sample.equipment)} {units}. Only this program changes.</span>
+          <button className="btn ghost small" disabled={busy} style={{ marginTop: 6 }} onClick={() => run(async () => {
+            const st = await store.getSettings(clientId);
+            await store.saveSettings({ ...st, units: other });
+            await store.addLog({ clientId, by: "coach", text: `Settings · units ${other} (program numbers were already ${other})` });
+          })}>
+            They train in {other}: switch them to {other}
+          </button>
+          <span className="mute">The numbers stay; the label becomes {other} everywhere for this client.</span>
+        </div>
+      )}
     </div>
   );
 }
@@ -381,8 +437,8 @@ function WorkoutEditor({ w, units, clientId, onSaved }: { w: Workout; units: str
 
 /* ---------- copy ---------- */
 
-function CopyProgram({ program, workouts, from, clients, onDone }: {
-  program: Program; workouts: Workout[]; from: Profile; clients: Profile[]; onDone: () => void;
+function CopyProgram({ program, workouts, from, clients, units, onDone }: {
+  program: Program; workouts: Workout[]; from: Profile; clients: Profile[]; units: "kg" | "lb"; onDone: () => void;
 }) {
   const nextMonday = (() => { const d = new Date(); d.setHours(0, 0, 0, 0); return addDays(d, ((8 - d.getDay()) % 7) || 7); })();
   const [open, setOpen] = useState(false);
@@ -395,12 +451,13 @@ function CopyProgram({ program, workouts, from, clients, onDone }: {
     setBusy(true); setMsg(null);
     try {
       const target = clients.find(c => c.id === to)!;
+      const toUnits = to === from.id ? units : (await store.getSettings(to)).units;
       const ws = workouts.map(({ id: _id, programId: _p, ...w }) => ({
-        ...w, blocks: w.blocks.map(b => ({ ...b, items: b.items.map(i => ({ ...JSON.parse(JSON.stringify(i)), id: uid() })) })),
+        ...w, blocks: convertBlocks(w.blocks.map(b => ({ ...b, items: b.items.map(i => ({ ...JSON.parse(JSON.stringify(i)), id: uid() })) })), units, toUnits),
       }));
       await store.createProgram({ clientId: to, title: title.trim() || program.title, startDate: start, weeks: program.weeks }, ws);
       await store.addLog({ clientId: to, by: "coach", text: `Added program ${title} (copied from ${target.id === from.id ? "their last program" : from.name}, starts ${start})` });
-      setMsg(to === from.id ? "Copied. The new program is now the one they see." : `Copied to ${target.name}.`);
+      setMsg(to === from.id ? "Copied. The new program is now the one they see." : `Copied to ${target.name}${toUnits !== units ? ` (weights converted to ${toUnits})` : ""}.`);
       setOpen(false); onDone();
     } catch (e: any) { setMsg(e?.message || String(e)); } finally { setBusy(false); }
   };
@@ -483,7 +540,7 @@ function ImportProgram({ clientId, onDone, hasProgram }: { clientId: string; onD
           </label>
           {picked?.description && <p className="small mute" style={{ margin: 0 }}>{picked.description}</p>}
           <label className="f">Starts <input type="date" value={start} onChange={e => setStart(e.target.value)} /></label>
-          {picked?.units && <p className="small mute" style={{ margin: 0 }}>Weights are in {picked.units}; this client's units switch to match.</p>}
+          {picked?.units && <p className="small mute" style={{ margin: 0 }}>Weights are in {picked.units}. A new client switches to {picked.units}; a client who's already training keeps their units and the weights are converted.</p>}
         </>) : (<>
           <p className="small mute" style={{ margin: 0 }}>Paste a program in this format. Claude can write it for you from any log or plan. The newest program is the one the client sees.</p>
           <textarea style={{ minHeight: 200, fontFamily: "ui-monospace, monospace", fontSize: 12 }} value={text} onChange={e => setText(e.target.value)} placeholder={EXAMPLE} />

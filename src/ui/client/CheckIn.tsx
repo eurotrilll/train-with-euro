@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { CheckIn, CheckInAnswers, ClientSettings, Profile } from "../../lib/types";
 import { store } from "../../lib/store";
-import { SCALES, checkinFlags, checkinState } from "../../lib/checkin";
+import { SCALES, checkinFlags, checkinState, proteinGoal } from "../../lib/checkin";
 import { notify } from "../../lib/push";
 import { checkinFollowUp } from "../../lib/actions";
 import { addDays, fmtDate, fromYmd, uid, ymd } from "../../lib/util";
@@ -55,15 +55,15 @@ export default function WeeklyCheckin({ me, settings, workoutsDone, workoutsDue 
         </button>
       ) : null}
       {open && (
-        <CheckinDialog me={me} settings={settings} weekOf={st.weekOf} prev={data[0]} workoutsDone={workoutsDone} workoutsDue={workoutsDue}
+        <CheckinDialog me={me} settings={settings} weekOf={st.weekOf} prev={data[0]} history={data} workoutsDone={workoutsDone} workoutsDue={workoutsDue}
           onLater={later} onSent={() => { setOpen(false); setSent(true); reload(); }} />
       )}
     </>
   );
 }
 
-function CheckinDialog({ me, settings, weekOf, prev, workoutsDone, workoutsDue, onLater, onSent }: {
-  me: Profile; settings: ClientSettings; weekOf: string; prev?: CheckIn; workoutsDone: number; workoutsDue: number;
+function CheckinDialog({ me, settings, weekOf, prev, history, workoutsDone, workoutsDue, onLater, onSent }: {
+  me: Profile; settings: ClientSettings; weekOf: string; prev?: CheckIn; history: CheckIn[]; workoutsDone: number; workoutsDue: number;
   onLater: () => void; onSent: () => void;
 }) {
   const [a, setA] = useState<CheckInAnswers>({});
@@ -75,6 +75,7 @@ function CheckinDialog({ me, settings, weekOf, prev, workoutsDone, workoutsDue, 
   const { data: acts } = useLoad(() => store.listActivities(me.id, from).catch(() => []), [me.id, from]);
   const outside = (acts || []).filter(x => x.date <= weekOf).reduce((n, x) => n + x.minutes, 0);
   const set = (p: Partial<CheckInAnswers>) => setA(x => ({ ...x, ...p }));
+  const goal = proteinGoal(settings, history);
   const answered = SCALES.filter(s => a[s.k] != null).length;
 
   useEffect(() => {
@@ -94,7 +95,7 @@ function CheckinDialog({ me, settings, weekOf, prev, workoutsDone, workoutsDue, 
       const ci: CheckIn = { id: uid(), clientId: me.id, weekOf, answers, status: "new", createdAt: new Date().toISOString() };
       await store.addCheckin(ci);
       const follow = await checkinFollowUp(ci).catch(() => null); // a lighter-week suggestion for Euro, if the week calls for it
-      const flags = checkinFlags(answers, prev?.answers);
+      const flags = checkinFlags(answers, prev?.answers, { history: [...history, ci], weekOf, units: settings.units, goal: settings.weightGoal });
       notify("coach", `${me.name.split(" ")[0]} checked in`, [flags.join(", "), follow ? "Lighter week suggested" : null, answers.note].filter(Boolean).join(" · ") || "Weekly check-in is in.", "/coach/review");
       await store.addLog({ clientId: me.id, by: "client", text: `Weekly check-in (${weekOf})${answers.weight ? ` · ${answers.weight} ${settings.units}` : ""}` });
       onSent();
@@ -127,12 +128,16 @@ function CheckinDialog({ me, settings, weekOf, prev, workoutsDone, workoutsDue, 
             <Chips label={s.label} value={a[s.k] as number | undefined} onChange={v => set({ [s.k]: v })} options={[1, 2, 3, 4, 5].map(v => ({ v, t: String(v) }))} />
           </div>
         ))}
+        <div style={{ marginTop: 12 }}>
+          <b>Days you hit your protein</b> <span className="small mute">{goal ? `${goal.grams} g a day` : "your daily goal"}, out of 7</span>
+          <Chips label="Days you hit your protein" value={a.proteinDays} onChange={v => set({ proteinDays: v })} options={[0, 1, 2, 3, 4, 5, 6, 7].map(v => ({ v, t: String(v) }))} />
+        </div>
         <label className="f" style={{ marginTop: 14 }}>Wins this week <textarea rows={2} value={a.wins || ""} onChange={e => set({ wins: e.target.value })} placeholder="A PR, a habit you kept, anything" /></label>
         <label className="f">What was hard? <textarea rows={2} value={a.hard || ""} onChange={e => set({ hard: e.target.value })} placeholder="Sleep, schedule, food, a niggle…" /></label>
         <label className="f">Anything for Euro? <textarea rows={2} value={a.note || ""} onChange={e => set({ note: e.target.value })} placeholder="Questions, travel next week, changes" /></label>
         {err && <p className="small" style={{ color: "var(--warn)" }}>{err}</p>}
-        <button className="btn block" style={{ marginTop: 12 }} disabled={busy || answered < SCALES.length} onClick={send}>
-          {busy ? "Sending…" : answered < SCALES.length ? `Rate all five (${answered}/${SCALES.length})` : "Send to Euro"}
+        <button className="btn block" style={{ marginTop: 12 }} disabled={busy || answered < SCALES.length || a.proteinDays == null} onClick={send}>
+          {busy ? "Sending…" : answered < SCALES.length ? `Rate all five (${answered}/${SCALES.length})` : a.proteinDays == null ? "Add your protein days" : "Send to Euro"}
         </button>
       </div>
     </div>

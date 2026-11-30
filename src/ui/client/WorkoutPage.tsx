@@ -168,6 +168,8 @@ function Train({ session, setSession, settings, prev, prevW, lib, onFinish }: {
     setRest({ until: Date.now() + src * 1000, total: src, label: b.superset ? b.title || "Superset" : rx.name });
   };
   const painOn = settings.painEnabled || !!session.painOpened;
+  // the welcome-back card already says it's lighter today
+  const changesShown = session.comeback != null && !session.done ? session.todayChanges.filter(c => !/Back after \d+ days/.test(c)) : session.todayChanges;
 
   const lastLogs = (rx: Rx): SetLog[] | undefined => {
     if (!prev || !prevW) return undefined;
@@ -177,10 +179,19 @@ function Train({ session, setSession, settings, prev, prevW, lib, onFinish }: {
 
   return (
     <div>
-      {session.todayChanges.length > 0 && (
+      {session.comeback != null && !session.done && (
+        <div className="card dark" style={{ marginBottom: 12 }}>
+          <div className="eyebrow" style={{ color: "#bdb9b1" }}>Welcome back</div>
+          <h3 style={{ marginTop: 4 }}>Your strength is still there.</h3>
+          <p className="small" style={{ margin: "6px 0 0", color: "#d8d4cc" }}>{session.comeback} days off barely touches it. {session.todayChanges.some(c => c.startsWith("Asked Euro"))
+            ? "Euro's been asked to start you about 10% lighter today so your joints catch up, then we build straight back."
+            : "Today starts about 10% lighter so your joints catch up, then we build straight back."}</p>
+        </div>
+      )}
+      {changesShown.length > 0 && (
         <div className="banner">
           <b>Adjusted for today</b>
-          <ul>{session.todayChanges.map((c, i) => <li key={i}>{c}</li>)}</ul>
+          <ul>{changesShown.map((c, i) => <li key={i}>{c}</li>)}</ul>
         </div>
       )}
       {session.blocks.map((b, bi) => (

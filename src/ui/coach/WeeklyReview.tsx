@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import type { Activity, CheckIn, Profile, Suggestion } from "../../lib/types";
 import { store } from "../../lib/store";
 import { approve, reject } from "../../lib/actions";
-import { SCALES, checkinFlags, delta } from "../../lib/checkin";
+import { FLAT_FIX, SCALES, checkinFlags, delta } from "../../lib/checkin";
 import { describePatch, sessionPRs } from "../../lib/engine";
 import { adherence } from "../../lib/adherence";
 import { addDays, fmtDate, fromYmd, workoutDate, ymd } from "../../lib/util";
@@ -28,7 +28,7 @@ export function reviewQueue(clients: Profile[], pending: Suggestion[], checkins:
     const prev = fresh ? mine.find(x => x.weekOf < fresh.weekOf) : undefined;
     const sugs = pending.filter(s => s.clientId === c.id);
     const flags = fresh ? checkinFlags(fresh.answers, prev?.answers) : [];
-    return { c, fresh, prev, sugs, flags };
+    return { c, fresh, prev, sugs, flags, history: mine };
   }).filter(r => r.fresh || r.sugs.length)
     .sort((a, b) => b.flags.length - a.flags.length || b.sugs.length - a.sugs.length || a.c.name.localeCompare(b.c.name));
 }
@@ -41,7 +41,7 @@ export default function WeeklyReview({ clients }: { clients: Profile[] }) {
   const { data, reload } = useLoad(async () => {
     const [pending, checkins] = await Promise.all([
       store.listSuggestions({ status: "pending" }),
-      store.listCheckins({ since: ymd(addDays(new Date(), -21)) }),
+      store.listCheckins({ since: ymd(addDays(new Date(), -42)) }),
     ]);
     return { pending, checkins };
   }, []);
@@ -68,13 +68,13 @@ export default function WeeklyReview({ clients }: { clients: Profile[] }) {
           </button>
         ))}
       </nav>
-      <ClientWeek key={current.c.id} client={current.c} checkin={current.fresh} prev={current.prev} pending={current.sugs} onDone={next} last={queue.length === 1} />
+      <ClientWeek key={current.c.id} client={current.c} checkin={current.fresh} prev={current.prev} history={current.history} pending={current.sugs} onDone={next} last={queue.length === 1} />
     </div>
   );
 }
 
-function ClientWeek({ client, checkin, prev, pending, onDone, last }: {
-  client: Profile; checkin?: CheckIn; prev?: CheckIn; pending: Suggestion[]; onDone: () => void; last: boolean;
+function ClientWeek({ client, checkin, prev, history, pending, onDone, last }: {
+  client: Profile; checkin?: CheckIn; prev?: CheckIn; history: CheckIn[]; pending: Suggestion[]; onDone: () => void; last: boolean;
 }) {
   const from = ymd(addDays(new Date(), -6));
   const { data } = useLoad(async () => {
@@ -137,10 +137,18 @@ function ClientWeek({ client, checkin, prev, pending, onDone, last }: {
       {checkin ? (
         <section className="card flat">
           <h3>Check-in</h3>
-          {(() => { const f = checkinFlags(checkin.answers, prev?.answers); return f.length ? <div className="row" style={{ marginTop: 8 }}>{f.map(x => <span key={x} className="tag warn">{x}</span>)}</div> : null; })()}
+          {(() => {
+            const f = checkinFlags(checkin.answers, prev?.answers, { history, weekOf: checkin.weekOf, units, goal: data.settings.weightGoal });
+            if (!f.length) return null;
+            return <>
+              <div className="row" style={{ marginTop: 8 }}>{f.map(x => <span key={x} className="tag warn">{x}</span>)}</div>
+              {f.some(x => x.startsWith("Weight flat")) && <p className="small" style={{ margin: "8px 0 0" }}>{FLAT_FIX}</p>}
+            </>;
+          })()}
           <div className="cigrid">
             {checkin.answers.weight != null && <div><b>{checkin.answers.weight}<small> {units}</small></b><span>Weight{delta(checkin.answers.weight, prev?.answers.weight) ? ` · ${delta(checkin.answers.weight, prev?.answers.weight)}` : ""}</span></div>}
             {SCALES.map(s => { const v = checkin.answers[s.k] as number | undefined; const d = delta(v, prev?.answers[s.k] as number | undefined, 0); return <div key={s.k}><b>{v ?? "–"}<small>/5</small></b><span>{s.label}{d && d !== "+0" ? ` · ${d}` : ""}</span></div>; })}
+            {checkin.answers.proteinDays != null && <div><b>{checkin.answers.proteinDays}<small>/7</small></b><span>Protein days</span></div>}
           </div>
           {checkin.answers.wins && <p className="small" style={{ margin: "10px 0 0" }}><b>Wins:</b> {checkin.answers.wins}</p>}
           {checkin.answers.hard && <p className="small" style={{ margin: "6px 0 0" }}><b>Hard:</b> {checkin.answers.hard}</p>}

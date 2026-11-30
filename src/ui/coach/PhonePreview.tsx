@@ -1,22 +1,9 @@
 import { useEffect, useMemo, useState } from "react";
 import type { Block, Exercise } from "../../lib/types";
+import { convertBlocks } from "../../lib/units";
 import { exKey, store } from "../../lib/store";
 import { useLoad } from "../common";
 import WorkoutOverview from "../WorkoutOverview";
-
-const KG = 2.20462;
-/** Show the loads in the other unit, rounded to real plate/dumbbell jumps. */
-export function convertBlocks(blocks: Block[], from: "kg" | "lb", to: "kg" | "lb"): Block[] {
-  if (from === to) return blocks;
-  return blocks.map(b => ({
-    ...b, items: b.items.map(rx => {
-      if (rx.load == null) return rx;
-      const x = to === "lb" ? rx.load * KG : rx.load / KG;
-      const step = to === "lb" ? 2.5 : 0.5;
-      return { ...rx, load: Math.round(x / step) * step };
-    }),
-  }));
-}
 
 export interface PreviewWorkout { title: string; minutes?: number; note?: string; blocks: Block[]; eyebrow?: string }
 

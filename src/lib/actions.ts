@@ -1,23 +1,34 @@
 /* High-level actions that tie the engine to the store. */
-import { applyPatch, cardioSuggestions, recoverySuggestion, describePatch, loadCall, planToday, sessionPRs, stallSuggestions, suggestionsFromSession, type PR } from "./engine";
+import { COMEBACK_DAYS, applyPatch, cardioSuggestions, recoverySuggestion, describePatch, loadCall, planToday, sessionPRs, stallSuggestions, suggestionsFromSession, type PR } from "./engine";
 import type { CheckIn, Patch, Readiness, Session, Suggestion, Workout } from "./types";
 import { store } from "./store";
 import { addDays, fromYmd, uid, workoutDate, ymd } from "./util";
 import { levelSuggestions } from "./mobility";
+
+/** Whole days since their last finished workout (not counting this one), or undefined if there's none yet. */
+export function daysSinceLastWorkout(sessions: Session[], exceptWorkoutId?: string, today = new Date()): number | undefined {
+  const last = sessions.filter(x => x.done && x.workoutId !== exceptWorkoutId).map(x => x.date).sort().pop();
+  if (!last) return undefined;
+  const t = new Date(today); t.setHours(0, 0, 0, 0);
+  return Math.round((t.getTime() - fromYmd(last).getTime()) / 864e5);
+}
 
 /** Start (or reopen) today's session for a workout, applying the readiness check. */
 export async function startSession(clientId: string, w: Workout, r: Readiness | undefined): Promise<Session> {
   const existing = await store.getSession(clientId, w.id);
   if (existing && (existing.done || existing.readiness)) return existing;
   const yesterday = new Date(); yesterday.setDate(yesterday.getDate() - 1);
-  const [s, recent] = await Promise.all([
+  const [s, recent, history] = await Promise.all([
     store.getSettings(clientId),
     store.listActivities(clientId, ymd(yesterday)).catch(() => []), // outside activity is optional
+    store.listSessions(clientId).catch(() => [] as Session[]),
   ]);
-  const plan = planToday(w, r, s, recent);
+  const daysOff = daysSinceLastWorkout(history, w.id);
+  const plan = planToday(w, r, s, recent, daysOff);
   const session: Session = {
     id: existing?.id || uid(), clientId, workoutId: w.id, date: ymd(new Date()),
     readiness: r, mode: plan.mode, blocks: w.blocks, todayChanges: [], logs: existing?.logs || {}, pain: [], done: false,
+    ...(daysOff != null && daysOff >= COMEBACK_DAYS ? { comeback: daysOff } : {}),
   };
   if (plan.changes.length) {
     if (s.autoApplyToday) {
