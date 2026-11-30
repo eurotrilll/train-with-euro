@@ -326,3 +326,15 @@ export interface MobilityCheck {
   note?: string;
   createdAt: string;
 }
+
+/** Something broke on someone's phone: the coach sees it under Problems. */
+export interface AppError {
+  id: string;
+  userId?: string;
+  at: string;
+  message: string;
+  stack?: string;
+  page?: string;
+  device?: string;
+  version?: string;
+}

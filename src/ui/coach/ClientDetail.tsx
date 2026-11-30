@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams } from "react-router-dom";
+import { downloadJson, exportClientData, exportFileName } from "../../lib/export";
 import { proteinGoal } from "../../lib/checkin";
 import { INTAKE_FORM, type Activity, type CheckIn, type ClientSettings, type MobilityCheck, type Profile, type Program, type Rx, type Session, type SetLog, type Workout } from "../../lib/types";
 import { balanceFor } from "../../lib/balance";
@@ -66,6 +67,53 @@ export default function ClientDetail() {
         : <p className="mute">No program yet.</p>}
       {program && <CopyProgram program={program} workouts={data.workouts.filter(w => w.programId === program.id)} from={data.client} clients={data.clients} units={data.settings.units} onDone={reload} />}
       <ImportProgram clientId={id} onDone={reload} hasProgram={!!program} />
+      <ClientData client={data.client} />
+    </div>
+  );
+}
+
+/* ---------- their data: download, delete ---------- */
+
+function ClientData({ client }: { client: Profile }) {
+  const nav = useNavigate();
+  const [open, setOpen] = useState(false);
+  const [typed, setTyped] = useState("");
+  const [busy, setBusy] = useState<string | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  const first = client.name.trim().split(/\s+/)[0] || client.name;
+  const download = async () => {
+    setBusy("Getting everything together…"); setErr(null);
+    try { downloadJson(exportFileName(client.name), await exportClientData(client.id)); } catch (e: any) { setErr(e?.message || String(e)); } finally { setBusy(null); }
+  };
+  const remove = async () => {
+    setBusy("Deleting…"); setErr(null);
+    try {
+      await store.deleteClient(client.id);
+      nav("/coach/clients", { replace: true });
+    } catch (e: any) { setErr(e?.message || String(e)); setBusy(null); }
+  };
+  return (
+    <div className="card flat stack" style={{ marginTop: 20 }}>
+      <h3>Their data</h3>
+      <p className="small mute" style={{ margin: 0 }}>Download a copy of everything the app holds for {first} (one file), for your records or when they ask for it.</p>
+      <button className="btn ghost small" style={{ alignSelf: "flex-start" }} disabled={!!busy} onClick={download}>Download their data</button>
+      {!open ? (
+        <button className="link small" style={{ alignSelf: "flex-start", color: "var(--warn)" }} onClick={() => setOpen(true)}>Delete {first} and everything they logged…</button>
+      ) : (
+        <div className="card flat stack" style={{ borderColor: "var(--warn)" }}>
+          <b style={{ color: "var(--warn)" }}>Delete {client.name}?</b>
+          <p className="small" style={{ margin: 0 }}>This removes their account, programs, every logged workout, check-ins, activity, mobility checks, form checks and notes. It can't be undone. Download their data first if you might need it.</p>
+          <label className="f small">Type <b>{first}</b> to confirm
+            <input type="text" value={typed} onChange={e => setTyped(e.target.value)} autoComplete="off" aria-label={`Type ${first} to confirm`} />
+          </label>
+          <div className="row">
+            <button className="btn warn small" disabled={!!busy || typed.trim().toLowerCase() !== first.toLowerCase()} onClick={remove}>Delete forever</button>
+            <button className="link small" onClick={() => { setOpen(false); setTyped(""); }}>Cancel</button>
+          </div>
+        </div>
+      )}
+      {busy && <p className="small" role="status" style={{ margin: 0 }}>{busy}</p>}
+      {err && <p className="small" role="alert" style={{ color: "var(--warn)", margin: 0 }}>{err}</p>}
     </div>
   );
 }

@@ -10,6 +10,7 @@ import Programs from "./Programs";
 import Invites from "./Invites";
 import CheckIns from "./CheckIns";
 import WeeklyReview from "./WeeklyReview";
+import Problems from "./Problems";
 import { refreshCounts } from "./CoachShell";
 import { notify } from "../../lib/push";
 import { adherence, type Adherence } from "../../lib/adherence";
@@ -25,6 +26,7 @@ const TABS = [
   { k: "library", t: "Exercises" },
   { k: "programs", t: "Programs" },
   { k: "log", t: "Change log" },
+  { k: "problems", t: "Problems" },
 ] as const;
 
 export default function CoachHome() {
@@ -56,6 +58,7 @@ export default function CoachHome() {
       {tab === "programs" && <Programs clients={data.clients} />}
       {tab === "checkins" && <CheckIns clients={data.clients} />}
       {tab === "review" && <WeeklyReview clients={data.clients} />}
+      {tab === "problems" && <Problems clients={data.clients} />}
     </div>
   );
 }

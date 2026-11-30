@@ -33,6 +33,18 @@ Euro's coaching app: adaptive programs, set-by-set logging, form checks, and a c
 
 Pain tracking is **off by default** per client. Turn it on and set limits (e.g. knee ≤ 3, shoulder ≤ 2) in the client's settings.
 
+## Checks (run on every change)
+
+| What | Command | Covers |
+|---|---|---|
+| Types | `npm run typecheck` | The whole app and the worker |
+| Unit tests | `npm test` | The engine, mobility, balance, units, check-ins, offline, push, crash reports |
+| Browser tests | `npm run e2e` | The app in demo mode, clicked through as a client and as the coach (mobility check, workout, comeback, check-in flags, data download, units, deleting a client, Problems) |
+| Database | `npm run test:db` | Every migration on a scratch Postgres (twice), then client A, client B, the coach and a signed-out visitor try what they should and shouldn't be able to do |
+| All of it | `npm run check` | Types, unit tests, build and browser tests |
+
+GitHub runs all four on every pull request (`.github/workflows/checks.yml`).
+
 ## Run it
 
 ```bash
@@ -90,6 +102,7 @@ With no Supabase keys it runs in **demo mode**: a sample client, everything save
 
 12. **Intake** (one time): run `supabase/migrations/007_intake.sql` in the SQL Editor. New clients without a program are asked whether they've filled out the intake form (Jotform "range over ego | 2026 training intake", link in `src/lib/types.ts` → `INTAKE_FORM`); the coach matches it in Jotform, ticks "Matched" on the client page, then adds their program.
 13. **Mobility check** (one time): run `supabase/migrations/008_mobility.sql` in the SQL Editor. Until then the check's card still shows, but saving says the table is missing.
+14. **Safety** (one time): run `supabase/migrations/009_safety.sql` in the SQL Editor. Turns on **Delete client** (client page → Their data) and crash reports (**Problems** in the sidebar), and tightens two rules: clients can only change their own name and intake answer, and a client's phone can't write change-log lines that claim to come from the coach.
 
 Coach → Clients shows each client's week, 4-week adherence, last workout and recent pain, with anyone slipping at the top. Open a client to see **what they did** in each workout (check-in, every set, feedback, their note), or to **copy their program** to someone else or run it again from a new start date.
 

@@ -5,7 +5,7 @@
 
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import type {
-  Activity, ChangeLogEntry, CheckIn, Invite, ClientSettings, Exercise, FormCheck, MobilityCheck, Profile, Program, Session, Suggestion, Workout,
+  Activity, AppError, ChangeLogEntry, CheckIn, Invite, ClientSettings, Exercise, FormCheck, MobilityCheck, Profile, Program, Session, Suggestion, Workout,
 } from "./types";
 import { DEMO_CLIENT, DEMO_COACH, DEMO_LIBRARY, defaultSettings, demoProgram } from "./seed";
 import { uid } from "./util";
@@ -65,6 +65,14 @@ export interface Store {
   addCheckin(c: CheckIn): Promise<void>;
   /** Coach marks it reviewed, with an optional reply the client sees. */
   reviewCheckin(id: string, coachNote?: string): Promise<void>;
+
+  /** Coach: delete a client and everything they logged. Returns their name. */
+  deleteClient(clientId: string): Promise<string>;
+
+  /* crash reports */
+  reportError(e: Omit<AppError, "id" | "at" | "userId">): Promise<void>;
+  listErrors(): Promise<AppError[]>;
+  clearErrors(ids: string[]): Promise<void>;
 
   /* mobility check (every 8 weeks) */
   listMobilityChecks(clientId: string): Promise<MobilityCheck[]>;
@@ -153,6 +161,7 @@ interface DemoDB {
   invites?: Invite[];
   checkins?: CheckIn[];
   mobility?: MobilityCheck[];
+  errors?: AppError[];
 }
 
 const LS = "twe-demo-v1";
@@ -251,6 +260,31 @@ export function demoStore(): Store {
       if (x) Object.assign(x, { status: "reviewed", coachNote: note || undefined, reviewedAt: new Date().toISOString() });
       return ok();
     },
+
+    deleteClient: async cid => {
+      const p = db.profiles.find(x => x.id === cid && x.role === "client");
+      if (!p) throw new Error("That client doesn't exist.");
+      const progs = new Set(db.programs.filter(x => x.clientId === cid).map(x => x.id));
+      db.profiles = db.profiles.filter(x => x.id !== cid);
+      delete db.settings[cid];
+      db.programs = db.programs.filter(x => x.clientId !== cid);
+      db.workouts = db.workouts.filter(x => !progs.has(x.programId));
+      db.sessions = db.sessions.filter(x => x.clientId !== cid);
+      db.suggestions = db.suggestions.filter(x => x.clientId !== cid);
+      db.log = db.log.filter(x => x.clientId !== cid);
+      db.formChecks = db.formChecks.filter(x => x.clientId !== cid);
+      db.activities = (db.activities || []).filter(x => x.clientId !== cid);
+      db.checkins = (db.checkins || []).filter(x => x.clientId !== cid);
+      db.mobility = (db.mobility || []).filter(x => x.clientId !== cid);
+      db.errors = (db.errors || []).filter(x => x.userId !== cid);
+      await ok(); return p.name;
+    },
+    reportError: async e => {
+      db.errors = [...(db.errors || []), { ...e, id: uid(), at: new Date().toISOString(), userId: db.me || undefined }].slice(-200);
+      save();
+    },
+    listErrors: async () => c((db.errors || []).slice().sort((a, b) => b.at.localeCompare(a.at))),
+    clearErrors: async ids => { db.errors = (db.errors || []).filter(x => !ids.includes(x.id)); return ok(); },
 
     listMobilityChecks: async cid => c((db.mobility || []).filter(m => m.clientId === cid)
       .sort((a, b) => b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt))),
@@ -477,6 +511,23 @@ export function cloudStore(url: string, key: string): Store {
       must(r);
     },
     reviewCheckin: async (id, note) => { must(await sb.from("checkins").update({ status: "reviewed", coach_note: note?.trim() || null, reviewed_at: new Date().toISOString() }).eq("id", id)); },
+
+    deleteClient: async cid => {
+      const r = await sb.rpc("delete_client", { p_client: cid });
+      if (r.error) throw new Error(/delete_client/.test(r.error.message) && /function|exist|schema/.test(r.error.message)
+        ? "Deleting clients isn't switched on yet: run supabase/migrations/009_safety.sql in Supabase." : r.error.message);
+      return (r.data as string) || "";
+    },
+    reportError: async e => {
+      // best effort: a crash report must never cause another one
+      try { await sb.from("app_errors").insert({ message: e.message.slice(0, 500), stack: e.stack?.slice(0, 4000) ?? null, page: e.page?.slice(0, 300) ?? null, device: e.device?.slice(0, 300) ?? null, version: e.version?.slice(0, 40) ?? null }); } catch { /* ignore */ }
+    },
+    listErrors: async () => {
+      const r = await sb.from("app_errors").select("*").order("at", { ascending: false }).limit(300);
+      if (r.error && /app_errors/.test(r.error.message)) return []; // 009_safety.sql not run yet
+      return must(r).map((x: any): AppError => ({ id: x.id, userId: x.user_id || undefined, at: x.at, message: x.message, stack: x.stack || undefined, page: x.page || undefined, device: x.device || undefined, version: x.version || undefined }));
+    },
+    clearErrors: async ids => { if (ids.length) must(await sb.from("app_errors").delete().in("id", ids)); },
 
     listMobilityChecks: async cid => {
       const r = await sb.from("mobility_checks").select("*").eq("client_id", cid).order("date", { ascending: false }).order("created_at", { ascending: false }).limit(100);

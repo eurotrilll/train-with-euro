@@ -1,0 +1,81 @@
+import { expect, test } from "@playwright/test";
+import { open, seed, SUNDAY, switchTo, workoutIds } from "./helpers";
+
+test("mobility check: starting point saved, then shows on Progress", async ({ page }) => {
+  await open(page, "client");
+  const card = page.locator(".card", { hasText: "Mobility check" }).first();
+  await card.getByText("Start", { exact: true }).click();
+  await page.getByRole("button", { name: "Start" }).click();
+  await page.getByLabel(/Left foot forward/).fill("9");
+  await page.getByLabel(/Right foot forward/).fill("7");
+  await page.getByRole("button", { name: "Next" }).click();
+  await page.getByRole("button", { name: /Ankles or toes/ }).click();
+  await page.getByRole("button", { name: "Next" }).click();
+  await page.getByRole("button", { name: /Heels down, holding on/ }).click();
+  await page.getByRole("button", { name: "Next" }).click();
+  await page.getByRole("button", { name: "Supports going down: one more" }).click();
+  await page.getByRole("button", { name: "Next" }).click();
+  await page.getByRole("button", { name: /within a hand/ }).click();
+  await page.getByRole("button", { name: "See my results" }).click();
+  await expect(page.locator(".mtable")).toContainText("9 cm");
+  await page.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByText("Starting point saved")).toBeVisible();
+  await page.goto("/progress?lane=range");
+  await expect(page.locator(".lanes")).toContainText("Baseline");
+  await expect(page.locator(".mtable")).toContainText("9 / 10");
+});
+
+test("workout: full-range question, mobility level, finish", async ({ page }) => {
+  await open(page, "client");
+  const [w1] = (await workoutIds(page)).filter(w => w.week === 1 && w.day === 1);
+  await page.goto("/w/" + w1.id);
+  await page.getByRole("button", { name: /Start/ }).first().click();
+  await page.getByRole("button", { name: "Skip the check-in" }).click();
+  const warm = page.locator(".ex.warm", { hasText: "Half-kneeling hip flexor stretch" });
+  await expect(warm).toContainText("Level 1 of 3");
+  await warm.getByRole("button", { name: "Done?" }).click();
+  await warm.getByRole("button", { name: "Easy, in control" }).click();
+  const lift = page.locator(".ex:not(.warm)").first();
+  const ticks = lift.locator("button.x");
+  for (let i = 0; i < await ticks.count(); i++) await ticks.nth(i).click();
+  await lift.getByRole("button", { name: "Cut some short" }).click();
+  await expect(lift).toContainText("Same weight next time until every rep is full range");
+  await page.getByRole("button", { name: "Finish workout" }).click();
+  await page.getByRole("button", { name: "Skip feedback" }).click();
+  await expect(page.getByText("Workout done")).toBeVisible();
+});
+
+test("comeback after 12 days off: lighter, with the welcome-back message", async ({ page }) => {
+  await open(page, "client");
+  await seed(page, `const w = db.workouts[0]; db.sessions.push({ id: 'old', clientId: cid, workoutId: w.id, date: '2026-11-18', mode: 'normal', blocks: w.blocks, todayChanges: [], logs: {}, pain: [], done: true })`);
+  const ws = await workoutIds(page);
+  await page.goto("/w/" + ws[1].id);
+  await page.getByRole("button", { name: /Start/ }).first().click();
+  await page.getByRole("button", { name: "Skip the check-in" }).click();
+  await expect(page.getByText("Your strength is still there.")).toBeVisible();
+  await expect(page.getByText("12 days off")).toBeVisible();
+});
+
+test("weekly check-in: protein days are asked, the coach sees the flags", async ({ page }) => {
+  await open(page, "client", SUNDAY);
+  await seed(page, `db.checkins = [['2026-11-08', 80.2], ['2026-11-15', 80.0], ['2026-11-22', 80.4]].map(([wk, kg]) => ({ id: 'c' + wk, clientId: cid, weekOf: wk, answers: { weight: kg, proteinDays: 4 }, status: 'reviewed', createdAt: wk + 'T10:00:00Z' })); db.settings[cid] = { ...db.settings[cid], weightGoal: 'lose' }`);
+  await page.getByLabel("Body weight in kg").fill("80.1");
+  for (const l of ["Sleep", "Energy", "Stress", "Recovery", "Eating on track"]) await page.getByRole("group", { name: l, exact: true }).getByRole("button", { name: "3" }).click();
+  await expect(page.locator(".sheet .btn.block")).toHaveText(/Add your protein days/i);
+  await expect(page.locator(".sheet")).toContainText("145 g a day");
+  await page.getByRole("group", { name: "Days you hit your protein" }).getByRole("button", { name: "2", exact: true }).click();
+  await page.getByRole("button", { name: "Send to Euro" }).click();
+  await expect(page.getByText("Check-in sent")).toBeVisible();
+  await switchTo(page, "coach");
+  await page.goto("/coach/checkins");
+  const card = page.locator(".card", { hasText: "New" }).first();
+  await expect(card).toContainText("Protein 2/7 days");
+  await expect(card).toContainText("Weight flat 3 weeks (goal: lose)");
+});
+
+test("client can download their data", async ({ page }) => {
+  await open(page, "client");
+  await page.goto("/settings");
+  const [download] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Download my data" }).click()]);
+  expect(download.suggestedFilename()).toMatch(/^Train With Euro - .+\.json$/);
+});

@@ -5,6 +5,7 @@ import { store } from "../lib/store";
 import { isInstalled } from "../lib/push";
 import NotificationSettings from "./NotifyCard";
 import SignInSetup from "./coach/SignInSetup";
+import { downloadJson, exportClientData, exportFileName } from "../lib/export";
 
 /** Settings for coach and clients alike: notifications, account, installing the app. */
 export default function Settings({ me, onSignOut, onRenamed }: { me: Profile; onSignOut: () => void; onRenamed: (p: Profile) => void }) {
@@ -40,6 +41,15 @@ export default function Settings({ me, onSignOut, onRenamed }: { me: Profile; on
           {me.email && <p className="small mute" style={{ margin: 0 }}>Signed in as {me.email}</p>}
           <button className="btn ghost small" style={{ alignSelf: "flex-start" }} onClick={onSignOut}>Sign out</button>
         </section>
+
+        {who === "client" && (
+          <section className="card flat stack">
+            <h3>Your data</h3>
+            <p className="small mute" style={{ margin: 0 }}>A copy of everything the app holds about you: your program, every workout you logged, check-ins and more.</p>
+            <button className="btn ghost small" style={{ alignSelf: "flex-start" }} onClick={async () => downloadJson(exportFileName(me.name), await exportClientData(me.id))}>Download my data</button>
+            <p className="small mute" style={{ margin: 0 }}>To delete your account and everything in it, email <a href="mailto:coach@trainwitheuro.app">coach@trainwitheuro.app</a>.</p>
+          </section>
+        )}
 
         {who === "coach" && <SignInSetup />}
 
