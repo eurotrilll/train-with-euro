@@ -79,3 +79,23 @@ test("client can download their data", async ({ page }) => {
   const [download] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Download my data" }).click()]);
   expect(download.suggestedFilename()).toMatch(/^Train With Euro - .+\.json$/);
 });
+
+test("half RPE, decimal weights and run times type in as expected", async ({ page }) => {
+  await open(page, "client");
+  await seed(page, `const w = db.workouts.find(w => w.week === 1 && w.day === 1); w.blocks[w.blocks.length - 1].items.push({ id: 'run1', name: 'Easy Run (Zone 2)', muscles: [], equipment: 'other', sets: 1, reps: '30 min', kind: 'cardio', targetSec: 1800, rpe: 4 })`);
+  const [w1] = (await workoutIds(page)).filter(w => w.week === 1 && w.day === 1);
+  await page.goto("/w/" + w1.id);
+  await page.getByRole("button", { name: /Start/ }).first().click();
+  await page.getByRole("button", { name: "Skip the check-in" }).click();
+  const weight = page.getByLabel("Set 1 weight").first();
+  await weight.click(); await weight.fill("22.5");
+  await page.getByLabel("Set 1 RPE").first().fill("7.5");
+  await expect(page.getByLabel("Set 1 RPE").first()).toHaveValue("7.5");
+  await expect(weight).toHaveValue("22.5");
+  await page.getByLabel("time, minutes").fill("31");
+  await page.getByLabel("time, seconds").fill("05");
+  await page.waitForTimeout(800); // saved after half a second
+  const saved = await page.evaluate(() => { const db = JSON.parse(localStorage.getItem("twe-demo-v1")!); const s = db.sessions[0]; return { first: Object.values(s.logs)[0], run: s.logs.run1 }; });
+  expect((saved.first as any)[0]).toMatchObject({ weight: 22.5, rpe: 7.5 });
+  expect(saved.run[0].sec).toBe(31 * 60 + 5);
+});

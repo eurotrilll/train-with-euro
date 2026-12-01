@@ -42,6 +42,8 @@ export interface Store {
   getSession(clientId: string, workoutId: string): Promise<Session | null>;
   listSessions(clientId: string): Promise<Session[]>;
   saveSession(s: Session): Promise<void>;
+  /** Re-file a logged session under another workout (e.g. the same day in a new program). Logs stay as they are. */
+  moveSession(sessionId: string, toWorkoutId: string): Promise<void>;
 
   listSuggestions(f?: { clientId?: string; status?: Suggestion["status"] }): Promise<Suggestion[]>;
   addSuggestions(list: Suggestion[]): Promise<void>;
@@ -239,6 +241,12 @@ export function demoStore(): Store {
     getSession: async (cid, wid) => c(db.sessions.find(s => s.clientId === cid && s.workoutId === wid) || null),
     listSessions: async cid => c(db.sessions.filter(s => s.clientId === cid)),
     saveSession: async s => { upsert(db.sessions, c(s)); return ok(); },
+    moveSession: async (id, to) => {
+      const x = db.sessions.find(s => s.id === id);
+      if (!x) throw new Error("That workout isn't logged anymore.");
+      if (db.sessions.some(s => s.clientId === x.clientId && s.workoutId === to && s.id !== id)) throw new Error("That day already has a logged workout.");
+      x.workoutId = to; return ok();
+    },
 
     listSuggestions: async (f = {}) => c(db.suggestions
       .filter(s => (!f.clientId || s.clientId === f.clientId) && (!f.status || s.status === f.status))
@@ -475,6 +483,12 @@ export function cloudStore(url: string, key: string): Store {
     saveSession: async s => {
       const { id, clientId, workoutId, date, done, ...data } = s;
       must(await sb.from("sessions").upsert({ id, client_id: clientId, workout_id: workoutId, date, done, data, updated_at: new Date().toISOString() }, { onConflict: "client_id,workout_id" }));
+    },
+
+    moveSession: async (id, to) => {
+      const r = await sb.from("sessions").update({ workout_id: to, updated_at: new Date().toISOString() }).eq("id", id);
+      if (r.error?.code === "23505") throw new Error("That day already has a logged workout.");
+      must(r);
     },
 
     listSuggestions: async (f = {}) => {

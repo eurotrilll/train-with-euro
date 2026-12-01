@@ -65,12 +65,58 @@ export default function ClientDetail() {
       <div style={{ height: 20 }} />
       <Settings key={JSON.stringify(data.settings)} s={data.settings} autoProtein={proteinGoal({ units: data.settings.units }, data.checkins)?.grams} onSaved={reload} />
       <h2 style={{ marginTop: 28 }}>Program</h2>
+      {program && <LooseSessions program={program} workouts={data.workouts} sessions={data.sessions} clientId={id} onChange={reload} />}
       {program
         ? <ProgramView program={program} workouts={data.workouts.filter(w => w.programId === program.id)} sessions={data.sessions} units={data.settings.units} clientId={id} onChange={reload} />
         : <p className="mute">No program yet.</p>}
       {program && <CopyProgram program={program} workouts={data.workouts.filter(w => w.programId === program.id)} from={data.client} clients={data.clients} units={data.settings.units} onDone={reload} />}
       <ImportProgram clientId={id} onDone={reload} hasProgram={!!program} />
       <ClientData client={data.client} />
+    </div>
+  );
+}
+
+/* ---------- workouts logged outside the current program ---------- */
+
+/** Workouts logged on the current program's dates but filed under an older program: move each onto a day of this one. */
+function LooseSessions({ program, workouts, sessions, clientId, onChange }: { program: Program; workouts: Workout[]; sessions: Session[]; clientId: string; onChange: () => void }) {
+  const byId = new Map(workouts.map(w => [w.id, w]));
+  const mine = workouts.filter(w => w.programId === program.id).sort((a, b) => a.week - b.week || a.day - b.day);
+  const taken = new Set(sessions.map(x => x.workoutId));
+  const first = program.startDate, last = ymd(workoutDate(program.startDate, program.weeks, 7));
+  const loose = sessions.filter(x => { const w = byId.get(x.workoutId); return w && w.programId !== program.id && x.done && x.date >= first && x.date <= last; })
+    .sort((a, b) => a.date.localeCompare(b.date));
+  const [pick, setPick] = useState<Record<string, string>>({});
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  if (!loose.length) return null;
+  const label = (w: Workout) => `${fmtDate(workoutDate(program.startDate, w.week, w.day))} · ${w.title}`;
+  return (
+    <div className="card flat warn stack" style={{ marginBottom: 16 }}>
+      <h3>Logged outside this program</h3>
+      <p className="small mute" style={{ margin: 0 }}>Done on days of {program.title}, but filed under an older program. Move each onto the workout it was, so it counts and shows on their calendar.</p>
+      {loose.map(x => {
+        const sameDay = mine.filter(w => !taken.has(w.id) && ymd(workoutDate(program.startDate, w.week, w.day)) === x.date);
+        const choice = pick[x.id] ?? sameDay[0]?.id ?? "";
+        return (
+          <div key={x.id} className="row">
+            <span className="small grow"><b>{fmtDate(fromYmd(x.date))}</b> · {byId.get(x.workoutId)?.title}</span>
+            <select value={choice} onChange={e => setPick({ ...pick, [x.id]: e.target.value })} aria-label="Move to" style={{ width: "auto", maxWidth: 260 }}>
+              <option value="">Move to…</option>
+              {mine.filter(w => !taken.has(w.id)).map(w => <option key={w.id} value={w.id}>{label(w)}</option>)}
+            </select>
+            <button className="btn small" disabled={busy || !choice} onClick={async () => {
+              setBusy(true); setErr(null);
+              try {
+                await store.moveSession(x.id, choice);
+                await store.addLog({ clientId, by: "coach", text: `Moved what they logged on ${x.date} to ${label(byId.get(choice)!)}` });
+                onChange();
+              } catch (e: any) { setErr(e?.message || String(e)); } finally { setBusy(false); }
+            }}>Move</button>
+          </div>
+        );
+      })}
+      {err && <p className="small" role="alert" style={{ color: "var(--warn)", margin: 0 }}>{err}</p>}
     </div>
   );
 }

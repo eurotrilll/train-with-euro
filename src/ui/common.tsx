@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useState, type InputHTMLAttributes, type ReactNode } from "react";
 import type { Profile } from "../lib/types";
 import { store } from "../lib/store";
 import { Link } from "react-router-dom";
@@ -82,5 +82,39 @@ export function Spark({ values }: { values: (number | null)[] }) {
       <path d={d} fill="none" stroke="currentColor" strokeWidth="2.5" vectorEffect="non-scaling-stroke" />
       {pts.map(([i, v]) => <circle key={i} cx={(i / xs) * 100} cy={44 - ((v - lo) / span) * 40} r="2.2" fill="currentColor" />)}
     </svg>
+  );
+}
+
+/** Read what someone typed as a number: "7.5", "7,5" (comma decimals), "" → nothing. */
+export const parseNum = (t: string): number | undefined => {
+  const v = t.trim().replace(",", ".");
+  if (v === "" || v === ".") return undefined;
+  const n = Number(v);
+  return Number.isFinite(n) ? n : undefined;
+};
+
+/**
+ * A number box that keeps exactly what you type: "7." stays "7." until the 5 comes, so 7.5 RPE and
+ * 22.5 kg work. Reports the number as you go; shows the saved number again when you leave the box.
+ */
+export function NumInput({ value, onValue, max, decimals = true, pad, ...rest }: {
+  value?: number; onValue: (v?: number) => void; max?: number; decimals?: boolean;
+  /** Show at least this many digits once typed, e.g. 2 for seconds ("03") */
+  pad?: number;
+} & Omit<InputHTMLAttributes<HTMLInputElement>, "value" | "onChange" | "type">) {
+  const show = (v?: number) => (v == null ? "" : pad ? String(v).padStart(pad, "0") : String(v));
+  const [txt, setTxt] = useState(show(value));
+  // the saved number changed from outside (prefill, a ✓, another device): show it
+  useEffect(() => { if (value !== parseNum(txt)) setTxt(show(value)); }, [value]); // eslint-disable-line react-hooks/exhaustive-deps
+  return (
+    <input {...rest} type="text" inputMode={decimals ? "decimal" : "numeric"} value={txt}
+      onChange={e => {
+        const t = e.target.value;
+        if (!(decimals ? /^\d*[.,]?\d*$/ : /^\d*$/).test(t.trim())) return; // ignore letters
+        setTxt(t);
+        const n = parseNum(t);
+        onValue(n == null ? undefined : max != null ? Math.min(max, n) : n);
+      }}
+      onBlur={e => { setTxt(show(value)); rest.onBlur?.(e); }} />
   );
 }

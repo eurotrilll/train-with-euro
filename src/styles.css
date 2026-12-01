@@ -208,8 +208,8 @@ input[type="search"] { width: 100%; }
 }
 .wk summary { cursor: pointer; padding: 8px 0; border-top: 1px solid var(--soft); }
 /* cardio logging */
-.cardio { display: grid; grid-template-columns: 28px 1.2fr 1fr 1fr 1fr; gap: 6px 8px; align-items: center; margin-top: 10px; }
-.cardio.iv { grid-template-columns: 28px 1.3fr 1fr 1fr; }
+.cardio { display: grid; grid-template-columns: 28px 1.9fr 1fr 1fr 1fr; gap: 6px 8px; align-items: center; margin-top: 10px; }
+.cardio.iv { grid-template-columns: 28px 2fr 1fr 1fr; }
 .cardio .h { font: 700 11px/1 var(--head); letter-spacing: .1em; text-transform: uppercase; color: var(--mute); text-align: center; }
 .cardio .n { font-weight: 800; text-align: center; }
 .cardio input { width: 100%; min-height: 44px; text-align: center; border: 2px solid var(--soft); border-radius: 10px; padding: 0 4px; font-size: 16px; background: #fff; }
@@ -422,3 +422,8 @@ input[type="search"] { width: 100%; }
 .lane .lane-c { font-size: 11.5px; line-height: 1.3; color: var(--mute); }
 .lane[aria-selected="true"] .lane-c { color: #bdb9b1; }
 .lane:focus-visible { outline: 3px solid var(--mute); outline-offset: 2px; }
+
+/* time: minutes : seconds, two number boxes */
+.timein { display: flex; align-items: center; gap: 3px; min-width: 0; }
+.timein input { width: 100%; min-width: 0; text-align: center; }
+.timein span { font-weight: 700; }
