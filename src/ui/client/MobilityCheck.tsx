@@ -5,7 +5,7 @@ import { store } from "../../lib/store";
 import { CHECK_EVERY_DAYS, TESTS, checkState, compareChecks, fmtResult, fromCm, keysOf, latest, lengthUnit, newCheck, sitRiseScore, toCm, type MobilityTest } from "../../lib/mobility";
 import { notify } from "../../lib/push";
 import { addDays, fmtDate, fromYmd } from "../../lib/util";
-import { Err, Loading, useLoad } from "../common";
+import { Err, Loading, NumInput, useLoad } from "../common";
 import MobilityTable from "../MobilityTable";
 
 const laterKey = "twe-mobility-later";
@@ -165,9 +165,8 @@ function TestInput({ t, check, units, last, set, sr, setSr }: {
             const cur = check.results[k];
             return (
               <label key={k} className="f">{k.endsWith(".L") ? "Left foot forward" : "Right foot forward"} ({u})
-                <input type="number" inputMode="decimal" min={0} max={units === "kg" ? 30 : 12} step={0.5}
-                  value={cur == null ? "" : fromCm(cur, units)}
-                  onChange={e => set(k, e.target.value === "" ? undefined : toCm(Math.max(0, Number(e.target.value)), units))} />
+                <NumInput max={units === "kg" ? 40 : 16} value={cur == null ? undefined : fromCm(cur, units)}
+                  onValue={v => set(k, v == null ? undefined : toCm(v, units))} />
                 {lastTxt(k) && <span className="small mute">{lastTxt(k)}</span>}
               </label>
             );

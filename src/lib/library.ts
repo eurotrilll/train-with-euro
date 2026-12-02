@@ -4,6 +4,7 @@ import type { Block, Program, Workout } from "./types";
 import { store } from "./store";
 import { uid } from "./util";
 import { notify } from "./push";
+import { carryOver } from "./carry";
 import { convertBlocks, convertSession, convertWorkout, type Units } from "./units";
 
 export interface ProgramFile {
@@ -64,6 +65,14 @@ export async function assignProgram(clientId: string, src: any, opts: { startDat
   }
   const prog = await store.createProgram({ clientId, title, startDate: opts.startDate, weeks: p.weeks }, workouts);
   await store.addLog({ clientId, by: "coach", text: `Added program ${title} (${p.weeks} weeks, ${p.workouts.length} workouts, starts ${opts.startDate})${opts.from ? " from " + opts.from : ""}` });
+  // workouts they already logged on the new program's days move over onto it
+  const [all, sessions] = await Promise.all([store.listWorkouts(clientId), store.listSessions(clientId)]);
+  for (const m of carryOver(prog, all, all, sessions)) {
+    try {
+      await store.moveSession(m.sessionId, m.toWorkoutId);
+      await store.addLog({ clientId, by: "coach", text: `Kept what they logged on ${m.date} (${m.from}) as ${m.to} in ${title}` });
+    } catch (e) { console.warn("carry over", e); }
+  }
   notify(clientId, "New program from Euro", `${title} starts ${opts.startDate}. Open the app to see your first workout.`, "/");
   return prog;
 }

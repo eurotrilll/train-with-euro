@@ -14,7 +14,7 @@ import { fmtClock, painSwap, parseReps, trainedMuscles, type PR } from "../../li
 import { extractFrames } from "../../lib/frames";
 import { notify } from "../../lib/push";
 import { fmtDate, uid, workoutDate } from "../../lib/util";
-import { Chips, Err, Loading, useLoad, useSync } from "../common";
+import { Chips, Err, Loading, NumInput, useLoad, useSync } from "../common";
 
 const AREAS = ["knee", "shoulder", "low back", "hip", "elbow", "wrist", "ankle", "neck"];
 
@@ -436,7 +436,6 @@ function LiftSets({ rx, logs, last, unit, setMany, onSetDone }: {
 }) {
   const differs = rx.eachSide && Array.from({ length: rx.sets }, (_, s) => logs[2 * s]?.weight != null && logs[2 * s + 1]?.weight != null && logs[2 * s]!.weight !== logs[2 * s + 1]!.weight).some(Boolean);
   const [split, setSplit] = useState(differs);
-  const num = (v: string, max?: number) => v === "" ? undefined : max ? Math.min(max, Number(v)) : Number(v);
   const prefill = (el: HTMLInputElement, write: (w: number) => void) => {
     // prefill the suggested weight and select it in the same tick, so the first keystroke replaces it
     if (!el.value && el.placeholder) { el.value = el.placeholder; write(Number(el.placeholder)); }
@@ -445,8 +444,8 @@ function LiftSets({ rx, logs, last, unit, setMany, onSetDone }: {
   const dropRow = (i: number, l: SetLog, side?: "L" | "R", key = String(i)) => l.failed ? (
     <div key={key + "d"} className="droprow small">
       <span className="mute">Drop set{side ? ` (${side === "L" ? "left" : "right"})` : ""}:</span>
-      <input style={{ width: 70 }} inputMode="decimal" placeholder={unit} value={l.drop?.weight ?? ""} onChange={e => setMany([{ i, p: { drop: { ...l.drop, weight: Number(e.target.value) || undefined } }, side }])} />
-      <input style={{ width: 60 }} inputMode="numeric" placeholder="reps" value={l.drop?.reps ?? ""} onChange={e => setMany([{ i, p: { drop: { ...l.drop, reps: Number(e.target.value) || undefined } }, side }])} />
+      <NumInput style={{ width: 70 }} placeholder={unit} aria-label="Drop set weight" value={l.drop?.weight} onValue={v => setMany([{ i, p: { drop: { ...l.drop, weight: v || undefined } }, side }])} />
+      <NumInput style={{ width: 60 }} decimals={false} placeholder="reps" aria-label="Drop set reps" value={l.drop?.reps} onValue={v => setMany([{ i, p: { drop: { ...l.drop, reps: v || undefined } }, side }])} />
     </div>
   ) : null;
 
@@ -467,15 +466,15 @@ function LiftSets({ rx, logs, last, unit, setMany, onSetDone }: {
             const both = (p: Partial<SetLog>) => setMany([{ i: Li, p: { ...p, done: L.done === true || (L.done === undefined && isDone(L)) }, side: "L" }, { i: Ri, p: { ...p, done: R.done === true || (R.done === undefined && isDone(R)) }, side: "R" }]);
             return [
               <span key={s + "n"} className="n">{s + 1}</span>,
-              <input key={s + "w"} inputMode="decimal" aria-label={`Set ${s + 1} weight, both sides`} value={w ?? ""} placeholder={String(lastW ?? rx.load ?? "")}
+              <NumInput key={s + "w"} aria-label={`Set ${s + 1} weight, both sides`} value={w} placeholder={String(lastW ?? rx.load ?? "")}
                 className={oddWeight(w, lastW ?? rx.load) ? "odd" : undefined}
-                onFocus={e => prefill(e.target, v => both({ weight: v }))} onChange={e => both({ weight: num(e.target.value) })} />,
-              <input key={s + "l"} inputMode="numeric" aria-label={`Set ${s + 1} left reps`} value={L.reps ?? ""} placeholder={String(last?.[Li]?.reps ?? rx.reps)}
-                onChange={e => setMany([{ i: Li, p: { reps: num(e.target.value), done: isDone(L) && !L.failed }, side: "L" }])} />,
-              <input key={s + "r"} inputMode="numeric" aria-label={`Set ${s + 1} right reps`} value={R.reps ?? ""} placeholder={String(last?.[Ri]?.reps ?? rx.reps)}
-                onChange={e => setMany([{ i: Ri, p: { reps: num(e.target.value), done: isDone(R) && !R.failed }, side: "R" }])} />,
-              <input key={s + "p"} inputMode="decimal" aria-label={`Set ${s + 1} RPE`} value={L.rpe ?? R.rpe ?? ""} placeholder={rx.rpe ? String(rx.rpe) : "RPE"}
-                onChange={e => both({ rpe: num(e.target.value, 10) })} />,
+                onFocus={e => prefill(e.target, v => both({ weight: v }))} onValue={v => both({ weight: v })} />,
+              <NumInput key={s + "l"} decimals={false} aria-label={`Set ${s + 1} left reps`} value={L.reps} placeholder={String(last?.[Li]?.reps ?? rx.reps)}
+                onValue={v => setMany([{ i: Li, p: { reps: v, done: isDone(L) && !L.failed }, side: "L" }])} />,
+              <NumInput key={s + "r"} decimals={false} aria-label={`Set ${s + 1} right reps`} value={R.reps} placeholder={String(last?.[Ri]?.reps ?? rx.reps)}
+                onValue={v => setMany([{ i: Ri, p: { reps: v, done: isDone(R) && !R.failed }, side: "R" }])} />,
+              <NumInput key={s + "p"} aria-label={`Set ${s + 1} RPE`} value={L.rpe ?? R.rpe} placeholder={rx.rpe ? String(rx.rpe) : "RPE"}
+                max={10} onValue={v => both({ rpe: v })} />,
               <button key={s + "x"} className="x" data-on={state} aria-label={`Set ${s + 1}, both sides: tap for done, tap again for failed`}
                 onClick={() => {
                   if (state === "" || state === "filled") {
@@ -516,13 +515,13 @@ function LiftSets({ rx, logs, last, unit, setMany, onSetDone }: {
           const one = (p: Partial<SetLog>) => setMany([{ i, p: { ...p, done: l.done === true || (l.done === undefined && isDone(l) && !l.failed) }, side }]);
           return [
             <span key={i + "n"} className={`n${side === "R" ? " sub" : ""}`}>{side ? (side === "L" ? <>{set + 1}<small>L</small></> : <small>R</small>) : set + 1}</span>,
-            <input key={i + "w"} inputMode="decimal" aria-label={`Set ${set + 1}${side ? (side === "L" ? " left" : " right") : ""} weight`} value={l.weight ?? ""}
+            <NumInput key={i + "w"} aria-label={`Set ${set + 1}${side ? (side === "L" ? " left" : " right") : ""} weight`} value={l.weight}
               className={oddWeight(l.weight, lastW ?? rx.load) ? "odd" : undefined} title={oddWeight(l.weight, lastW ?? rx.load) ? "That's more than double last time. Typo?" : undefined} placeholder={String(lastW ?? rx.load ?? "")}
-              onFocus={e => prefill(e.target, v => one({ weight: v }))} onChange={e => one({ weight: num(e.target.value) })} />,
-            <input key={i + "r"} inputMode="numeric" aria-label={`Set ${set + 1}${side ? (side === "L" ? " left" : " right") : ""} reps`} value={l.reps ?? ""} placeholder={lastR != null ? String(lastR) : rx.reps}
-              onChange={e => one({ reps: num(e.target.value) })} />,
-            <input key={i + "p"} inputMode="decimal" aria-label={`Set ${set + 1}${side ? (side === "L" ? " left" : " right") : ""} RPE`} value={l.rpe ?? ""} placeholder={rx.rpe ? String(rx.rpe) : "RPE"}
-              onChange={e => one({ rpe: num(e.target.value, 10) })} />,
+              onFocus={e => prefill(e.target, v => one({ weight: v }))} onValue={v => one({ weight: v })} />,
+            <NumInput key={i + "r"} decimals={false} aria-label={`Set ${set + 1}${side ? (side === "L" ? " left" : " right") : ""} reps`} value={l.reps} placeholder={lastR != null ? String(lastR) : rx.reps}
+              onValue={v => one({ reps: v })} />,
+            <NumInput key={i + "p"} aria-label={`Set ${set + 1}${side ? (side === "L" ? " left" : " right") : ""} RPE`} value={l.rpe} placeholder={rx.rpe ? String(rx.rpe) : "RPE"}
+              max={10} onValue={v => one({ rpe: v })} />,
             <button key={i + "x"} className="x" data-on={state} aria-label={`Set ${set + 1}${side ? (side === "L" ? " left" : " right") : ""}: tap for done, tap again for failed`}
               onClick={() => {
                 if (state === "" || state === "filled") { onSetDone(); setMany([{ i, p: { weight: l.weight ?? lastW ?? rx.load, reps: l.reps ?? defaultReps(rx, lastR), failed: false, done: true }, side }]); }

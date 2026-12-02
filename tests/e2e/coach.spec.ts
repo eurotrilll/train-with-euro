@@ -55,3 +55,21 @@ test("a crash on someone's phone shows up under Problems", async ({ page }) => {
   await page.getByRole("button", { name: "Mark fixed" }).click();
   await expect(page.getByText("Nothing's broken")).toBeVisible();
 });
+
+test("a new program keeps what was already logged on its days", async ({ page }) => {
+  await open(page, "coach");
+  // logged yesterday (Mon Nov 30) on the old program
+  await seed(page, `const w = db.workouts[0]; db.sessions.push({ id: 'mon', clientId: cid, workoutId: w.id, date: '2026-11-30', mode: 'normal', blocks: w.blocks, todayChanges: [], logs: { x: [{ reps: 8, weight: 20, done: true }] }, pain: [], done: true })`);
+  await page.goto("/coach/clients");
+  await page.locator("table.members a.who").first().click();
+  const add = page.locator(".card", { hasText: "Add a program" });
+  await expect(add).toBeVisible();
+  if (await add.getByRole("button", { name: "Open" }).count()) await add.getByRole("button", { name: "Open" }).click();
+  const opt = page.getByLabel("Program").locator("option", { hasText: /^Euro · Jersey Shore/ });
+  await expect(opt).toHaveCount(1);
+  await page.getByLabel("Program").selectOption({ label: (await opt.innerText()).trim() });
+  await expect(add.getByLabel("Starts")).toHaveValue("2026-11-27");
+  await page.getByRole("button", { name: "Add program" }).click();
+  await expect(page.locator(".card.flat", { hasText: "Mon, Nov 30" }).locator(".tag", { hasText: "Done" })).toHaveCount(1);
+  await expect(page.getByText("Logged outside this program")).toHaveCount(0);
+});
