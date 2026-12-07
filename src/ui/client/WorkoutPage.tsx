@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import type {
-  Block, ClientSettings, Exercise as LibExercise, Feel, MuscleFeedback, Profile, Readiness, Rx, Session, SetLog, Suggestion, Workout,
+  Block, ClientSettings, Exercise as LibExercise, Feel, MuscleFeedback, Profile, Readiness, Rx, Session, SetLog, SetType, Suggestion, Workout,
 } from "../../lib/types";
 import { ladderFor, levelOf, splitStep } from "../../lib/mobility";
+import { TYPE_NAME, TYPE_SHORT, displayOrder, isWorking, labels } from "../../lib/sets";
 import { exKey, store } from "../../lib/store";
 import ExerciseDemo from "../ExerciseDemo";
 import WorkoutOverview from "../WorkoutOverview";
@@ -281,6 +282,8 @@ function Exercise({ rx, session, update, last, settings, painOn, libEx, onSetDon
     return { ...s, logs: { ...s.logs, [rx.id]: arr } };
   });
   const setLog = (i: number, p: Partial<SetLog>, side?: "L" | "R") => setMany([{ i, p, side }]);
+  /** Add or remove whole sets */
+  const edit = (fn: (arr: (SetLog | null)[]) => (SetLog | null)[]) => update(s => ({ ...s, logs: { ...s.logs, [rx.id]: fn([...(s.logs[rx.id] || [])]) as SetLog[] } }));
   const rxLine = rx.kind === "cardio" ? [
     rx.sets > 1 ? `${rx.sets} × ${rx.reps}` : rx.reps,
     rx.rpe ? `effort ${rx.rpe}/10` : null,
@@ -324,11 +327,7 @@ function Exercise({ rx, session, update, last, settings, painOn, libEx, onSetDon
     );
   }
 
-  const doneRows = rx.kind === "cardio"
-    ? Array.from({ length: rx.sets }, (_, i) => logs[i]?.sec != null).filter(Boolean).length
-    : (rx.eachSide
-      ? Array.from({ length: rx.sets }, (_, s) => isDone(logs[2 * s]) && isDone(logs[2 * s + 1])).filter(Boolean).length
-      : Array.from({ length: rx.sets }, (_, i) => isDone(logs[i])).filter(Boolean).length);
+  const doneRows = workingDone(rx, logs);
   const allDone = !skipped && doneRows >= rx.sets;
   return (
     <div className={`ex${skipped ? " skipped" : ""}${collapsed ? " folded" : ""}`}>
@@ -347,9 +346,9 @@ function Exercise({ rx, session, update, last, settings, painOn, libEx, onSetDon
       {open && (libEx ? <ExerciseDemo ex={libEx} extraCue={rx.cue} /> : rx.cue && <div className="cue">{rx.cue}</div>)}
       {(rx.cue || libEx) && <button className="link small" onClick={() => setOpen(!open)}>{open ? "Hide how-to" : libEx?.videoKey || libEx?.youtubeUrl ? "▶ Watch how" : "How to"}</button>}
       {skipped ? <p className="small" style={{ color: "var(--warn)" }}>Stopped today because of pain. Euro has a note.</p> : rx.kind === "cardio" ? (
-        <CardioLog rx={rx} logs={logs} units={settings.units} setLog={(i, p) => setLog(i, p)} />
+        <CardioLog rx={rx} logs={logs} units={settings.units} setLog={(i, p) => setLog(i, p)} edit={edit} />
       ) : (
-        <LiftSets rx={rx} logs={logs} last={last} unit={unit} setMany={setMany} onSetDone={onSetDone} />
+        <LiftSets rx={rx} logs={logs} last={last} unit={unit} setMany={setMany} edit={edit} onSetDone={onSetDone} />
       )}
       {rows.some(({ i }) => oddWeight(logs[i]?.weight, last?.[i]?.weight ?? rx.load)) && <p className="small" role="status" style={{ color: "var(--warn)", margin: "8px 0 0" }}>One weight is more than double last time. Typo?</p>}
       {rx.kind === "cardio" && last?.some(l => l?.sec) && <p className="small mute" style={{ margin: "8px 0 0" }}>Last time: {last.filter(l => l?.sec).map(l => fmtClock(l.sec) + (l.dist ? ` · ${l.dist} ${settings.units === "kg" ? "km" : "mi"}` : "") + (l.rpe ? ` @${l.rpe}` : "")).join(", ")}</p>}
@@ -406,36 +405,99 @@ const isFilled = (l?: SetLog) => !!l && !isDone(l) && l.weight != null && l.reps
 /** What ✓ fills in for reps: last time's, else the low end of the prescription ("8-10" → 8) */
 const defaultReps = (rx: Rx, lastR?: number) => lastR ?? parseReps(rx.reps)?.min;
 
+/** Working sets (or run reps) done: warm-ups, drop sets and cool-downs don't count toward "3/3". */
+function workingDone(rx: Rx, logs: SetLog[]): number {
+  if (rx.kind === "cardio") return logs.filter(l => l && isWorking(l) && l.sec != null).length;
+  return setUnits(rx, logs).filter(u => !u.type && u.idx.every(i => isDone(logs[i]))).length;
+}
+
 function allSetsDone(rx: Rx, logs: SetLog[]): boolean {
   if (rx.warmup) return false;
-  if (rx.kind === "cardio") return Array.from({ length: rx.sets }, (_, i) => logs[i]?.sec != null).every(Boolean);
-  const n = rx.eachSide ? rx.sets * 2 : rx.sets;
-  return Array.from({ length: n }, (_, i) => isDone(logs[i])).every(Boolean);
+  return workingDone(rx, logs) >= rx.sets;
 }
 
 /** One line for a folded exercise: "20 lb × 8, 8, 8, 7" or "20 lb × 8/8, 8/7" (left/right) */
 function setSummary(rx: Rx, logs: SetLog[], unit: string): string {
-  if (rx.kind === "cardio") return logs.filter(l => l?.sec).map(l => fmtClock(l.sec)).join(", ");
+  if (rx.kind === "cardio") return logs.filter(l => l?.sec).map(l => (l.type ? TYPE_SHORT[l.type] + " " : "") + fmtClock(l.sec)).join(", ");
+  const t = (l?: SetLog | null) => (l?.type ? TYPE_SHORT[l.type] : "");
   const sets = rx.eachSide
-    ? Array.from({ length: rx.sets }, (_, s) => [logs[2 * s], logs[2 * s + 1]] as const).filter(([a, b]) => isDone(a) || isDone(b))
-      .map(([a, b]) => ({ w: a?.weight ?? b?.weight, w2: b?.weight, txt: `${a?.reps ?? "–"}/${b?.reps ?? "–"}`, f: a?.failed || b?.failed }))
-    : logs.filter(isDone).map(l => ({ w: l.weight, w2: l.weight, txt: String(l.reps ?? "–"), f: l.failed }));
+    ? displayOrder(setUnits(rx, logs)).map(u => [logs[u.idx[0]], logs[u.idx[1]]] as const).filter(([a, b]) => isDone(a) || isDone(b))
+      .map(([a, b]) => ({ w: a?.weight ?? b?.weight, w2: b?.weight, txt: `${t(a) || t(b)}${a?.reps ?? "–"}/${b?.reps ?? "–"}`, f: a?.failed || b?.failed }))
+    : displayOrder(setUnits(rx, logs)).map(u => logs[u.idx[0]]).filter(isDone).map(l => ({ w: l!.weight, w2: l!.weight, txt: `${t(l)}${l!.side || ""}${l!.reps ?? "–"}`, f: l!.failed }));
   if (!sets.length) return "";
   const sameW = sets.every(x => x.w === sets[0].w && (x.w2 == null || x.w2 === x.w));
   const body = sets.map(x => (sameW ? "" : `${x.w}×`) + x.txt + (x.f ? "✗" : "")).join(", ");
   return sameW && sets[0].w != null ? `${sets[0].w} ${unit} × ${body}` : body;
 }
 
+/** One set (or, for exercises done each side, one left + right pair) and the log rows it uses. */
+interface SetUnit { i: number; idx: number[]; side?: "L" | "R"; type?: SetType; base: boolean }
+
+/** Every set to show: the prescribed ones plus any the client added, paired left/right for each-side moves. */
+export function setUnits(rx: Rx, logs: SetLog[]): SetUnit[] {
+  const out: SetUnit[] = [];
+  if (rx.eachSide) {
+    const pairs = Math.max(rx.sets, Math.ceil(logs.length / 2));
+    for (let s = 0; s < pairs; s++) out.push({ i: s, idx: [2 * s, 2 * s + 1], type: logs[2 * s]?.type ?? logs[2 * s + 1]?.type ?? undefined, base: s < rx.sets });
+  } else {
+    const n = Math.max(rx.sets, logs.length);
+    for (let i = 0; i < n; i++) out.push({ i, idx: [i], side: logs[i]?.side ?? undefined, type: logs[i]?.type ?? undefined, base: i < rx.sets });
+  }
+  return out;
+}
+
+/**
+ * The set number, tappable: Working set, Warm-up, Drop set, Left, Right (one side), and Remove for added sets.
+ * A real select underneath, so a phone opens its own picker.
+ */
+function SetLabel({ text, sub, unit, sides, onPick, name }: {
+  text: string; sub?: string; unit: SetUnit; sides: boolean; onPick: (v: string) => void; name: string;
+}) {
+  return (
+    <span className={`n setlab${unit.type ? " t-" + unit.type : ""}`}>
+      <span className="lab">{text}{sub && <small>{sub}</small>}</span>
+      <select aria-label={`${name}: change set type`} value="" onChange={e => { const v = e.target.value; e.target.value = ""; if (v) onPick(v); }}>
+        <option value="" disabled>{name}</option>
+        <option value="work">{unit.type ? "Working set" : "Working set ✓"}</option>
+        <option value="warmup">{unit.type === "warmup" ? "Warm-up set ✓" : "Warm-up set"}</option>
+        <option value="drop">{unit.type === "drop" ? "Drop set ✓" : "Drop set"}</option>
+        {sides && <option value="L">{unit.side === "L" ? "Left side ✓" : "Left side"}</option>}
+        {sides && <option value="R">{unit.side === "R" ? "Right side ✓" : "Right side"}</option>}
+        {sides && unit.side && <option value="both">Both sides</option>}
+        {!unit.base && <option value="remove">Remove this set</option>}
+      </select>
+    </span>
+  );
+}
+
 /**
  * Weight · reps · RPE per set. Exercises done each side get one row per set
  * (one weight, left reps, right reps), unless "different weight each side" is on.
+ * Tap a set number to make it a warm-up, a drop set or one side; "+ Add set" adds one.
  */
-function LiftSets({ rx, logs, last, unit, setMany, onSetDone }: {
+function LiftSets({ rx, logs, last, unit, setMany, edit, onSetDone }: {
   rx: Rx; logs: SetLog[]; last?: SetLog[]; unit: string;
-  setMany: (c: { i: number; p: Partial<SetLog>; side?: "L" | "R" }[]) => void; onSetDone: () => void;
+  setMany: (c: { i: number; p: Partial<SetLog>; side?: "L" | "R" }[]) => void;
+  edit: (fn: (arr: (SetLog | null)[]) => (SetLog | null)[]) => void; onSetDone: () => void;
 }) {
   const differs = rx.eachSide && Array.from({ length: rx.sets }, (_, s) => logs[2 * s]?.weight != null && logs[2 * s + 1]?.weight != null && logs[2 * s]!.weight !== logs[2 * s + 1]!.weight).some(Boolean);
   const [split, setSplit] = useState(differs);
+  const units = displayOrder(setUnits(rx, logs));
+  const labs = labels(units);
+  const name = (k: number) => (units[k].type ? TYPE_NAME[units[k].type!] + " set" : `Set ${labs[k]}`);
+  const pick = (u: SetUnit) => (v: string) => {
+    if (v === "remove") { edit(arr => { const x = [...arr]; x.splice(u.idx[0], u.idx.length); return x; }); return; }
+    if (v === "L" || v === "R") { setMany([{ i: u.idx[0], p: { side: v } }]); return; }
+    if (v === "both") { setMany([{ i: u.idx[0], p: { side: undefined } }]); return; }
+    setMany(u.idx.map(i => ({ i, p: { type: v === "work" ? undefined : (v as SetType) }, side: (rx.eachSide ? (i % 2 ? "R" : "L") : undefined) as "L" | "R" | undefined })));
+  };
+  const addSet = () => edit(arr => {
+    const x = [...arr];
+    const len = rx.eachSide ? 2 * Math.max(rx.sets, Math.ceil(x.length / 2)) : Math.max(rx.sets, x.length);
+    while (x.length < len) x.push(null);
+    if (rx.eachSide) x.push({ side: "L" }, { side: "R" }); else x.push({});
+    return x;
+  });
   const prefill = (el: HTMLInputElement, write: (w: number) => void) => {
     // prefill the suggested weight and select it in the same tick, so the first keystroke replaces it
     if (!el.value && el.placeholder) { el.value = el.placeholder; write(Number(el.placeholder)); }
@@ -448,6 +510,13 @@ function LiftSets({ rx, logs, last, unit, setMany, onSetDone }: {
       <NumInput style={{ width: 60 }} decimals={false} placeholder="reps" aria-label="Drop set reps" value={l.drop?.reps} onValue={v => setMany([{ i, p: { drop: { ...l.drop, reps: v || undefined } }, side }])} />
     </div>
   ) : null;
+  const footer = (
+    <div className="row" style={{ marginTop: 6 }}>
+      <button className="link small" onClick={addSet}>+ Add set</button>
+      {rx.eachSide && <button className="link small" onClick={() => setSplit(!split)}>{split ? "Same weight both sides" : "Different weight each side?"}</button>}
+      <span className="small mute grow" style={{ textAlign: "right" }}>Tap a set number to change it</span>
+    </div>
+  );
 
   // --- both sides on one row ---
   if (rx.eachSide && !split) {
@@ -455,8 +524,8 @@ function LiftSets({ rx, logs, last, unit, setMany, onSetDone }: {
       <>
         <div className="sets sides">
           <span className="h">Set</span><span className="h">{unit}</span><span className="h">Left</span><span className="h">Right</span><span className="h">RPE</span><span className="h">✓</span>
-          {Array.from({ length: rx.sets }, (_, s) => {
-            const Li = 2 * s, Ri = 2 * s + 1;
+          {units.map((u, k) => {
+            const s = u.i, Li = 2 * s, Ri = 2 * s + 1;
             const L = logs[Li] || {}, R = logs[Ri] || {};
             const prevW = s > 0 ? logs[2 * s - 2]?.weight ?? logs[2 * s - 1]?.weight : undefined;
             const lastW = prevW ?? last?.[Li]?.weight ?? last?.[Ri]?.weight;
@@ -464,18 +533,19 @@ function LiftSets({ rx, logs, last, unit, setMany, onSetDone }: {
             const state = L.failed || R.failed ? "fail" : isDone(L) && isDone(R) ? "ok" : isFilled(L) || isFilled(R) ? "filled" : "";
             // typing keeps a ticked set ticked, and leaves an unticked one waiting for ✓
             const both = (p: Partial<SetLog>) => setMany([{ i: Li, p: { ...p, done: L.done === true || (L.done === undefined && isDone(L)) }, side: "L" }, { i: Ri, p: { ...p, done: R.done === true || (R.done === undefined && isDone(R)) }, side: "R" }]);
+            const nm = name(k);
             return [
-              <span key={s + "n"} className="n">{s + 1}</span>,
-              <NumInput key={s + "w"} aria-label={`Set ${s + 1} weight, both sides`} value={w} placeholder={String(lastW ?? rx.load ?? "")}
+              <SetLabel key={s + "n"} text={labs[k]} unit={u} sides={false} onPick={pick(u)} name={nm} />,
+              <NumInput key={s + "w"} aria-label={`${nm} weight, both sides`} value={w} placeholder={String(lastW ?? rx.load ?? "")}
                 className={oddWeight(w, lastW ?? rx.load) ? "odd" : undefined}
                 onFocus={e => prefill(e.target, v => both({ weight: v }))} onValue={v => both({ weight: v })} />,
-              <NumInput key={s + "l"} decimals={false} aria-label={`Set ${s + 1} left reps`} value={L.reps} placeholder={String(last?.[Li]?.reps ?? rx.reps)}
+              <NumInput key={s + "l"} decimals={false} aria-label={`${nm} left reps`} value={L.reps} placeholder={String(last?.[Li]?.reps ?? rx.reps)}
                 onValue={v => setMany([{ i: Li, p: { reps: v, done: isDone(L) && !L.failed }, side: "L" }])} />,
-              <NumInput key={s + "r"} decimals={false} aria-label={`Set ${s + 1} right reps`} value={R.reps} placeholder={String(last?.[Ri]?.reps ?? rx.reps)}
+              <NumInput key={s + "r"} decimals={false} aria-label={`${nm} right reps`} value={R.reps} placeholder={String(last?.[Ri]?.reps ?? rx.reps)}
                 onValue={v => setMany([{ i: Ri, p: { reps: v, done: isDone(R) && !R.failed }, side: "R" }])} />,
-              <NumInput key={s + "p"} aria-label={`Set ${s + 1} RPE`} value={L.rpe ?? R.rpe} placeholder={rx.rpe ? String(rx.rpe) : "RPE"}
+              <NumInput key={s + "p"} aria-label={`${nm} RPE`} value={L.rpe ?? R.rpe} placeholder={rx.rpe ? String(rx.rpe) : "RPE"}
                 max={10} onValue={v => both({ rpe: v })} />,
-              <button key={s + "x"} className="x" data-on={state} aria-label={`Set ${s + 1}, both sides: tap for done, tap again for failed`}
+              <button key={s + "x"} className="x" data-on={state} aria-label={`${nm}, both sides: tap for done, tap again for failed`}
                 onClick={() => {
                   if (state === "" || state === "filled") {
                     onSetDone();
@@ -491,49 +561,55 @@ function LiftSets({ rx, logs, last, unit, setMany, onSetDone }: {
             ];
           })}
         </div>
-        <button className="link small" style={{ marginTop: 6 }} onClick={() => setSplit(true)}>Different weight each side?</button>
+        {footer}
       </>
     );
   }
 
   // --- one row per set (or per side, when weights differ) ---
-  const rows: { side?: "L" | "R"; i: number; set: number }[] = [];
-  for (let k = 0; k < rx.sets; k++) {
-    if (rx.eachSide) { rows.push({ side: "L", i: 2 * k, set: k }); rows.push({ side: "R", i: 2 * k + 1, set: k }); }
-    else rows.push({ i: k, set: k });
-  }
+  const rows: { side?: "L" | "R"; i: number; k: number; first: boolean }[] = [];
+  units.forEach((u, k) => {
+    if (rx.eachSide) { rows.push({ side: "L", i: u.idx[0], k, first: true }); rows.push({ side: "R", i: u.idx[1], k, first: false }); }
+    else rows.push({ side: u.side, i: u.idx[0], k, first: true });
+  });
   return (
     <>
       <div className="sets">
         <span className="h">Set</span><span className="h">{unit}</span><span className="h">Reps</span><span className="h">RPE</span><span className="h">✓</span>
-        {rows.map(({ side, i, set }) => {
+        {rows.map(({ side, i, k, first }, r) => {
           const l = logs[i] || {};
+          const u = units[k];
           // the weight they just used this session beats last time's
           const prevW = logs[rx.eachSide ? i - 2 : i - 1]?.weight;
           const lastW = prevW ?? last?.[i]?.weight, lastR = last?.[i]?.reps;
           const state = l.failed ? "fail" : isDone(l) ? "ok" : isFilled(l) ? "filled" : "";
-          const one = (p: Partial<SetLog>) => setMany([{ i, p: { ...p, done: l.done === true || (l.done === undefined && isDone(l) && !l.failed) }, side }]);
+          const one = (p: Partial<SetLog>) => setMany([{ i, p: { ...p, done: l.done === true || (l.done === undefined && isDone(l) && !l.failed) }, side: rx.eachSide ? side : undefined }]);
+          const nm = name(k) + (side ? (side === "L" ? " left" : " right") : "");
+          const lastRow = r === rows.length - 1;
           return [
-            <span key={i + "n"} className={`n${side === "R" ? " sub" : ""}`}>{side ? (side === "L" ? <>{set + 1}<small>L</small></> : <small>R</small>) : set + 1}</span>,
-            <NumInput key={i + "w"} aria-label={`Set ${set + 1}${side ? (side === "L" ? " left" : " right") : ""} weight`} value={l.weight}
+            rx.eachSide && !first
+              ? <span key={i + "n"} className="n sub"><small>R</small></span>
+              : <SetLabel key={i + "n"} text={labs[k]} sub={side ? side : undefined} unit={u} sides={!rx.eachSide} onPick={pick(u)} name={name(k)} />,
+            <NumInput key={i + "w"} aria-label={`${nm} weight`} value={l.weight}
               className={oddWeight(l.weight, lastW ?? rx.load) ? "odd" : undefined} title={oddWeight(l.weight, lastW ?? rx.load) ? "That's more than double last time. Typo?" : undefined} placeholder={String(lastW ?? rx.load ?? "")}
               onFocus={e => prefill(e.target, v => one({ weight: v }))} onValue={v => one({ weight: v })} />,
-            <NumInput key={i + "r"} decimals={false} aria-label={`Set ${set + 1}${side ? (side === "L" ? " left" : " right") : ""} reps`} value={l.reps} placeholder={lastR != null ? String(lastR) : rx.reps}
+            <NumInput key={i + "r"} decimals={false} aria-label={`${nm} reps`} value={l.reps} placeholder={lastR != null ? String(lastR) : rx.reps}
               onValue={v => one({ reps: v })} />,
-            <NumInput key={i + "p"} aria-label={`Set ${set + 1}${side ? (side === "L" ? " left" : " right") : ""} RPE`} value={l.rpe} placeholder={rx.rpe ? String(rx.rpe) : "RPE"}
+            <NumInput key={i + "p"} aria-label={`${nm} RPE`} value={l.rpe} placeholder={rx.rpe ? String(rx.rpe) : "RPE"}
               max={10} onValue={v => one({ rpe: v })} />,
-            <button key={i + "x"} className="x" data-on={state} aria-label={`Set ${set + 1}${side ? (side === "L" ? " left" : " right") : ""}: tap for done, tap again for failed`}
+            <button key={i + "x"} className="x" data-on={state} aria-label={`${nm}: tap for done, tap again for failed`}
               onClick={() => {
-                if (state === "" || state === "filled") { onSetDone(); setMany([{ i, p: { weight: l.weight ?? lastW ?? rx.load, reps: l.reps ?? defaultReps(rx, lastR), failed: false, done: true }, side }]); }
-                else if (state === "ok") setMany([{ i, p: { failed: true }, side }]);
-                else setMany([{ i, p: { failed: false, done: false }, side }]);
+                const sd = rx.eachSide ? side : undefined;
+                if (state === "" || state === "filled") { onSetDone(); setMany([{ i, p: { weight: l.weight ?? lastW ?? rx.load, reps: l.reps ?? defaultReps(rx, lastR), failed: false, done: true }, side: sd }]); }
+                else if (state === "ok") setMany([{ i, p: { failed: true }, side: sd }]);
+                else setMany([{ i, p: { failed: false, done: false }, side: sd }]);
               }}>{state === "fail" ? "✗" : state === "ok" || state === "filled" ? "✓" : ""}</button>,
             dropRow(i, l, side),
-            side === "R" && set < rx.sets - 1 ? <span key={i + "sep"} className="setsep" aria-hidden="true" /> : null,
+            rx.eachSide && !first && !lastRow ? <span key={i + "sep"} className="setsep" aria-hidden="true" /> : null,
           ];
         })}
       </div>
-      {rx.eachSide && <button className="link small" style={{ marginTop: 6 }} onClick={() => setSplit(false)}>Same weight both sides</button>}
+      {footer}
     </>
   );
 }

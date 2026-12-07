@@ -99,3 +99,43 @@ test("half RPE, decimal weights and run times type in as expected", async ({ pag
   expect((saved.first as any)[0]).toMatchObject({ weight: 22.5, rpe: 7.5 });
   expect(saved.run[0].sec).toBe(31 * 60 + 5);
 });
+
+test("tap a set number: warm-up, drop set, one side, add and remove sets", async ({ page }) => {
+  await open(page, "client");
+  const [w1] = (await workoutIds(page)).filter(w => w.week === 1 && w.day === 1);
+  await page.goto("/w/" + w1.id);
+  await page.getByRole("button", { name: /Start/ }).first().click();
+  await page.getByRole("button", { name: "Skip the check-in" }).click();
+  const ex = page.locator(".ex:not(.warm)").first();
+  await ex.getByRole("button", { name: "+ Add set" }).click();
+  await ex.getByLabel("Set 4: change set type").selectOption("warmup");
+  await expect(ex.locator(".setlab .lab").first()).toHaveText("W"); // warm-ups move to the top
+  await ex.getByLabel("Set 3: change set type").selectOption("L");
+  await expect(ex.locator(".setlab .lab").nth(3)).toHaveText("3L");
+  await ex.getByRole("button", { name: "+ Add set" }).click();
+  await ex.getByLabel("Set 4: change set type").selectOption("drop");
+  await expect(ex.locator(".setlab .lab").last()).toHaveText("D");
+  await ex.getByLabel("Drop set set: change set type").selectOption("remove");
+  await expect(ex.locator(".setlab .lab")).toHaveCount(4); // W, 1, 2, 3
+  // ticking the warm-up doesn't count toward 0/3
+  await ex.getByRole("button", { name: /^Warm-up set: tap for done/ }).click();
+  await expect(ex.locator(".exprog")).toHaveText("0/3");
+});
+
+test("runs: add a warm-up and a cool-down", async ({ page }) => {
+  await open(page, "client");
+  await seed(page, `const w = db.workouts.find(w => w.week === 1 && w.day === 1); w.blocks.unshift({ title: 'Speed', items: [{ id: 'rep4', name: '400 m Repeats', muscles: [], equipment: 'other', sets: 4, reps: '400m', kind: 'cardio', targetM: 400, targetSec: 95, rpe: 8 }] })`);
+  const [w1] = (await workoutIds(page)).filter(w => w.week === 1 && w.day === 1);
+  await page.goto("/w/" + w1.id);
+  await page.getByRole("button", { name: /Start/ }).first().click();
+  await page.getByRole("button", { name: "Skip the check-in" }).click();
+  const ex = page.locator(".ex", { hasText: "400 m Repeats" });
+  await ex.getByRole("button", { name: "+ Warm-up" }).click();
+  await ex.getByRole("button", { name: "+ Cool-down" }).click();
+  await expect(ex.locator(".setlab .lab")).toHaveText(["W", "1", "2", "3", "4", "CD"]);
+  await ex.getByLabel("Warm-up time, minutes").fill("10");
+  await ex.getByLabel("Rep 1 time, minutes").fill("1");
+  await ex.getByLabel("Rep 1 time, seconds").fill("35");
+  await expect(ex).toContainText("1/4 reps");
+  await expect(ex).toContainText("plus 10:00 warm-up / cool-down");
+});

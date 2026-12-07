@@ -139,6 +139,8 @@ export interface SetLog {
   reps?: number;
   rpe?: number;
   side?: "L" | "R";
+  /** Not a working set: a warm-up, a drop set, or (runs) a warm-up or cool-down. Left out of progress and progression. */
+  type?: SetType;
   failed?: boolean;
   /** Ticked ✓ by the client. Older logs have no flag: weight + reps counts as done. */
   done?: boolean;
@@ -148,6 +150,8 @@ export interface SetLog {
   dist?: number;
   hr?: number;
 }
+
+export type SetType = "warmup" | "drop" | "cooldown";
 
 export interface PainReport {
   rxId: string;

@@ -1,4 +1,5 @@
-import type { Rx, SetLog } from "../../lib/types";
+import type { Rx, SetLog, SetType } from "../../lib/types";
+import { TYPE_NAME, displayOrder, isWorking, labels } from "../../lib/sets";
 import { fmtClock, fmtDur, pace } from "../../lib/engine";
 import { NumInput } from "../common";
 
@@ -23,40 +24,67 @@ function TimeInput({ sec, placeholder, onChange, label }: { sec?: number; placeh
  * A run (or row, ride) in a workout: time, distance, heart rate and effort per interval.
  * One row for a steady run; one row per rep for intervals like 4 × 400 m.
  */
-export default function CardioLog({ rx, logs, units, setLog }: {
+export default function CardioLog({ rx, logs, units, setLog, edit }: {
   rx: Rx; logs: SetLog[]; units: "kg" | "lb"; setLog: (i: number, p: Partial<SetLog>) => void;
+  edit: (fn: (arr: (SetLog | null)[]) => (SetLog | null)[]) => void;
 }) {
   const unit = units === "kg" ? "km" : "mi";
   const repDist = rx.targetM ? Math.round((rx.targetM / (units === "kg" ? 1000 : 1609)) * 100) / 100 : undefined;
   const intervals = rx.sets > 1;
-
-  const totalSec = logs.reduce((a, l) => a + (l?.sec || 0), 0);
-  const totalDist = logs.reduce((a, l) => a + (l?.dist ?? (l?.sec ? repDist ?? 0 : 0)), 0);
+  const rows = displayOrder(Array.from({ length: Math.max(rx.sets, logs.length) }, (_, i) => ({ i, type: logs[i]?.type ?? undefined, base: i < rx.sets })));
+  const labs = labels(rows).map((t, k) => (!rows[k].type && !intervals ? "Run" : t));
+  const working = logs.filter(l => l && isWorking(l));
+  const extra = logs.filter(l => l && !isWorking(l));
+  const totalSec = working.reduce((a, l) => a + (l?.sec || 0), 0);
+  const totalDist = working.reduce((a, l) => a + (l?.dist ?? (l?.sec ? repDist ?? 0 : 0)), 0);
+  const extraSec = extra.reduce((a, l) => a + (l?.sec || 0), 0);
+  const add = (type?: SetType) => edit(arr => { const x = [...arr]; while (x.length < rx.sets) x.push(null); x.push(type ? { type } : {}); return x; });
+  const has = (t: SetType) => logs.some(l => l?.type === t);
   return (
     <div>
       <div className={`cardio${intervals ? " iv" : ""}`}>
         <span className="h">{intervals ? "Rep" : ""}</span><span className="h">Time</span>
         {!intervals && <span className="h">{unit}</span>}<span className="h">Avg HR</span><span className="h">Effort</span>
-        {Array.from({ length: rx.sets }, (_, i) => {
+        {rows.map(({ i, type, base }, k) => {
           const l = logs[i] || {};
-          const p = pace(l.sec, l.dist ?? (l.sec ? repDist : undefined), units);
+          const work = !type;
+          const p = pace(l.sec, l.dist ?? (l.sec && work ? repDist : undefined), units);
+          const name = type ? TYPE_NAME[type] : intervals ? `Rep ${labs[k]}` : "Run";
           return [
-            <span key={i + "n"} className="n">{intervals ? i + 1 : ""}</span>,
-            <TimeInput key={i + "t"} label={`${intervals ? `Rep ${i + 1} ` : ""}time`} sec={l.sec} placeholder={rx.targetSec} onChange={sec => setLog(i, { sec, ...(repDist && sec ? { dist: repDist } : {}) })} />,
-            !intervals ? <NumInput key={i + "d"} aria-label={`Distance in ${unit}`} placeholder={repDist ? String(repDist) : unit} value={l.dist}
+            <span key={i + "n"} className={`n setlab${type ? " t-" + type : ""}`}><span className="lab">{labs[k]}</span>
+              <select aria-label={`${name}: change`} value="" onChange={e => {
+                const v = e.target.value; e.target.value = "";
+                if (v === "remove") edit(arr => { const x = [...arr]; x.splice(i, 1); return x; });
+                else if (v) setLog(i, { type: v === "work" ? undefined : (v as SetType) });
+              }}>
+                <option value="" disabled>{name}</option>
+                <option value="work">{intervals ? "Rep" : "Run"}{work ? " ✓" : ""}</option>
+                <option value="warmup">Warm-up{type === "warmup" ? " ✓" : ""}</option>
+                <option value="cooldown">Cool-down{type === "cooldown" ? " ✓" : ""}</option>
+                {!base && <option value="remove">Remove</option>}
+              </select>
+            </span>,
+            <TimeInput key={i + "t"} label={`${name} time`} sec={l.sec} placeholder={work ? rx.targetSec : undefined} onChange={sec => setLog(i, { sec, ...(repDist && sec && work ? { dist: repDist } : {}) })} />,
+            !intervals ? <NumInput key={i + "d"} aria-label={`${name} distance in ${unit}`} placeholder={repDist && work ? String(repDist) : unit} value={l.dist}
               onValue={v => setLog(i, { dist: v })} /> : null,
-            <NumInput key={i + "h"} decimals={false} aria-label={`${intervals ? `Rep ${i + 1} ` : ""}average heart rate`} placeholder="bpm" value={l.hr}
+            <NumInput key={i + "h"} decimals={false} aria-label={`${name} average heart rate`} placeholder="bpm" value={l.hr}
               onValue={v => setLog(i, { hr: v })} />,
-            <NumInput key={i + "e"} max={10} aria-label={`${intervals ? `Rep ${i + 1} ` : ""}effort, 1 to 10`} placeholder={rx.rpe ? String(rx.rpe) : "1-10"} value={l.rpe}
+            <NumInput key={i + "e"} max={10} aria-label={`${name} effort, 1 to 10`} placeholder={work && rx.rpe ? String(rx.rpe) : "1-10"} value={l.rpe}
               onValue={v => setLog(i, { rpe: v })} />,
             p ? <span key={i + "p"} className="pace small mute">{p}</span> : null,
           ];
         })}
       </div>
-      {totalSec > 0 && (
+      <div className="row" style={{ marginTop: 6 }}>
+        {!has("warmup") && <button className="link small" onClick={() => add("warmup")}>+ Warm-up</button>}
+        {intervals && <button className="link small" onClick={() => add()}>+ Rep</button>}
+        {!has("cooldown") && <button className="link small" onClick={() => add("cooldown")}>+ Cool-down</button>}
+      </div>
+      {(totalSec > 0 || extraSec > 0) && (
         <p className="small mute" style={{ margin: "8px 0 0" }}>
-          {intervals ? `${logs.filter(l => l?.sec).length}/${rx.sets} reps · ` : ""}{totalSec < 3600 ? fmtClock(totalSec) : fmtDur(totalSec)}{totalDist ? ` · ${Math.round(totalDist * 100) / 100} ${unit}` : ""}
+          {intervals ? `${working.filter(l => l?.sec).length}/${rx.sets} reps · ` : ""}{totalSec < 3600 ? fmtClock(totalSec) : fmtDur(totalSec)}{totalDist ? ` · ${Math.round(totalDist * 100) / 100} ${unit}` : ""}
           {totalDist && totalSec ? ` · ${pace(totalSec, totalDist, units)}` : ""}
+          {extraSec > 0 ? ` · plus ${fmtClock(extraSec)} warm-up / cool-down` : ""}
         </p>
       )}
       <p className="small mute" style={{ margin: "6px 0 0" }}>Effort: 3–4 is easy, can talk in sentences · 7–8 is hard · 10 is all-out.</p>
