@@ -7,6 +7,7 @@ import type {
   Rx, Session, SessionMode, SetLog, Suggestion, Workout,
 } from "./types";
 import { clone, uid } from "./util";
+import { isWorking } from "./sets";
 
 /* ---------- small helpers ---------- */
 
@@ -191,7 +192,8 @@ export function loadCall(rx: Rx, logs: SetLog[] | undefined, s: ClientSettings, 
   const base = { rxId: rx.id, name: rx.name };
   if (rx.warmup || rx.locked) return { ...base, decision: "none", reason: "Not progressed" };
   const range = parseReps(rx.reps);
-  const done = (logs || []).filter(l => l.weight != null && l.reps != null);
+  // working sets only: warm-ups and drop sets don't decide next week's weight
+  const done = (logs || []).filter(l => l && isWorking(l) && l.weight != null && l.reps != null);
   if (!range || !done.length) return { ...base, decision: "none", reason: "Not enough logged" };
 
   // Weaker side sets the weight for both
@@ -378,6 +380,7 @@ export function e1rm(weight?: number, reps?: number): number | null {
 export function bestE1rm(logs: SetLog[] | undefined): number | null {
   let best: number | null = null;
   for (const l of logs || []) {
+    if (!isWorking(l)) continue;
     const v = e1rm(l?.weight, l?.reps);
     if (v != null && (best == null || v > best)) best = v;
   }
@@ -403,7 +406,7 @@ export function exposures(name: string, sessions: Session[], workouts: Workout[]
     if (!w) continue;
     for (const rx of allItems(s.blocks)) {
       if (rx.name !== name || rx.warmup) continue;
-      const logs = (s.logs[rx.id] || []).filter(l => l?.weight != null && l?.reps != null);
+      const logs = (s.logs[rx.id] || []).filter(l => isWorking(l) && l?.weight != null && l?.reps != null);
       if (!logs.length) continue;
       out.push({
         sessionId: s.id, date: s.date, week: w.week, rxId: rx.id,
@@ -426,7 +429,7 @@ export function sessionPRs(session: Session, history: Session[], workouts: Worko
     seen.add(rx.name);
     // a record only counts with every rep through full range
     if (session.range?.[rx.id] === "short") continue;
-    const logs = (session.logs[rx.id] || []).filter(l => l?.weight != null && l?.reps != null);
+    const logs = (session.logs[rx.id] || []).filter(l => isWorking(l) && l?.weight != null && l?.reps != null);
     if (!logs.length) continue;
     const past = exposures(rx.name, earlier, workouts);
     if (!past.length) continue; // first time isn't a PR, it's a baseline
@@ -478,7 +481,7 @@ export function stallSuggestions(
     if (!why) continue;
     const target = findRx(nxt, rx.name, rx.id);
     if (!target || target.locked) continue;
-    const used = Math.max(...(session.logs[rx.id] || []).map(l => l?.weight ?? 0));
+    const used = Math.max(0, ...(session.logs[rx.id] || []).filter(isWorking).map(l => l?.weight ?? 0));
     if (used > 0) {
       const step = stepFor(target, s);
       let to = roundTo(used * 0.9, step);
@@ -545,7 +548,7 @@ export function cardioSuggestions(session: Session, workout: Workout, all: Worko
   const lines: string[] = [];
   for (const rx of allItems(session.blocks)) {
     if (rx.kind !== "cardio" || rx.locked) continue;
-    const logs = (session.logs[rx.id] || []).filter(l => l && (l.sec != null || l.rpe != null || l.dist != null));
+    const logs = (session.logs[rx.id] || []).filter(l => l && isWorking(l) && (l.sec != null || l.rpe != null || l.dist != null));
     if (!logs.length) continue;
     const target = findRx(nxt, rx.name, rx.id);
     if (!target || target.locked || target.kind !== "cardio") continue;

@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import { downloadJson, exportClientData, exportFileName } from "../../lib/export";
 import { proteinGoal } from "../../lib/checkin";
 import { ClientSessionsPanel } from "../Sessions";
+import { TYPE_NAME, typePrefix } from "../../lib/sets";
 import { INTAKE_FORM, type Activity, type Booking, type CheckIn, type ClientSettings, type MobilityCheck, type Profile, type Program, type Rx, type Session, type SetLog, type Workout } from "../../lib/types";
 import { balanceFor } from "../../lib/balance";
 import { BalancePanel } from "./Balance";
@@ -441,9 +442,9 @@ function UnitsFix({ program, workouts, units, clientId, onChange }: { program: P
 
 const SCALE = ["", "1", "2", "3", "4", "5"];
 const fmtSet = (l: SetLog, units = "kg") => l.sec != null || l.dist != null
-  ? [l.sec != null ? fmtClock(l.sec) : null, l.dist != null ? `${l.dist} ${units === "kg" ? "km" : "mi"}` : null, l.hr ? `${l.hr} bpm` : null, l.rpe != null ? `effort ${l.rpe}` : null].filter(Boolean).join(" · ")
+  ? [l.type ? TYPE_NAME[l.type] : null, l.sec != null ? fmtClock(l.sec) : null, l.dist != null ? `${l.dist} ${units === "kg" ? "km" : "mi"}` : null, l.hr ? `${l.hr} bpm` : null, l.rpe != null ? `effort ${l.rpe}` : null].filter(Boolean).join(" · ")
   : fmtSetLift(l);
-const fmtSetLift = (l: SetLog) => `${l.side ? l.side + " " : ""}${l.weight ?? "—"}×${l.reps ?? "?"}${l.rpe != null ? " @" + l.rpe : ""}${l.failed ? " ✗" : ""}${l.drop?.weight ? ` → drop ${l.drop.weight}×${l.drop.reps ?? "?"}` : ""}`;
+const fmtSetLift = (l: SetLog) => `${typePrefix(l)}${l.side ? l.side + " " : ""}${l.weight ?? "—"}×${l.reps ?? "?"}${l.rpe != null ? " @" + l.rpe : ""}${l.failed ? " ✗" : ""}${l.drop?.weight ? ` → drop ${l.drop.weight}×${l.drop.reps ?? "?"}` : ""}`;
 const PUMP = ["none", "mild", "good", "amazing"], SORE = ["never sore", "healed early", "healed on time", "still sore"], LOADW = ["easy", "just right", "pushed limits", "too much"];
 
 function SessionView({ s, units }: { s: Session; units: string }) {
