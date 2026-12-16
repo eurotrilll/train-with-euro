@@ -48,8 +48,8 @@
     .hero h1 { font-size: clamp(52px, 9vw, 104px); font-weight: 900; text-transform: uppercase; }
     .hero p.lead { font-size: 20px; color: #dcd8d0; max-width: 30ch; margin: 22px 0 32px; }
     .hero .note { color: #8f8b84; }
-    .photo { position: relative; aspect-ratio: 9 / 13; border-radius: 22px; overflow: hidden; background: #2a2926; }
-    .photo img { width: 100%; height: 100%; object-fit: cover; object-position: center 30%; display: block; filter: grayscale(1) contrast(1.05); }
+    .photo { position: relative; aspect-ratio: 9 / 13; border-radius: 22px; overflow: hidden; background: #2a2926; isolation: isolate; clip-path: inset(0 round 22px); }
+    .photo video { position: absolute; inset: 0; border-radius: inherit; width: 100%; height: 100%; object-fit: cover; object-position: center 35%; display: block; filter: grayscale(1) contrast(1.05); }
     .photo .tag { position: absolute; left: 14px; bottom: 14px; background: #fff; color: var(--ink); font: 800 12px/1 var(--head); letter-spacing: .12em; text-transform: uppercase; padding: 9px 12px; border-radius: 999px; }
 
     /* Sections */
@@ -128,7 +128,7 @@
           <div class="note">About 5 minutes. Euro reads every one.</div>
         </div>
         <div class="photo">
-          <img src="/warmup/morning.jpg" alt="Euro mid-movement during his morning mobility routine" />
+          <video src="/landing/hero.mp4" poster="/landing/hero.jpg" autoplay muted loop playsinline preload="metadata" aria-label="Euro training on the gymnastic rings"></video>
           <span class="tag">Join Range Gang</span>
         </div>
       </div>
@@ -203,6 +203,10 @@
   </div>
 
   <script>
+    // People who ask their phone for less motion get the still frame instead of the loop
+    if (window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      document.querySelectorAll(".photo video").forEach(function (v) { v.removeAttribute("autoplay"); v.pause(); });
+    }
     // Phones: show the Apply bar once the hero's button has scrolled away, hide it at the final call to action
     (function () {
       var bar = document.getElementById("sticky");
