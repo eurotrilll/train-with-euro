@@ -91,6 +91,14 @@
     .spots { display: inline-flex; align-items: center; gap: 10px; margin-top: 22px; font: 700 14px/1 var(--head); letter-spacing: .06em; text-transform: uppercase; }
     .spots::before { content: ""; width: 9px; height: 9px; border-radius: 50%; background: #1f9d55; box-shadow: 0 0 0 4px #1f9d5533; }
 
+    .packs { list-style: none; padding: 0; margin: 20px 0 0; }
+    .packs li { display: flex; align-items: baseline; gap: 10px; padding: 12px 0; border-top: 1px solid #ffffff1f; }
+    .packs .n { font: 800 17px/1.2 var(--head); flex: 1; }
+    .packs .each { font-size: 14px; color: var(--dim); }
+    .packs .cost { font: 900 24px/1 var(--head); min-width: 72px; text-align: right; }
+    .packs .best { display: inline-block; white-space: nowrap; font: 800 10px/1 var(--head); letter-spacing: .1em; text-transform: uppercase; background: #fff; color: var(--ink); padding: 5px 8px; border-radius: 999px; margin-left: 8px; vertical-align: 2px; }
+    .option .incl.after { margin-top: 18px; }
+
     /* Fill-ins Euro still has to answer. Remove the class once the real text is in. */
     .todo { background: #ffe066; color: var(--ink); padding: 0 4px; border-radius: 4px; font-style: normal; }
 
@@ -123,6 +131,7 @@
       .photo { aspect-ratio: 4 / 5; max-width: 420px; }
       section { padding: 64px 0; }
       .hero .btn, .final .btn { width: 100%; }
+      .packs .best { display: block; width: fit-content; margin: 6px 0 0; }
       .sticky { display: block; position: fixed; left: 0; right: 0; bottom: 0; z-index: 5; padding: 10px 16px calc(10px + env(safe-area-inset-bottom));
         background: rgba(11, 11, 11, .92); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
         transform: translateY(110%); transition: transform .2s ease; }
@@ -193,9 +202,15 @@
             <div class="eyebrow">In person</div>
             <h3>1:1 sessions</h3>
             <p>Train side by side with Euro. Hands-on coaching on every lift and every position, plus your program for the days in between.</p>
-            <div class="price"><i class="todo">$___</i><small>/ <i class="todo">month</i></small></div>
-            <ul class="incl">
-              <li><i class="todo">__</i> sessions with Euro <i class="todo">a week</i> at <i class="todo">gym / area</i></li>
+            <div class="price">$75<small>/ session</small></div>
+            <ul class="packs" aria-label="Session packs">
+              <li><span class="n">Single session</span><span class="each">$75 each</span><span class="cost">$75</span></li>
+              <li><span class="n">3 sessions</span><span class="each">$67 each</span><span class="cost">$200</span></li>
+              <li><span class="n">10 sessions</span><span class="each">$60 each</span><span class="cost">$600</span></li>
+              <li><span class="n">20 sessions<span class="best">Best value</span></span><span class="each">$45 each</span><span class="cost">$900</span></li>
+            </ul>
+            <ul class="incl after">
+              <li>1:1 with Euro at <i class="todo">gym / area</i></li>
               <li>A program written for you, in the Train With Euro app</li>
               <li>Book, reschedule or cancel sessions from your phone</li>
               <li>Weekly check-in with a reply from Euro</li>
@@ -255,7 +270,7 @@
           </details>
           <details>
             <summary>How much does it cost?</summary>
-            <p>In person is <i class="todo">$___ / month</i> and online is <i class="todo">$___ / month</i>. Applying is free.</p>
+            <p>In-person sessions are $75 each, or less in a pack: 3 for $200, 10 for $600, 20 for $900 ($45 a session). Online coaching is <i class="todo">$___ / month</i>. Applying is free.</p>
           </details>
           <details>
             <summary>Is there a minimum commitment?</summary>
