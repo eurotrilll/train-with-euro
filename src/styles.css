@@ -207,6 +207,26 @@ input[type="search"] { width: 100%; }
   .members-cards { display: block; }
 }
 .wk summary { cursor: pointer; padding: 8px 0; border-top: 1px solid var(--soft); }
+/* coach dashboard (Relay) */
+.tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.tile { text-align: left; background: var(--card); border: 2px solid var(--soft); border-radius: 12px; padding: 12px; cursor: pointer; color: inherit; font: inherit; }
+.tile[aria-pressed="true"] { border-color: var(--ink); }
+.tile b { display: block; font: 800 26px/1.1 var(--head); }
+.tile span { font-size: 12px; color: var(--mute); }
+.relay-client.warn { border-color: var(--warn); }
+.relay-head { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.relay-head .grow { min-width: 0; overflow-wrap: anywhere; }
+.relay-head small { display: block; font-size: 12px; }
+.relay-facts { display: grid; grid-template-columns: repeat(3, 1fr) 2fr; gap: 8px 12px; margin-top: 10px; }
+.relay-facts small { display: block; font-size: 11px; color: var(--mute); }
+.relay-days { list-style: none; margin: 12px 0 0; padding: 0; }
+.relay-days li { padding: 10px 0; border-top: 1px solid var(--soft); }
+.relay-comment { margin-top: 6px; padding-left: 10px; border-left: 3px solid var(--soft); overflow-wrap: anywhere; }
+@media (max-width: 899px) {
+  .tiles { grid-template-columns: repeat(2, 1fr); }
+  .relay-facts { grid-template-columns: repeat(3, 1fr); }
+  .relay-facts span:last-child { grid-column: 1 / -1; }
+}
 /* cardio logging */
 .cardio { display: grid; grid-template-columns: 28px 1.9fr 1fr 1fr 1fr; gap: 6px 8px; align-items: center; margin-top: 10px; }
 .cardio.iv { grid-template-columns: 28px 2fr 1fr 1fr; }

@@ -28,7 +28,8 @@ Euro's coaching app: adaptive programs, set-by-set logging, form checks, and a c
 | Progress | **One screen, three lanes**: Strength (est. max change), Range (mobility check), Body & habits (weight trend, workouts done, warm-up streak, protein, sleep and energy averages). Each lane shows its headline number on top | |
 | kg or lb | Sees every weight in their own units | One unit per client (Settings → Units). Assigning a library program converts its weights to a training client's units (a brand-new client takes the program's units instead); copying a program to another client converts; switching a client's units converts their program and logged weights. A program typed in the wrong unit: **Wrong unit?** under the program converts it, or switches the client's label |
 | Sessions (Calendly) | In person 1:1 / Virtual 1:1 clients see their next session (video link, reschedule, cancel) and a **Book** button on their home screen | **Sessions** page: today, attendance to mark (**Attended / No-show**), the next 2 weeks, and bookings from unknown emails to link once. Attended sessions count toward adherence |
-| Coach dashboard | | **Balance** per client (Clients table and client page): this week's working sets by movement. Flags pulling less than pushing, hamstrings light vs quads, no hamstring curls, no single-leg, no side-to-side, no rotation, each with what to add |
+| Clients still in Relay | | **Dashboard**: every Relay client on one page, read live: done today, last 7 days, 4 weeks, what's next, who needs a look, who has nothing scheduled. Tap a client for their last and next 7 days with comments. Read-only |
+| Clients table | | **Balance** per client (Clients table and client page): this week's working sets by movement. Flags pulling less than pushing, hamstrings light vs quads, no hamstring curls, no single-leg, no side-to-side, no rotation, each with what to add |
 
 **Nothing changes the program until Euro approves it.** Every suggestion lands in **Coach → Approvals**, where it can be approved, edited, or declined. Today's check-in changes can apply right away (default) or wait for approval too, set per client. Locked exercises are never touched. Every change gets a dated line in the change log.
 
@@ -107,6 +108,7 @@ With no Supabase keys it runs in **demo mode**: a sample client, everything save
 15. **Sessions with Calendly** (one time): run `supabase/migrations/010_sessions.sql` in the SQL Editor. Then in the app, **Settings → Sessions (Calendly)**:
     1. Paste the link of your in-person and your virtual Calendly event types, and **Save links**. Clients tagged **In person 1:1** get "Book in person", **Virtual 1:1** get "Book a virtual session".
     2. In Calendly: **Integrations & apps → API and webhooks → Personal access tokens → Generate new token**, paste it, **Connect Calendly** (needs Calendly Standard or higher, and the `SUPABASE_SERVICE_ROLE_KEY` secret in Cloudflare, the one notifications use). The next 90 days of bookings come in straight away; new ones, reschedules and cancellations come in as they happen, with a notification to you and the client.
+16. **Relay** (one time, while clients still train there): in the app, **Dashboard → Connect Relay**, sign in with the Relay coach login, check the access goes to trainwitheuro.app and tap **Allow access**. Needs steps 11 (`SUPABASE_SERVICE_ROLE_KEY`) and 15 (`010_sessions.sql`) done. The sign-in and what was read stay on the server; clients can't see any of it. **Disconnect Relay** at the bottom of the page forgets both.
 
 Coach → Clients shows each client's week, 4-week adherence, last workout and recent pain, with anyone slipping at the top. Open a client to see **what they did** in each workout (check-in, every set, feedback, their note), or to **copy their program** to someone else or run it again from a new start date.
 
@@ -131,6 +133,7 @@ Programs are JSON so Claude can write them from any log or plan. See the example
 - `src/lib/store.ts`: Supabase + demo storage
 - `src/ui/client/*`, `src/ui/coach/*`: screens
 - `worker/index.ts`: video API (R2), notifications (`/api/push/*`) and the hourly check-in reminder; `worker/webpush.ts`: Web Push encryption and signing
+- `worker/relay.ts`, `src/lib/relay.ts`, `src/ui/coach/RelayDashboard.tsx`: the Relay dashboard (sign-in, reading Relay's answers, the screen)
 - `src/lib/offline.ts`: save-on-the-phone-first outbox and offline reads
 - `src/ui/coach/Library.tsx`, `src/ui/ExerciseDemo.tsx`, `src/ui/MuscleMap.tsx`: exercise library, client demo view, anatomical muscle map
 - `supabase/migrations/001_init.sql`: tables and row-level security (clients only see their own data)
