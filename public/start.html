@@ -51,8 +51,23 @@
     .hero p.lead { font-size: 20px; color: #dcd8d0; max-width: 30ch; margin: 22px 0 32px; }
     .hero .note { color: #8f8b84; }
     .photo { position: relative; aspect-ratio: 9 / 13; border-radius: 22px; overflow: hidden; background: #2a2926; isolation: isolate; clip-path: inset(0 round 22px); }
-    .photo video { position: absolute; inset: 0; border-radius: inherit; width: 100%; height: 100%; object-fit: cover; object-position: center 35%; display: block; filter: grayscale(1) contrast(1.05); }
-    .photo .tag { position: absolute; left: 14px; bottom: 14px; background: #fff; color: var(--ink); font: var(--w-strong) 12px/1 var(--head); letter-spacing: .12em; text-transform: uppercase; padding: 9px 12px; border-radius: 999px; }
+    .photo video { position: absolute; inset: 0; border-radius: inherit; width: 100%; height: 100%; object-fit: cover; object-position: 60% 0%; display: block; filter: grayscale(1) contrast(1.05); }
+    .photo .shade { position: absolute; inset: 0; background: linear-gradient(to bottom, rgba(0,0,0,.35) 0%, rgba(0,0,0,0) 22%, rgba(0,0,0,0) 50%, rgba(0,0,0,.78) 100%); pointer-events: none; }
+    .photo .chip { position: absolute; left: 14px; top: 14px; display: inline-flex; align-items: center; gap: 8px; background: rgba(11,11,11,.55); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+      color: #fff; font: var(--w-strong) 12px/1 var(--head); letter-spacing: .08em; text-transform: uppercase; padding: 9px 12px; border-radius: 999px; border: 1px solid #ffffff2e; }
+    .photo .chip.live::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: #2ecc71; box-shadow: 0 0 0 0 #2ecc7199; animation: pulse 2s ease-out infinite; }
+    @keyframes pulse { 0% { box-shadow: 0 0 0 0 #2ecc7199; } 70%, 100% { box-shadow: 0 0 0 8px #2ecc7100; } }
+    .photo .pp { position: absolute; right: 12px; top: 12px; width: 34px; height: 34px; border-radius: 50%; border: 1px solid #ffffff2e; background: rgba(11,11,11,.55);
+      backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); color: #fff; display: grid; place-items: center; cursor: pointer; padding: 0; }
+    .photo .pp .i-play, .photo .pp[aria-pressed="true"] .i-pause { display: none; }
+    .photo .pp[aria-pressed="true"] .i-play { display: block; }
+    .photo .cap { position: absolute; left: 18px; right: 18px; bottom: 22px; color: #fff; pointer-events: none; }
+    .photo .cap-k { font: var(--w-strong) 11px/1 var(--head); letter-spacing: .16em; text-transform: uppercase; color: #ffffffb3; margin-bottom: 8px; }
+    .photo .cap-t { font: var(--w-display) clamp(22px, 2.4vw, 28px)/1.08 var(--head); letter-spacing: -0.01em; }
+    .photo .cap-l { display: flex; align-items: center; gap: 6px; margin-top: 12px; font-size: 13px; color: #ffffffcc; }
+    .photo .bar { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: #ffffff26; }
+    .photo .bar i { display: block; height: 100%; width: 0; background: #fff; }
+    @media (prefers-reduced-motion: reduce) { .photo .chip.live::before { animation: none; } }
 
     /* Sections */
     section { padding: 84px 0; }
@@ -136,7 +151,7 @@
       .hero { padding: 96px 0 56px; }
       .hero .wrap, .creed .wrap, .options, .cards { grid-template-columns: 1fr; }
       .hero .wrap { gap: 36px; }
-      .photo { aspect-ratio: 4 / 5; max-width: 420px; }
+      .photo { aspect-ratio: 3 / 4; max-width: 420px; }
       section { padding: 64px 0; }
       .hero .btn, .final .btn { width: 100%; }
       .option { padding: 24px 20px; }
@@ -169,8 +184,19 @@
           <div class="note">About 5 minutes. Euro replies within 24 hours.</div>
         </div>
         <div class="photo">
-          <video src="/landing/hero.mp4" poster="/landing/hero.jpg" autoplay muted loop playsinline preload="metadata" aria-label="Euro training on the gymnastic rings"></video>
-          <span class="tag">Join Range Gang</span>
+          <video src="/landing/dips.mp4" poster="/landing/dips.jpg" autoplay muted loop playsinline preload="auto" aria-label="Euro doing weighted dips with a plate on a chain, lowering all the way down and locking out at the top"></video>
+          <div class="shade" aria-hidden="true"></div>
+          <span class="chip live">5 spots open · January</span>
+          <button class="pp" type="button" aria-label="Pause video" aria-pressed="false">
+            <svg class="i-pause" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z" fill="currentColor"/></svg>
+            <svg class="i-play" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M8 5v14l11-7z" fill="currentColor"/></svg>
+          </button>
+          <div class="cap">
+            <div class="cap-k">Weighted dips</div>
+            <div class="cap-t">All the way down.<br />All the way up.</div>
+            <div class="cap-l"><svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true"><path d="M12 2a7 7 0 0 0-7 7c0 5.2 7 13 7 13s7-7.8 7-13a7 7 0 0 0-7-7zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5z" fill="currentColor"/></svg>Metamorphoses Fitness · Brooklyn</div>
+          </div>
+          <div class="bar" aria-hidden="true"><i></i></div>
         </div>
       </div>
     </section>
@@ -328,6 +354,15 @@
     if (window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches) {
       document.querySelectorAll(".photo video").forEach(function (v) { v.removeAttribute("autoplay"); v.pause(); });
     }
+    // Hero video: pause / play button and a progress line along the bottom
+    (function () {
+      var box = document.querySelector(".photo"); if (!box) return;
+      var v = box.querySelector("video"), btn = box.querySelector(".pp"), bar = box.querySelector(".bar i");
+      function sync() { var paused = v.paused; btn.setAttribute("aria-pressed", String(paused)); btn.setAttribute("aria-label", paused ? "Play video" : "Pause video"); }
+      btn.addEventListener("click", function () { if (v.paused) { v.play(); } else { v.pause(); } });
+      v.addEventListener("play", sync); v.addEventListener("pause", sync); sync();
+      (function tick() { if (v.duration) bar.style.width = (v.currentTime / v.duration * 100) + "%"; requestAnimationFrame(tick); })();
+    })();
     // Phones: show the Apply bar once the hero's button has scrolled away, hide it at the final call to action
     (function () {
       var bar = document.getElementById("sticky");
