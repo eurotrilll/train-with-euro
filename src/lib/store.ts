@@ -7,6 +7,7 @@ import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import type {
   Activity, AppError, Booking, CalendlyConfig, ChangeLogEntry, CheckIn, Invite, ClientSettings, Exercise, FormCheck, MobilityCheck, Profile, Program, Session, Suggestion, Workout,
 } from "./types";
+import type { RelaySnapshot, RelayStatus, RelayWorkout } from "./relay";
 import { DEMO_CLIENT, DEMO_COACH, DEMO_LIBRARY, defaultSettings, demoProgram } from "./seed";
 import { uid } from "./util";
 import { withOffline } from "./offline";
@@ -77,6 +78,14 @@ export interface Store {
   saveCalendly(c: CalendlyConfig): Promise<void>;
   /** Coach: connect (with a Calendly personal access token), sync again, or disconnect */
   calendlyAction(action: "connect" | "sync" | "disconnect", token?: string): Promise<{ name?: string; synced?: number }>;
+
+  /* Relay (coach dashboard): read-only */
+  relayStatus(): Promise<RelayStatus>;
+  /** Relay's sign-in page to send the coach to */
+  relayConnect(): Promise<string>;
+  relayRefresh(today: string): Promise<RelaySnapshot>;
+  relayAthlete(id: string, today: string): Promise<RelayWorkout[]>;
+  relayDisconnect(): Promise<void>;
 
   /** Coach: delete a client and everything they logged. Returns their name. */
   deleteClient(clientId: string): Promise<string>;
@@ -176,6 +185,7 @@ interface DemoDB {
   errors?: AppError[];
   bookings?: Booking[];
   calendly?: CalendlyConfig;
+  relay?: RelayStatus & { workouts?: Record<string, RelayWorkout[]> };
 }
 
 const LS = "twe-demo-v1";
@@ -293,6 +303,12 @@ export function demoStore(): Store {
     saveCalendly: async x => { db.calendly = { ...(db.calendly || {}), ...c(x) }; return ok(); },
     calendlyAction: async () => { throw new Error("Calendly works on the live app, not in demo mode."); },
 
+    relayStatus: async () => c(db.relay || { connected: false }),
+    relayConnect: async () => { throw new Error("Relay works on the live app, not in demo mode."); },
+    relayRefresh: async () => { if (!db.relay?.snapshot) throw new Error("Relay works on the live app, not in demo mode."); return c(db.relay.snapshot); },
+    relayAthlete: async id => c(db.relay?.workouts?.[id] || []),
+    relayDisconnect: async () => { delete db.relay; return ok(); },
+
     deleteClient: async cid => {
       const p = db.profiles.find(x => x.id === cid && x.role === "client");
       if (!p) throw new Error("That client doesn't exist.");
@@ -403,6 +419,13 @@ export function cloudStore(url: string, key: string): Store {
     const { data } = await sb.auth.getSession();
     if (!data.session) throw new Error("Please sign in again.");
     return { authorization: `Bearer ${data.session.access_token}`, apikey: key };
+  };
+
+  const relayApi = async (action: string, method = "POST", body: object = {}) => {
+    const r = await fetch(`/api/relay/${action}`, { method, headers: { ...(await authHeaders()), "content-type": "application/json" }, ...(method === "GET" ? {} : { body: JSON.stringify(body) }) });
+    const j = await r.json().catch(() => null);
+    if (!r.ok || !j) throw new Error(j?.error || `Couldn't reach Relay (${r.status}).`);
+    return j;
   };
 
   const clientOf = async (workoutProgramId: string) => {
@@ -586,6 +609,12 @@ export function cloudStore(url: string, key: string): Store {
       if (!r.ok) throw new Error(body.error || `Couldn't reach Calendly (${r.status}).`);
       return body;
     },
+
+    relayStatus: () => relayApi("status", "GET"),
+    relayConnect: async () => (await relayApi("connect")).url,
+    relayRefresh: async today => (await relayApi("refresh", "POST", { today })).snapshot,
+    relayAthlete: async (id, today) => (await relayApi("athlete", "POST", { id, today })).workouts,
+    relayDisconnect: async () => { await relayApi("disconnect"); },
 
     deleteClient: async cid => {
       const r = await sb.rpc("delete_client", { p_client: cid });

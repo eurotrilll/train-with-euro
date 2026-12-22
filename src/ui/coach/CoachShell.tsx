@@ -14,6 +14,7 @@ const I = {
   book: "M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3zM5 17a3 3 0 0 1 3-3h11",
   cal: "M4 6h16v14H4zM4 10h16M8 3v5M16 3v5",
   review: "M4 5h16M4 12h10M4 19h7M17 15l2 2 4-4",
+  home: "M4 4h7v9H4zM13 4h7v5h-7zM13 11h7v9h-7zM4 15h7v5H4z",
   clock: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 7v5l3 2",
   check: "M5 4h14v16H5zM9 9l2 2 4-4M9 15h6",
   gear: "M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z",
@@ -83,6 +84,7 @@ export default function CoachShell({ me, onSignOut, children }: { me: Profile; o
           <button className="iconbtn close" onClick={() => setOpen(false)} aria-label="Close menu"><Icon d={I.close} /></button>
         </div>
         <nav>
+          {item("/coach/dashboard", I.home, "Dashboard")}
           {item("/coach/review", I.review, "Weekly review", counts?.review)}
           {item("/", I.inbox, "Approvals", counts?.approvals, true)}
           {item("/coach/clients", I.people, "Clients")}

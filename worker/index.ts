@@ -14,10 +14,12 @@
                                  anyone, a client only the coach
    cron   hourly                 the weekly check-in reminder, 10 am in each client's time zone
 
-   Calendly (sessions): see worker/calendly.ts */
+   Calendly (sessions): see worker/calendly.ts
+   Relay (coach dashboard): see worker/relay.ts */
 
 import { sendPush, type VapidKeys } from "./webpush";
 import { calendly } from "./calendly";
+import { relay } from "./relay";
 
 interface R2ObjectBody {
   body: ReadableStream;
@@ -204,6 +206,12 @@ export default {
         svc: (path, init) => svc(env, path, init), caller: r2 => caller(r2, env),
         pushTo: (ids, m) => (pushReady(env) ? pushTo(env, ids, m) : Promise.resolve(0)),
       });
+      if (r) return r;
+    }
+
+    if (url.pathname.startsWith("/api/relay/")) {
+      if (!env.SUPABASE_SERVICE_ROLE_KEY) return json({ error: "Add the SUPABASE_SERVICE_ROLE_KEY secret in Cloudflare first (Settings → Notifications in the app shows how)." }, 503);
+      const r = await relay(req, { svc: (path, init) => svc(env, path, init), caller: r2 => caller(r2, env) });
       if (r) return r;
     }
 

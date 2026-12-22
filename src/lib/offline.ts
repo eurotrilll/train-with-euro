@@ -132,6 +132,7 @@ export function withOffline(inner: Store, opts: { flushEveryMs?: number; slowRea
     listActivities: cached("listActivities", (id: string, since?: string) => inner.listActivities(id, since)),
     listCheckins: cached("listCheckins", (f?: Parameters<Store["listCheckins"]>[0]) => inner.listCheckins(f)),
     listBookings: cached("listBookings", (f?: Parameters<Store["listBookings"]>[0]) => inner.listBookings(f)),
+    relayStatus: cached("relayStatus", () => inner.relayStatus()),
     getCalendly: cached("getCalendly", () => inner.getCalendly()),
     listMobilityChecks: async (id: string) => {
       // a check saved offline shows straight away
