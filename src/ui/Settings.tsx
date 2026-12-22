@@ -6,6 +6,7 @@ import { isInstalled } from "../lib/push";
 import NotificationSettings from "./NotifyCard";
 import SignInSetup from "./coach/SignInSetup";
 import { CalendlySetup } from "./Sessions";
+import PaySetup from "./coach/PaySetup";
 import { downloadJson, exportClientData, exportFileName } from "../lib/export";
 
 /** Settings for coach and clients alike: notifications, account, installing the app. */
@@ -52,6 +53,7 @@ export default function Settings({ me, onSignOut, onRenamed }: { me: Profile; on
           </section>
         )}
 
+        {who === "coach" && <PaySetup />}
         {who === "coach" && <CalendlySetup />}
         {who === "coach" && <SignInSetup />}
 

@@ -8,6 +8,7 @@ import type {
   Activity, AppError, Booking, CalendlyConfig, ChangeLogEntry, CheckIn, Invite, ClientSettings, Exercise, FormCheck, MobilityCheck, Profile, Program, Session, Suggestion, Workout,
 } from "./types";
 import type { RelaySnapshot, RelayStatus, RelayWorkout } from "./relay";
+import type { PayStatus } from "./packs";
 import { DEMO_CLIENT, DEMO_COACH, DEMO_LIBRARY, defaultSettings, demoProgram } from "./seed";
 import { uid } from "./util";
 import { withOffline } from "./offline";
@@ -78,6 +79,10 @@ export interface Store {
   saveCalendly(c: CalendlyConfig): Promise<void>;
   /** Coach: connect (with a Calendly personal access token), sync again, or disconnect */
   calendlyAction(action: "connect" | "sync" | "disconnect", token?: string): Promise<{ name?: string; synced?: number }>;
+
+  /* session packs (Stripe) */
+  payStatus(): Promise<PayStatus>;
+  payAction(action: "connect" | "check" | "disconnect", key?: string): Promise<PayStatus>;
 
   /* Relay (coach dashboard): read-only */
   relayStatus(): Promise<RelayStatus>;
@@ -302,6 +307,9 @@ export function demoStore(): Store {
     getCalendly: async () => c(db.calendly || {}),
     saveCalendly: async x => { db.calendly = { ...(db.calendly || {}), ...c(x) }; return ok(); },
     calendlyAction: async () => { throw new Error("Calendly works on the live app, not in demo mode."); },
+
+    payStatus: async () => ({ ready: false, live: false, klarna: false }),
+    payAction: async () => { throw new Error("Payments work on the live app, not in demo mode."); },
 
     relayStatus: async () => c(db.relay || { connected: false }),
     relayConnect: async () => { throw new Error("Relay works on the live app, not in demo mode."); },
@@ -608,6 +616,18 @@ export function cloudStore(url: string, key: string): Store {
       const body = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(body.error || `Couldn't reach Calendly (${r.status}).`);
       return body;
+    },
+
+    payStatus: async () => {
+      const r = await fetch("/api/pay/status");
+      if (!r.ok) throw new Error(`Couldn't check payments (${r.status}).`);
+      return r.json();
+    },
+    payAction: async (action, k) => {
+      const r = await fetch(`/api/pay/${action}`, { method: "POST", headers: { ...(await authHeaders()), "content-type": "application/json" }, body: JSON.stringify(k ? { key: k } : {}) });
+      const j = await r.json().catch(() => null);
+      if (!r.ok || !j) throw new Error(j?.error || `Couldn't reach Stripe (${r.status}).`);
+      return j;
     },
 
     relayStatus: () => relayApi("status", "GET"),

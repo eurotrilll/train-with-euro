@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#0b0b0b" />
+  <title>Pay for your sessions · Train With Euro</title>
+  <meta name="description" content="Pay for your 1:1 sessions with Euro. The $600 10-pack can be split." />
+  <link rel="icon" href="/favicon.ico?v=3" sizes="any" />
+  <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png?v=3" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@500;600&family=Inter:wght@400;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root { --ink: #0b0b0b; --paper: #f3f1ec; --mute: #6b6862; --soft: #e6e2da; --warn: #b3261e; --head: "Inter Tight", "Inter", system-ui, sans-serif; }
+    * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+    body { margin: 0; font: 400 16px/1.5 "Inter", system-ui, sans-serif; color: var(--ink); background: var(--paper); -webkit-font-smoothing: antialiased; }
+    a { color: inherit; }
+    .wrap { max-width: 640px; margin: 0 auto; padding: 0 20px; }
+    header { background: var(--ink); color: #fff; padding: max(18px, env(safe-area-inset-top)) 0 40px; }
+    header img { width: 52px; height: 52px; border-radius: 50%; background: #fff; display: block; }
+    h1 { font: 600 clamp(38px, 10vw, 56px)/1 var(--head); text-transform: uppercase; margin: 30px 0 10px; }
+    header p { margin: 0; color: #dcd8d0; }
+    main.wrap { padding: 28px 20px 60px; }
+    h2 { font: 600 24px/1.1 var(--head); margin: 34px 0 10px; }
+    h2:first-of-type { margin-top: 0; }
+    .packs { list-style: none; margin: 0; padding: 0; background: #fff; border-radius: 18px; overflow: hidden; }
+    .packs li { padding: 14px 18px; border-top: 1px solid var(--soft); }
+    .packs li:first-child { border-top: 0; }
+    .line { display: flex; align-items: center; gap: 12px; }
+    .n { flex: 1; font: 600 18px/1.2 var(--head); }
+    .n small { display: block; font: 400 14px/1.4 "Inter", sans-serif; color: var(--mute); }
+    .cost { font: 600 22px/1 var(--head); }
+    button { font: 600 16px/1.2 var(--head); min-height: 46px; padding: 0 20px; border-radius: 999px; border: 2px solid var(--ink); background: var(--ink); color: #fff; cursor: pointer; }
+    button:disabled { opacity: .45; cursor: default; }
+    .ways { display: grid; gap: 8px; margin-top: 14px; }
+    .ways button { display: block; width: 100%; padding: 13px 18px; border-radius: 14px; text-align: left; background: #fff; color: var(--ink); }
+    .ways button:first-child { background: var(--ink); color: #fff; }
+    .ways small { display: block; font: 400 14px/1.4 "Inter", sans-serif; margin-top: 3px; opacity: .8; }
+    .msg { border-radius: 14px; padding: 16px 18px; margin: 0 0 24px; background: #fff; border: 2px solid var(--ink); }
+    .msg.bad { border-color: var(--warn); color: var(--warn); }
+    .fine { font-size: 14px; color: var(--mute); margin-top: 22px; }
+    :focus-visible { outline: 3px solid #4a7dff; outline-offset: 2px; }
+  </style>
+</head>
+<body>
+  <header><div class="wrap">
+    <a href="/start" aria-label="Train With Euro"><img src="/icons/logo.png" alt="" /></a>
+    <h1>Pay for your sessions</h1>
+    <p>New here? <a href="/start">Apply for coaching first</a>, then come back once you and Euro are set.</p>
+  </div></header>
+  <main class="wrap">
+    <div class="msg" id="done" role="status" hidden></div>
+    <div class="msg" id="off" hidden><b>Card payments aren't switched on yet.</b><br />Message Euro or email <a href="mailto:coach@trainwitheuro.app">coach@trainwitheuro.app</a> to pay.</div>
+    <div class="msg" id="test" hidden><b>Test mode.</b> No real money moves.</div>
+    <div class="msg bad" id="err" role="alert" hidden></div>
+
+    <h2>In person</h2>
+    <ul class="packs">
+      <li data-pack="in1"><div class="line"><span class="n">Single session</span><span class="cost">$75</span><button data-plan="full" aria-label="Pay $75 for a single in-person session">Pay</button></div></li>
+      <li data-pack="in3"><div class="line"><span class="n">3 sessions<small>$67 each</small></span><span class="cost">$200</span><button data-plan="full" aria-label="Pay $200 for 3 in-person sessions">Pay</button></div></li>
+      <li data-pack="in10"><div class="line"><span class="n">10 sessions<small>$60 each</small></span><span class="cost">$600</span></div>
+        <div class="ways">
+          <button data-plan="full">Pay $600 today</button>
+          <button data-plan="two">2 payments of $300<small>$300 today, $300 on <span id="second">the same day next month</span>. Then it stops.</small></button>
+          <button data-plan="klarna" id="klarna" hidden>Split it with Klarna<small>Klarna shows your options and any interest before you agree. Klarna has to approve you.</small></button>
+        </div></li>
+      <li data-pack="in20"><div class="line"><span class="n">20 sessions<small>$45 each</small></span><span class="cost">$900</span><button data-plan="full" aria-label="Pay $900 for 20 in-person sessions">Pay</button></div></li>
+    </ul>
+
+    <h2>Virtual</h2>
+    <ul class="packs">
+      <li data-pack="v1"><div class="line"><span class="n">Single session</span><span class="cost">$37.50</span><button data-plan="full" aria-label="Pay $37.50 for a single virtual session">Pay</button></div></li>
+      <li data-pack="v3"><div class="line"><span class="n">3 sessions<small>$33 each</small></span><span class="cost">$100</span><button data-plan="full" aria-label="Pay $100 for 3 virtual sessions">Pay</button></div></li>
+      <li data-pack="v10"><div class="line"><span class="n">10 sessions<small>$30 each</small></span><span class="cost">$300</span><button data-plan="full" aria-label="Pay $300 for 10 virtual sessions">Pay</button></div></li>
+      <li data-pack="v20"><div class="line"><span class="n">20 sessions<small>$22.50 each</small></span><span class="cost">$450</span><button data-plan="full" aria-label="Pay $450 for 20 virtual sessions">Pay</button></div></li>
+    </ul>
+
+    <p class="fine">Packs of 1, 3 and 10 are good for 12 weeks from your first session; the 20-pack for 16 weeks. Something come up? Talk to Euro. You pay on Stripe's secure page; your card number never reaches this site. <a href="/terms">Terms</a> · <a href="/privacy">Privacy</a></p>
+  </main>
+  <script>
+    (function () {
+      var $ = function (id) { return document.getElementById(id); };
+      var buttons = Array.prototype.slice.call(document.querySelectorAll("button[data-plan]"));
+      var enable = function (on) { buttons.forEach(function (b) { b.disabled = !on; }); };
+      var fail = function (t) { $("err").textContent = t; $("err").hidden = false; $("err").scrollIntoView({ block: "center" }); };
+      enable(false);
+
+      var done = new URLSearchParams(location.search).get("done");
+      if (done) {
+        $("done").textContent = done === "two" ? "Thank you! Your first payment went through. The second $300 is charged to the same card in a month, then it stops." : "Thank you! Your payment went through. See you at your next session.";
+        $("done").hidden = false;
+        history.replaceState(null, "", "/pay"); // so a refresh or a shared link doesn't say it again
+      }
+      // same day next month, or its last day when that month is shorter
+      var now = new Date(), last = new Date(now.getFullYear(), now.getMonth() + 2, 0).getDate();
+      $("second").textContent = new Date(now.getFullYear(), now.getMonth() + 1, Math.min(now.getDate(), last)).toLocaleDateString("en-US", { month: "long", day: "numeric" });
+
+      fetch("/api/pay/status").then(function (r) { if (!r.ok) throw 0; return r.json(); }).then(function (s) {
+        $("off").hidden = s.ready; $("test").hidden = !s.ready || s.live; $("klarna").hidden = !s.klarna;
+        enable(s.ready);
+      }).catch(function () { $("off").hidden = false; });
+
+      buttons.forEach(function (b) {
+        b.addEventListener("click", function () {
+          enable(false); $("err").hidden = true;
+          fetch("/api/pay/checkout", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ pack: b.closest("[data-pack]").getAttribute("data-pack"), plan: b.getAttribute("data-plan") }) })
+            .then(function (r) { return r.json(); })
+            .then(function (j) { if (!j.url) throw new Error(j.error); location.href = j.url; })
+            .catch(function (e) { enable(true); fail(e && e.message && !/fetch|JSON/i.test(e.message) ? e.message : "The payment page didn't open. Check your connection and try again."); });
+        });
+      });
+      // back from Stripe with the browser's back button: the page is restored with its buttons still off
+      window.addEventListener("pageshow", function (e) { if (e.persisted) enable($("off").hidden); });
+    })();
+  </script>
+</body>
+</html>
