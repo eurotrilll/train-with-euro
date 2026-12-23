@@ -16,12 +16,14 @@
 
    Calendly (sessions): see worker/calendly.ts
    Relay (coach dashboard): see worker/relay.ts
-   Payments (Stripe): see worker/pay.ts */
+   Payments (Stripe): see worker/pay.ts
+   Progress photos (coach only): see worker/photos.ts */
 
 import { sendPush, type VapidKeys } from "./webpush";
 import { calendly } from "./calendly";
 import { relay } from "./relay";
 import { pay } from "./pay";
+import { photos } from "./photos";
 
 interface R2ObjectBody {
   body: ReadableStream;
@@ -223,6 +225,11 @@ export default {
         svc: (path, init) => svc(env, path, init), caller: r2 => caller(r2, env),
         pushTo: (ids, msg) => (pushReady(env) ? pushTo(env, ids, msg) : Promise.resolve(0)),
       });
+      if (r) return r;
+    }
+
+    if (url.pathname.startsWith("/api/photos")) {
+      const r = await photos(req, { isCoach: r2 => isCoach(r2, env), bucket: env.VIDEOS });
       if (r) return r;
     }
 

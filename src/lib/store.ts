@@ -9,6 +9,7 @@ import type {
 } from "./types";
 import type { RelaySnapshot, RelayStatus, RelayWorkout } from "./relay";
 import type { PayStatus } from "./packs";
+import { POSES, setsOf, type PhotoClient, type PhotoSet } from "./photos";
 import { DEMO_CLIENT, DEMO_COACH, DEMO_LIBRARY, defaultSettings, demoProgram } from "./seed";
 import { uid } from "./util";
 import { withOffline } from "./offline";
@@ -92,6 +93,19 @@ export interface Store {
   relayAthlete(id: string, today: string): Promise<RelayWorkout[]>;
   relayDisconnect(): Promise<void>;
 
+  /* progress photos: coach only, never kept on the device */
+  listPhotos(): Promise<{ clients: PhotoClient[]; sets: PhotoSet[] }>;
+  savePhotoClient(c: PhotoClient): Promise<void>;
+  savePhotoSet(s: PhotoSet): Promise<void>;
+  /** The row only: delete its photos first */
+  deletePhotoSet(id: string): Promise<void>;
+  /** The folder and its sets: delete the photos first */
+  deletePhotoClient(id: string): Promise<void>;
+  /** Returns the photo's key */
+  uploadPhoto(jpeg: Blob): Promise<string>;
+  loadPhoto(key: string): Promise<Blob>;
+  deletePhoto(key: string): Promise<void>;
+
   /** Coach: delete a client and everything they logged. Returns their name. */
   deleteClient(clientId: string): Promise<string>;
 
@@ -170,6 +184,8 @@ function friendlyAuthError(m: string): string {
 /** Library lookup by exercise name (case/space-insensitive) */
 export const exKey = (name: string) => name.trim().toLowerCase().replace(/\s+/g, " ");
 
+const SAME_DAY = "There's already a set on that date.";
+
 /* ---------- demo store ---------- */
 
 interface DemoDB {
@@ -190,6 +206,7 @@ interface DemoDB {
   errors?: AppError[];
   bookings?: Booking[];
   calendly?: CalendlyConfig;
+  photos?: { clients: PhotoClient[]; sets: PhotoSet[]; files: Record<string, string> };
   relay?: RelayStatus & { workouts?: Record<string, RelayWorkout[]> };
 }
 
@@ -216,6 +233,7 @@ export function demoStore(): Store {
     if (i >= 0) arr[i] = x; else arr.push(x);
   };
   const ok = async () => { save(); };
+  const ph = () => (db.photos ||= { clients: [], sets: [], files: {} });
   const c = <T,>(x: T): T => JSON.parse(JSON.stringify(x));
 
   return {
@@ -316,6 +334,22 @@ export function demoStore(): Store {
     relayRefresh: async () => { if (!db.relay?.snapshot) throw new Error("Relay works on the live app, not in demo mode."); return c(db.relay.snapshot); },
     relayAthlete: async id => c(db.relay?.workouts?.[id] || []),
     relayDisconnect: async () => { delete db.relay; return ok(); },
+
+    listPhotos: async () => c({ clients: ph().clients, sets: ph().sets }),
+    savePhotoClient: async x => { upsert(ph().clients, c(x)); return ok(); },
+    savePhotoSet: async x => {
+      if (setsOf(ph().sets, x.clientId).some(s => s.date === x.date && s.id !== x.id)) throw new Error(SAME_DAY);
+      upsert(ph().sets, c(x)); return ok();
+    },
+    deletePhotoSet: async id => { ph().sets = ph().sets.filter(s => s.id !== id); return ok(); },
+    deletePhotoClient: async id => { const p = ph(); p.clients = p.clients.filter(x => x.id !== id); p.sets = p.sets.filter(s => s.clientId !== id); return ok(); },
+    uploadPhoto: async jpeg => {
+      const key = uid();
+      ph().files[key] = await new Promise<string>((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result)); r.onerror = () => rej(r.error); r.readAsDataURL(jpeg); });
+      save(); return key;
+    },
+    loadPhoto: async key => { const f = ph().files[key]; if (!f) throw new Error("That photo is gone."); return (await fetch(f)).blob(); },
+    deletePhoto: async key => { delete ph().files[key]; return ok(); },
 
     deleteClient: async cid => {
       const p = db.profiles.find(x => x.id === cid && x.role === "client");
@@ -434,6 +468,17 @@ export function cloudStore(url: string, key: string): Store {
     const j = await r.json().catch(() => null);
     if (!r.ok || !j) throw new Error(j?.error || `Couldn't reach Relay (${r.status}).`);
     return j;
+  };
+
+  const photoFile = async (path: string, init: RequestInit = {}) => {
+    const r = await fetch(`/api/photos${path}`, { ...init, cache: "no-store", headers: { ...(await authHeaders()), ...(init.body ? { "content-type": "image/jpeg" } : {}) } });
+    if (!r.ok) throw new Error((await r.json().catch(() => null))?.error || `Couldn't reach the photos (${r.status}).`);
+    return r;
+  };
+  const photoRow = <T,>(r: { data: T | null; error: { message: string; code?: string } | null }): T => {
+    if (r.error?.code === "23505") throw new Error(SAME_DAY);
+    if (r.error && /photo_(clients|sets)/.test(r.error.message) && /exist|schema/.test(r.error.message)) throw new Error("Progress photos aren't switched on yet: run supabase/migrations/011_photos.sql in Supabase.");
+    return must(r);
   };
 
   const clientOf = async (workoutProgramId: string) => {
@@ -635,6 +680,21 @@ export function cloudStore(url: string, key: string): Store {
     relayRefresh: async today => (await relayApi("refresh", "POST", { today })).snapshot,
     relayAthlete: async (id, today) => (await relayApi("athlete", "POST", { id, today })).workouts,
     relayDisconnect: async () => { await relayApi("disconnect"); },
+
+    listPhotos: async () => {
+      const [cs, ss] = await Promise.all([sb.from("photo_clients").select("*").order("name"), sb.from("photo_sets").select("*").order("date", { ascending: false })]);
+      return {
+        clients: photoRow(cs).map((x: any): PhotoClient => ({ id: x.id, name: x.name, due: x.due || undefined, post: x.post, archived: x.archived })),
+        sets: photoRow(ss).map((x: any): PhotoSet => ({ id: x.id, clientId: x.client_id, date: x.date, note: x.note, front: x.front || undefined, side: x.side || undefined, back: x.back || undefined })),
+      };
+    },
+    savePhotoClient: async x => { photoRow(await sb.from("photo_clients").upsert({ id: x.id, name: x.name, due: x.due ?? null, post: x.post, archived: x.archived })); },
+    savePhotoSet: async x => { photoRow(await sb.from("photo_sets").upsert({ id: x.id, client_id: x.clientId, date: x.date, note: x.note, ...Object.fromEntries(POSES.map(p => [p, x[p] ?? null])) })); },
+    deletePhotoSet: async id => { photoRow(await sb.from("photo_sets").delete().eq("id", id)); },
+    deletePhotoClient: async id => { photoRow(await sb.from("photo_clients").delete().eq("id", id)); },
+    uploadPhoto: async jpeg => (await (await photoFile("", { method: "POST", body: jpeg })).json()).key,
+    loadPhoto: async key => (await photoFile("/" + key)).blob(),
+    deletePhoto: async key => { await photoFile("/" + key, { method: "DELETE" }); },
 
     deleteClient: async cid => {
       const r = await sb.rpc("delete_client", { p_client: cid });
