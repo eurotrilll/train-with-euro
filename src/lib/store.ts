@@ -82,7 +82,7 @@ export interface Store {
 
   /* session packs (Stripe) */
   payStatus(): Promise<PayStatus>;
-  payAction(action: "connect" | "check" | "disconnect", key?: string): Promise<PayStatus>;
+  payAction(action: "connect" | "disconnect", key?: string): Promise<PayStatus>;
 
   /* Relay (coach dashboard): read-only */
   relayStatus(): Promise<RelayStatus>;
@@ -308,7 +308,7 @@ export function demoStore(): Store {
     saveCalendly: async x => { db.calendly = { ...(db.calendly || {}), ...c(x) }; return ok(); },
     calendlyAction: async () => { throw new Error("Calendly works on the live app, not in demo mode."); },
 
-    payStatus: async () => ({ ready: false, live: false, klarna: false }),
+    payStatus: async () => ({ ready: false, live: false }),
     payAction: async () => { throw new Error("Payments work on the live app, not in demo mode."); },
 
     relayStatus: async () => c(db.relay || { connected: false }),

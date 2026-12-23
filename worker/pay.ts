@@ -1,9 +1,8 @@
 /* ---------- Session packs, paid through Stripe ----------
-   GET  /api/pay/status       anyone · is paying switched on, and is Klarna available
+   GET  /api/pay/status       anyone · is paying switched on, and with a live key
    POST /api/pay/checkout     anyone · { pack, plan } → { url } of Stripe's own payment page
    POST /api/pay/webhook      Stripe calls this when money moves. Signed; anything unsigned is refused.
    POST /api/pay/connect      coach only · { key }: checks the Stripe key and points Stripe's webhook here
-   POST /api/pay/check        coach only · looks again (e.g. after turning Klarna on in Stripe)
    POST /api/pay/disconnect   coach only · forgets the key. Second payments already scheduled stay in Stripe.
 
    Card numbers never touch this app: people type them on Stripe's page.
@@ -29,7 +28,7 @@ export interface PayDeps {
   fetch?: typeof fetch;
   now?: () => number;
 }
-interface Saved { key: string; webhook_id: string; webhook_secret: string; live: boolean; klarna: boolean }
+interface Saved { key: string; webhook_id: string; webhook_secret: string; live: boolean }
 
 const json = (data: unknown, status = 200) => new Response(JSON.stringify(data), { status, headers: { "content-type": "application/json", "cache-control": "no-store" } });
 const day = (d: Date) => d.toLocaleDateString("en-US", { timeZone: "America/New_York", month: "long", day: "numeric", year: "numeric" });
@@ -58,7 +57,7 @@ async function stripe<T>(d: PayDeps, key: string, method: string, path: string, 
 
 const load = async (d: PayDeps) => (await d.svc<{ value: Saved }[]>("private_config?select=value&key=eq.stripe"))[0]?.value ?? null;
 const save = (d: PayDeps, value: Saved) => d.svc("private_config?on_conflict=key", { method: "POST", headers: { prefer: "resolution=merge-duplicates" }, body: JSON.stringify({ key: "stripe", value, updated_at: new Date().toISOString() }) });
-const status = (s: Saved | null): PayStatus => ({ ready: !!s, live: !!s?.live, klarna: !!s?.klarna });
+const status = (s: Saved | null): PayStatus => ({ ready: !!s, live: !!s?.live });
 
 /* ---------- paying ---------- */
 
@@ -67,7 +66,7 @@ export function checkoutBody(p: Pack, plan: Plan, origin: string, now: Date) {
   const meta = { twe: "1", pack: p.id, plan, ...(two ? { second_at: String(Math.floor(second.getTime() / 1000)) } : {}) };
   return {
     mode: "payment",
-    payment_method_types: [plan === "klarna" ? "klarna" : "card"], // "card" includes Apple Pay and Google Pay
+    payment_method_types: ["card"], // debit and credit, Apple Pay and Google Pay
     line_items: [{ quantity: 1, price_data: { currency: "usd", unit_amount: amount, product_data: { name: packName(p) + (two ? " (payment 1 of 2)" : ""), description: `Good for ${p.weeks} weeks from your first session` } } }],
     customer_creation: "always",
     payment_intent_data: { description: packName(p), metadata: meta, ...(two ? { setup_future_usage: "off_session" } : {}) },
@@ -81,7 +80,7 @@ export function checkoutBody(p: Pack, plan: Plan, origin: string, now: Date) {
 async function checkout(req: Request, d: PayDeps): Promise<Response> {
   const b = (await req.json().catch(() => null)) as { pack?: unknown; plan?: unknown } | null;
   const p = PACKS.find(x => x.id === b?.pack), plan = (b?.plan ?? "full") as Plan;
-  if (!p || !["full", "two", "klarna"].includes(plan) || (plan !== "full" && !p.split)) return json({ error: "Pick a pack first." }, 400);
+  if (!p || !["full", "two"].includes(plan) || (plan === "two" && !p.split)) return json({ error: "Pick a pack first." }, 400);
   const s = await load(d);
   if (!s) return json({ error: "Card payments aren't switched on yet. Message Euro to pay." }, 503);
   try {
@@ -89,7 +88,7 @@ async function checkout(req: Request, d: PayDeps): Promise<Response> {
     return json({ url: c.url });
   } catch (e) {
     console.warn("checkout", e); // Stripe's own wording is for Euro, not for a client
-    return json({ error: plan === "klarna" ? "Klarna isn't available right now. Pick another way to pay." : "The payment page didn't open. Try again, or message Euro." }, 502);
+    return json({ error: "The payment page didn't open. Try again, or message Euro." }, 502);
   }
 }
 
@@ -99,7 +98,7 @@ interface Session { id: string; payment_status: string; payment_intent: string |
 interface Intent { customer: string | null; payment_method: string | null; metadata?: Record<string, string> }
 interface Invoice { amount_due: number; amount_paid: number; customer_name?: string | null; customer_email?: string | null; parent?: { subscription_details?: { metadata?: Record<string, string> | null } | null } | null }
 
-/** Ask Stripe to charge the saved card once more on the agreed day. Safe to repeat: Stripe may send an event twice. */
+/** Ask Stripe to charge the saved card once more, the same amount, on the agreed day. Safe to repeat: Stripe may send an event twice. */
 async function scheduleSecond(d: PayDeps, s: Saved, c: Session, p: Pack) {
   if (!c.payment_intent) throw new Error("No payment on this checkout.");
   const pi = await stripe<Intent>(d, s.key, "GET", `payment_intents/${c.payment_intent}`);
@@ -115,7 +114,7 @@ async function scheduleSecond(d: PayDeps, s: Saved, c: Session, p: Pack) {
     phases: [{
       duration: { interval: "month", interval_count: 1 }, // one month at a monthly price = one charge
       proration_behavior: "none",
-      items: [{ quantity: 1, price_data: { currency: "usd", product: PRODUCT, unit_amount: p.cents / 2, recurring: { interval: "month" } } }],
+      items: [{ quantity: 1, price_data: { currency: "usd", product: PRODUCT, unit_amount: c.amount_total, recurring: { interval: "month" } } }],
       metadata: { twe: "1", pack: p.id },
     }],
   }, `twe-second-${c.id}`);
@@ -137,7 +136,7 @@ async function webhook(req: Request, d: PayDeps): Promise<Response> {
     const two = c.metadata.plan === "two";
     if (two) await scheduleSecond(d, s, c, p); // an error here answers 500, and Stripe tries again for up to 3 days
     await tell(`${c.customer_details?.name || c.customer_details?.email || "Someone"} paid ${money(c.amount_total)}`,
-      packName(p) + (two ? ` · 1 of 2, next ${money(p.cents / 2)} on ${day(new Date(Number(c.metadata.second_at) * 1000))}` : c.metadata.plan === "klarna" ? " · Klarna" : ""));
+      packName(p) + (two ? ` · 1 of 2, next ${money(c.amount_total)} on ${day(new Date(Number(c.metadata.second_at) * 1000))}` : ""));
   } else if (ev.type.startsWith("invoice.")) {
     const i = ev.data.object as Invoice, meta = i.parent?.subscription_details?.metadata, p = PACKS.find(x => x.id === meta?.pack);
     if (meta?.twe !== "1" || !p) return json({ ok: true, ignored: true }); // something else in Euro's Stripe
@@ -150,8 +149,7 @@ async function webhook(req: Request, d: PayDeps): Promise<Response> {
 
 /* ---------- coach setup ---------- */
 
-type Account = { charges_enabled?: boolean; capabilities?: Record<string, string> };
-const klarnaOn = (a: Account) => a.capabilities?.klarna_payments === "active";
+type Account = { charges_enabled?: boolean };
 
 async function connect(req: Request, d: PayDeps): Promise<Response> {
   const key = String(((await req.json().catch(() => null)) as { key?: unknown } | null)?.key ?? "").trim();
@@ -164,7 +162,7 @@ async function connect(req: Request, d: PayDeps): Promise<Response> {
   const old = await stripe<{ data: { id: string; url: string }[] }>(d, key, "GET", "webhook_endpoints?limit=100");
   // the new one first, so no payment falls in between
   const w = await stripe<{ id: string; secret: string }>(d, key, "POST", "webhook_endpoints", { url, enabled_events: EVENTS, api_version: VERSION, description: "Train With Euro app" });
-  const s: Saved = { key, webhook_id: w.id, webhook_secret: w.secret, live, klarna: klarnaOn(a) };
+  const s: Saved = { key, webhook_id: w.id, webhook_secret: w.secret, live };
   await save(d, s);
   for (const o of old.data) if (o.url === url) await stripe(d, key, "DELETE", `webhook_endpoints/${o.id}`).catch(e => console.warn("old webhook", e));
   return json(status(s));
@@ -183,13 +181,6 @@ export async function pay(req: Request, d: PayDeps): Promise<Response | null> {
     if (!me) return json({ error: "Please sign in again." }, 401);
     if (me.role !== "coach") return json({ error: "Only the coach can do that." }, 403);
     if (at === "POST connect") return await connect(req, d);
-    if (at === "POST check") {
-      const s = await load(d);
-      if (!s) return json({ error: "Connect Stripe first." }, 400);
-      const next = { ...s, klarna: klarnaOn(await stripe<Account>(d, s.key, "GET", "account")) };
-      await save(d, next);
-      return json(status(next));
-    }
     if (at === "POST disconnect") {
       const s = await load(d);
       if (s) await stripe(d, s.key, "DELETE", `webhook_endpoints/${s.webhook_id}`).catch(e => console.warn("webhook", e));
