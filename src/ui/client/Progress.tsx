@@ -56,8 +56,7 @@ export default function Progress({ me }: { me: Profile }) {
   return (
     <div>
       <div className="hero">
-        <Link to="/" className="link">← Back</Link>
-        <h1 style={{ marginTop: 12 }}>Progress</h1>
+        <h1>Progress</h1>
         <p className="mute" style={{ margin: "4px 0 0" }}>{done.length} workout{done.length === 1 ? "" : "s"} done</p>
       </div>
 

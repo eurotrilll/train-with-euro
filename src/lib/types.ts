@@ -194,6 +194,9 @@ export interface Session {
   comeback?: number;
   /** Mobility moves: how it felt. Easy twice in a row = ready for the next level. */
   feel?: Record<string, Feel>;
+  /** When they tapped Start and Finish, for the time on the "Workout done" screen */
+  startedAt?: string;
+  finishedAt?: string;
   done: boolean;
 }
 

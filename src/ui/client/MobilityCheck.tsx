@@ -19,16 +19,9 @@ export function MobilityCard({ me, settings }: { me: Profile; settings: ClientSe
   const st = checkState(data, settings);
   if (st.state !== "baseline" && st.state !== "due") return null;
   return (
-    <div className="card flat" style={{ marginTop: 12 }}>
-      <Link to="/mobility" className="tap row" style={{ textDecoration: "none" }}>
-        <div className="grow">
-          <div className="eyebrow">{st.state === "baseline" ? "Your starting point" : "Every 8 weeks"} · 5 min</div>
-          <h3 style={{ marginTop: 4 }}>Mobility check</h3>
-          <div className="small mute">{st.state === "baseline" ? "5 quick tests, so you can see your range change." : "See how your range has changed."}</div>
-        </div>
-        <span className="btn small">Start</span>
-      </Link>
-      <button className="link small" style={{ marginTop: 6 }} onClick={() => { ls.set(laterKey, String(Date.now() + 3 * 864e5)); setHidden(true); }}>Later</button>
+    <div className="slim">
+      <Link to="/mobility">{st.state === "baseline" ? "Test your starting mobility, 5 min" : "Time to retest your mobility, 5 min"}<span>Start</span></Link>
+      <button aria-label="Remind me about the mobility check later" onClick={() => { ls.set(laterKey, String(Date.now() + 3 * 864e5)); setHidden(true); }}>×</button>
     </div>
   );
 }

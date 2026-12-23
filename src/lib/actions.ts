@@ -28,6 +28,7 @@ export async function startSession(clientId: string, w: Workout, r: Readiness | 
   const session: Session = {
     id: existing?.id || uid(), clientId, workoutId: w.id, date: ymd(new Date()),
     readiness: r, mode: plan.mode, blocks: w.blocks, todayChanges: [], logs: existing?.logs || {}, pain: [], done: false,
+    startedAt: new Date().toISOString(),
     ...(daysOff != null && daysOff >= COMEBACK_DAYS ? { comeback: daysOff } : {}),
   };
   if (plan.changes.length) {

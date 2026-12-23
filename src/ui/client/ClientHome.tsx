@@ -45,22 +45,22 @@ export default function ClientHome({ me }: { me: Profile }) {
     .sort((a, b) => a.week - b.week || a.day - b.day)[0];
   const todays = ws.find(w => pos && w.week === pos.week && w.day === pos.day);
 
+  const dueNow = pos ? ws.filter(w => w.week === pos.week) : [];
+  const doneNow = dueNow.filter(w => sessOf(w)?.done).length;
+
   return (
     <div>
       <div className="hero">
         <div className="eyebrow">{program.title}</div>
         <h1>Hi {me.name.split(" ")[0]}</h1>
         <p className="mute" style={{ margin: "6px 0 0" }}>{pos ? `Week ${pos.week} of ${program.weeks}` : today < workoutDate(program.startDate, 1, 1) ? `Starts ${fmtDate(workoutDate(program.startDate, 1, 1))}` : "Program finished"}</p>
+        {pos && dueNow.length > 0 && (
+          <div className="wkdone">
+            <b>{doneNow === dueNow.length ? `All ${doneNow} workout${doneNow === 1 ? "" : "s"} done this week` : `${doneNow} of ${dueNow.length} workout${dueNow.length === 1 ? "" : "s"} done this week`}</b>
+            <div className="segs" aria-hidden="true">{dueNow.map((w, i) => <i key={w.id} className={i < doneNow ? "on" : ""} />)}</div>
+          </div>
+        )}
       </div>
-
-      {(() => {
-        // workouts in the 7 days ending today, for the check-in summary
-        const wkFrom = new Date(today); wkFrom.setDate(wkFrom.getDate() - 6);
-        const inWk = ws.filter(w => { const d = workoutDate(program.startDate, w.week, w.day); return d >= wkFrom && d <= today; });
-        return <WeeklyCheckin me={me} settings={data.settings} workoutsDone={inWk.filter(w => sessOf(w)?.done).length} workoutsDue={inWk.length} />;
-      })()}
-      <ClientSessionsCard me={me} settings={data.settings} />
-      <MobilityCard me={me} settings={data.settings} />
 
       {(todays || next) && (() => {
         const w = todays && !sessOf(todays)?.done ? todays : next;
@@ -79,6 +79,15 @@ export default function ClientHome({ me }: { me: Profile }) {
           </Link>
         );
       })()}
+
+      {(() => {
+        // workouts in the 7 days ending today, for the check-in summary
+        const wkFrom = new Date(today); wkFrom.setDate(wkFrom.getDate() - 6);
+        const inWk = ws.filter(w => { const d = workoutDate(program.startDate, w.week, w.day); return d >= wkFrom && d <= today; });
+        return <WeeklyCheckin me={me} settings={data.settings} workoutsDone={inWk.filter(w => sessOf(w)?.done).length} workoutsDue={inWk.length} />;
+      })()}
+      <ClientSessionsCard me={me} settings={data.settings} />
+      <MobilityCard me={me} settings={data.settings} />
 
       <div className="row" style={{ marginTop: 24 }}>
         <h3 className="grow">Week {week}</h3>
@@ -117,8 +126,6 @@ export default function ClientHome({ me }: { me: Profile }) {
       <WarmupCard />
       <ActivityCard me={me} settings={data.settings} />
       <NotifyPrompt me={me} />
-
-      <Link to="/progress" className="btn ghost block" style={{ marginTop: 24 }}>My progress</Link>
     </div>
   );
 }

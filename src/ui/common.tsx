@@ -1,7 +1,5 @@
 import { useCallback, useEffect, useState, type InputHTMLAttributes, type ReactNode } from "react";
-import type { Profile } from "../lib/types";
 import { store } from "../lib/store";
-import { Link } from "react-router-dom";
 
 /** Load async data; `reload` re-runs it. */
 export function useLoad<T>(fn: () => Promise<T>, deps: unknown[] = []) {
@@ -39,7 +37,7 @@ export function SyncBadge({ dark = true }: { dark?: boolean }) {
   );
 }
 
-export function Top({ me }: { me: Profile }) {
+export function Top() {
   return (
     <header className="top">
       <div className="wrap">
@@ -48,7 +46,6 @@ export function Top({ me }: { me: Profile }) {
         <span className="sp" />
         <SyncBadge />
         {store.mode === "demo" && <span className="tag" style={{ borderColor: "#fff8", color: "#fff" }}>Demo</span>}
-        <Link to="/settings" className="topbtn" aria-label={`Settings for ${me.name}`}>Settings</Link>
       </div>
     </header>
   );

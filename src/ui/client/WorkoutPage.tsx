@@ -11,10 +11,12 @@ import WorkoutOverview from "../WorkoutOverview";
 import { warmupDoneToday } from "../../lib/warmup";
 import CardioLog from "./Cardio";
 import { finishSession, startSession } from "../../lib/actions";
-import { fmtClock, painSwap, parseReps, trainedMuscles, type PR } from "../../lib/engine";
+import { fmtClock, painSwap, parseReps, sessionPRs, trainedMuscles, type PR } from "../../lib/engine";
 import { extractFrames } from "../../lib/frames";
+import { checkinDefaults, recap } from "../../lib/recap";
+import { shareCard, sharePicture } from "../../lib/shareCard";
 import { notify } from "../../lib/push";
-import { fmtDate, uid, workoutDate } from "../../lib/util";
+import { fmtDate, fromYmd, uid, workoutDate, ymd } from "../../lib/util";
 import { Chips, Err, Loading, NumInput, useLoad, useSync } from "../common";
 
 const AREAS = ["knee", "shoulder", "low back", "hip", "elbow", "wrist", "ankle", "neck"];
@@ -35,12 +37,12 @@ export default function WorkoutPage({ me }: { me: Profile }) {
     const prevW = workouts.filter(x => x.week < w.week && (x.day === w.day || x.title === w.title)).sort((a, b) => b.week - a.week)[0];
     const prev = prevW ? sessions.find(s => s.workoutId === prevW.id) : undefined;
     const session = sessions.find(s => s.workoutId === w.id) || null;
-    return { w, settings, program, prev, session, prevW, lib };
+    return { w, settings, program, prev, session, prevW, lib, workouts, sessions };
   }, [id, me.id]);
   const [session, setSession] = useState<Session | null>(null);
   const [stage, setStage] = useState<"overview" | "check" | "train" | "feedback" | "done">("overview");
   const [filed, setFiled] = useState<Suggestion[]>([]);
-  const [prs, setPrs] = useState<PR[]>([]);
+  const [prs, setPrs] = useState<PR[] | null>(null);
 
   useEffect(() => {
     if (!data) return;
@@ -48,9 +50,11 @@ export default function WorkoutPage({ me }: { me: Profile }) {
     setStage(data.session?.done ? "done" : data.session ? "train" : "overview"); // a session only exists once they've started
   }, [data]);
 
+  useEffect(() => { window.scrollTo(0, 0); }, [stage]); // each step starts at the top
+
   if (error) return <Err msg={error} />;
   if (!data) return <Loading />;
-  const { w, settings, program, prev, prevW, lib } = data;
+  const { w, settings, program, prev, prevW, lib, workouts, sessions } = data;
   const date = workoutDate(program.startDate, w.week, w.day);
 
   if (stage === "overview") {
@@ -71,7 +75,7 @@ export default function WorkoutPage({ me }: { me: Profile }) {
       </div>
 
       {stage === "check" && (
-        <ReadinessForm w={w} settings={settings} onDone={async r => {
+        <ReadinessForm w={w} settings={settings} sessions={sessions} onDone={async r => {
           const s = await startSession(me.id, w, r);
           setSession(s); setStage("train");
         }} />
@@ -93,7 +97,10 @@ export default function WorkoutPage({ me }: { me: Profile }) {
           setSession(s); setFiled(out.suggestions); setPrs(out.prs); setStage("done");
         }} />
       )}
-      {stage === "done" && session && <Done session={session} filed={filed} prs={prs} units={settings.units} onReopen={() => setStage("train")} />}
+      {stage === "done" && session && (
+        <Done session={session} title={w.title} filed={filed} units={settings.units} onReopen={() => setStage("train")}
+          prs={prs ?? sessionPRs(session, sessions.filter(h => h.done && h.date <= session.date), workouts)} />
+      )}
     </div>
   );
 }
@@ -102,25 +109,53 @@ const modeName = { normal: "Normal", light: "Lighter today", short: "Short versi
 
 /* ---------- readiness check ---------- */
 
-function ReadinessForm({ w, settings, onDone }: { w: Workout; settings: ClientSettings; onDone: (r: Readiness | undefined) => void }) {
-  const [r, setR] = useState<Readiness>({ sleep: 3, energy: 3, soreness: 2, minutes: w.minutes, location: "gym", pain: [] });
+const PLACES = [{ v: "gym", t: "Gym" }, { v: "hotel", t: "Hotel gym" }, { v: "home", t: "Home" }] as const;
+
+/** 1 to 5 in one tap */
+function Scale({ label, lo, hi, value, onChange }: { label: string; lo: string; hi: string; value: number; onChange: (v: number) => void }) {
+  return (
+    <div>
+      <b>{label}</b>
+      <div className="seg5" role="group" aria-label={label}>
+        {[1, 2, 3, 4, 5].map(v => (
+          <button key={v} type="button" aria-pressed={value === v} aria-label={v === 1 ? `1, ${lo}` : v === 5 ? `5, ${hi}` : String(v)} onClick={() => onChange(v)}>{v}</button>
+        ))}
+      </div>
+      <div className="segends" aria-hidden="true"><span>{lo}</span><span>{hi}</span></div>
+    </div>
+  );
+}
+
+function ReadinessForm({ w, settings, sessions, onDone }: { w: Workout; settings: ClientSettings; sessions: Session[]; onDone: (r: Readiness | undefined) => void }) {
+  const [start] = useState(() => checkinDefaults(sessions, w.id, w.minutes, ymd(new Date())));
+  const [r, setR] = useState<Readiness>(start.readiness);
+  const [more, setMore] = useState(false);
   const [busy, setBusy] = useState(false);
   const set = (p: Partial<Readiness>) => setR(x => ({ ...x, ...p }));
-  const scale = (lo: string, hi: string) => [1, 2, 3, 4, 5].map(v => ({ v, t: v === 1 ? `1 ${lo}` : v === 5 ? `5 ${hi}` : String(v) }));
   const areas = Array.from(new Set([...(settings.painLimits || []).map(p => p.area), ...w.blocks.flatMap(b => b.items.flatMap(i => i.painAreas || []))]));
   const go = async (x: Readiness | undefined) => { setBusy(true); try { await onDone(x); } finally { setBusy(false); } };
 
   return (
     <div className="card stack">
       <h2>Quick check-in</h2>
-      <p className="small mute" style={{ margin: 0 }}>30 seconds. Your session adjusts to today.</p>
-      <div><b>Sleep last night</b><Chips label="Sleep" value={r.sleep} onChange={v => set({ sleep: v })} options={scale("awful", "great")} /></div>
-      <div><b>Energy</b><Chips label="Energy" value={r.energy} onChange={v => set({ energy: v })} options={scale("drained", "great")} /></div>
-      <div><b>Soreness</b><Chips label="Soreness" value={r.soreness} onChange={v => set({ soreness: v })} options={scale("none", "very")} /></div>
-      <div><b>Time you have</b><Chips label="Time" value={r.minutes} onChange={v => set({ minutes: v })}
-        options={[20, 30, 45, 60, 75, 90].filter(m => m <= Math.max(w.minutes, 30) + 15).map(m => ({ v: m, t: m + " min" }))} /></div>
-      <div><b>Where are you training?</b><Chips label="Location" value={r.location} onChange={v => set({ location: v })}
-        options={[{ v: "gym", t: "Gym" }, { v: "hotel", t: "Hotel gym" }, { v: "home", t: "Home" }]} /></div>
+      <p className="small mute" style={{ margin: "6px 0 0" }}>{start.from
+        ? `Filled in from ${fmtDate(fromYmd(start.from), { weekday: "long" })}. Change what's different today.`
+        : "Your session adjusts to how you feel today."}</p>
+      <Scale label="Sleep last night" lo="Awful" hi="Great" value={r.sleep} onChange={v => set({ sleep: v })} />
+      <Scale label="Energy" lo="Drained" hi="Great" value={r.energy} onChange={v => set({ energy: v })} />
+      <Scale label="Soreness" lo="None" hi="Very sore" value={r.soreness} onChange={v => set({ soreness: v })} />
+      {more ? (
+        <>
+          <div><b>Time you have</b><Chips label="Time" value={r.minutes} onChange={v => set({ minutes: v })}
+            options={[...[20, 30, 45, 60, 75].filter(m => m < w.minutes - 5).map(m => ({ v: m, t: `${m} min` })), { v: w.minutes, t: `All of it, ${w.minutes} min` }]} /></div>
+          <div><b>Where are you training?</b><Chips label="Location" value={r.location} onChange={v => set({ location: v })} options={[...PLACES]} /></div>
+        </>
+      ) : (
+        <div className="row">
+          <span className="grow"><b>{r.minutes} min</b> at <b>{r.location === "home" ? "home" : r.location === "hotel" ? "a hotel gym" : "the gym"}</b></span>
+          <button className="btn ghost small" style={{ minHeight: 44 }} onClick={() => setMore(true)}>Change</button>
+        </div>
+      )}
       {settings.painEnabled && (
         <div className="card flat stack">
           <b>Pain check</b>
@@ -210,7 +245,12 @@ function Train({ session, setSession, settings, prev, prevW, lib, onFinish }: {
       <p className={`small center${saveErr ? "" : " mute"}`} role="status" style={saveErr ? { color: "var(--warn)" } : undefined}>
         {saveErr ? `Couldn't save: ${saveErr}` : !saved ? "Saving…" : sync.pending ? "Saved on this phone · sends when you have signal" : "Saved"}
       </p>
-      <button className="btn block" onClick={() => store.saveSession(session).then(onFinish)}>Finish workout</button>
+      <button className="btn block" onClick={() => {
+        window.clearTimeout(timer.current); // this save includes everything typed so far
+        const s = session.finishedAt ? session : { ...session, finishedAt: new Date().toISOString() };
+        setSession(s);
+        store.saveSession(s).then(onFinish).catch(e => setSaveErr(String(e?.message || e)));
+      }}>Finish workout</button>
       {rest && <RestTimer rest={rest} onChange={setRest} />}
     </div>
   );
@@ -735,14 +775,27 @@ function Feedback({ session, onDone }: { session: Session; onDone: (fb: MuscleFe
   );
 }
 
-function Done({ session, filed, prs, units, onReopen }: { session: Session; filed: Suggestion[]; prs: PR[]; units: string; onReopen: () => void }) {
-  const sets = Object.values(session.logs).flat().filter(l => l && l.reps != null).length;
+function Done({ session, title, filed, prs, units, onReopen }: { session: Session; title: string; filed: Suggestion[]; prs: PR[]; units: string; onReopen: () => void }) {
+  const r = recap(session);
+  const [pic, setPic] = useState<{ blob: Blob; url: string } | null>(null);
+  const [msg, setMsg] = useState<string | null>(null);
+  // drawn ahead of time: iPhones only open the share sheet straight from a tap
+  useEffect(() => {
+    let live = true, url = "";
+    shareCard({ title, date: fmtDate(fromYmd(session.date), { weekday: "long", month: "long", day: "numeric" }), recap: recap(session), prs, units })
+      .then(blob => { if (live) { url = URL.createObjectURL(blob); setPic({ blob, url }); } })
+      .catch(() => { /* no picture: the rest of the screen still works */ });
+    return () => { live = false; if (url) URL.revokeObjectURL(url); };
+  }, [session.id]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <div className="stack">
-      <div className="card dark center">
-        <div style={{ fontSize: 44 }}>✓</div>
+      <div className="donecard">
         <h2>Workout done</h2>
-        <p className="mute">{sets} sets logged</p>
+        <div className="nums">
+          {r.minutes != null && <div><b>{r.minutes}</b><span>minutes</span></div>}
+          {r.lifted > 0 && <div><b>{r.lifted.toLocaleString("en-US")}</b><span>{units} lifted</span></div>}
+          <div><b>{r.sets}</b><span>{r.sets === 1 ? "set" : "sets"}</span></div>
+        </div>
       </div>
       {prs.length > 0 && (
         <div className="card pr">
@@ -752,6 +805,17 @@ function Done({ session, filed, prs, units, onReopen }: { session: Session; file
               <li key={p.name}><b>{p.name}</b>: {p.kind === "weight" ? `heaviest yet, ${p.value} ${units} (was ${p.prev})` : `best estimated max, ${p.value} ${units} (was ${p.prev})`}</li>
             ))}
           </ul>
+        </div>
+      )}
+      {pic && r.sets > 0 && (
+        <div className="card flat sharebox">
+          <img src={pic.url} alt="Your workout card" />
+          <div className="grow">
+            <h3>Share your workout</h3>
+            <p className="small mute" style={{ margin: "4px 0 0" }}>Sized for your story.</p>
+            <button className="btn small" style={{ minHeight: 44 }} onClick={async () => { if (await sharePicture(pic.blob, "train-with-euro.png") === "saved") setMsg("Picture saved to your downloads."); }}>Share</button>
+            {msg && <p className="small" role="status" style={{ margin: "8px 0 0" }}>{msg}</p>}
+          </div>
         </div>
       )}
       {filed.length > 0 && (
