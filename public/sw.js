@@ -1,6 +1,6 @@
 // Train With Euro service worker: makes the app installable, opens fast, and shows notifications.
 // Pages are always fetched fresh when online; the shell is cached for offline starts.
-const CACHE = "twe-shell-v9";
+const CACHE = "twe-shell-v10";
 self.addEventListener("install", e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(["/", "/manifest.webmanifest", "/icons/logo.png"])).then(() => self.skipWaiting()));
 });

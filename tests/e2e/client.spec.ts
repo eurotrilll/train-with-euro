@@ -182,6 +182,8 @@ test("check-in remembers last time; finishing shows time, weight, records and a 
   await page.clock.setFixedTime(new Date("2026-11-30T10:52:00"));
   await page.getByRole("button", { name: "Finish workout" }).click();
   await page.getByRole("button", { name: "Skip feedback" }).click();
+  await expect(page.locator(".cut")).toBeVisible(); // the sword cut plays, then gets out of the way
+  await expect(page.locator(".cut")).toHaveCount(0);
   await expect(page.locator(".donecard")).toContainText("52minutes");
   await expect(page.locator(".donecard")).toContainText("kg lifted");
   await expect(page.locator(".card.pr")).toBeVisible();
@@ -193,5 +195,18 @@ test("check-in remembers last time; finishing shows time, weight, records and a 
   // still there when they come back to it
   await page.reload();
   await expect(page.locator(".donecard")).toContainText("52minutes");
+  await expect(page.locator(".cut")).toHaveCount(0); // only right after finishing
   await expect(page.locator(".card.pr")).toBeVisible();
+});
+
+test("less motion: no sword cut", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await open(page, "client");
+  await page.goto("/w/" + (await workoutIds(page))[0].id);
+  await page.getByRole("button", { name: /Start/ }).first().click();
+  await page.getByRole("button", { name: "Skip the check-in" }).click();
+  await page.getByRole("button", { name: "Finish workout" }).click();
+  await page.getByRole("button", { name: "Skip feedback" }).click();
+  await expect(page.getByText("Workout done")).toBeVisible();
+  await expect(page.locator(".cut")).toHaveCount(0);
 });

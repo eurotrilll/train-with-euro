@@ -542,3 +542,35 @@ input[type="search"] { width: 100%; }
 /* tappable rows: text on the left, its button or tag stays on the right */
 .tap.row { display: flex; flex-wrap: nowrap; }
 .tap.row > .btn, .tap.row > .tag { flex: none; }
+
+/* ---------- workout finished: the sword cut (SwordCut.tsx) ----------
+   0-0.45s black screen · 0.45-0.65s blade crosses · a held beat · 1.05-1.9s the halves slip, then part */
+.cut { position: fixed; inset: 0; z-index: 60; overflow: hidden; cursor: pointer; animation: cut-all 1.9s linear forwards; }
+/* twice the screen in both directions, so no side edge shows when a half moves; the cut line is the same */
+.cut-half { position: absolute; inset: -50%; background: #000; color: #fff; display: flex; align-items: center; justify-content: center; will-change: transform; }
+.cut-half span { font: 900 min(31vw, 210px)/1 var(--head); letter-spacing: -.03em; text-transform: uppercase; animation: cut-word .3s ease-out both; }
+.cut-half.top { clip-path: polygon(0 0, 100% 0, 100% 38%, 0 62%); animation: cut-top 1.9s both; }
+.cut-half.bottom { clip-path: polygon(0 62%, 100% 38%, 100% 100%, 0 100%); animation: cut-bottom 1.9s both; }
+.cut-half.whole { will-change: auto; animation: cut-whole 1.9s both; } /* uncut until the blade is across */
+.cut-blade { position: absolute; inset: 0; width: 100%; height: 100%; animation: cut-blade 1.9s both; }
+.cut-blade polygon { fill: #fff; }
+@keyframes cut-word { from { opacity: 0; transform: scale(1.08); } to { opacity: 1; transform: none; } }
+@keyframes cut-blade {
+  0%, 23% { clip-path: inset(0 100% 0 0); animation-timing-function: cubic-bezier(.7, 0, .9, .6); }
+  31% { clip-path: inset(0 0 0 0); animation-timing-function: cubic-bezier(.1, .6, .3, 1); }
+  44%, 100% { clip-path: inset(0 0 0 100%); }
+}
+/* the slip follows the cut line, then each half clears the screen */
+@keyframes cut-top {
+  0%, 52% { transform: none; animation-timing-function: cubic-bezier(.2, .8, .3, 1); }
+  66% { transform: translate(-2.5%, .6%); animation-timing-function: cubic-bezier(.7, 0, .9, .5); }
+  100% { transform: translate(-11%, -40%); }
+}
+@keyframes cut-bottom {
+  0%, 52% { transform: none; animation-timing-function: cubic-bezier(.2, .8, .3, 1); }
+  66% { transform: translate(2.5%, -.3%); animation-timing-function: cubic-bezier(.7, 0, .9, .5); }
+  100% { transform: translate(11%, 40%); }
+}
+@keyframes cut-whole { 0%, 30% { visibility: visible; } 31%, 100% { visibility: hidden; } }
+@keyframes cut-all { 0%, 52% { background: #000; } 53%, 100% { background: transparent; } }
+@media (prefers-reduced-motion: reduce) { .cut { display: none; } }
