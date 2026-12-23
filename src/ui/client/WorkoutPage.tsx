@@ -10,7 +10,6 @@ import ExerciseDemo from "../ExerciseDemo";
 import WorkoutOverview from "../WorkoutOverview";
 import { warmupDoneToday } from "../../lib/warmup";
 import CardioLog from "./Cardio";
-import SwordCut, { CUT_MS, reducedMotion } from "./SwordCut";
 import { finishSession, startSession } from "../../lib/actions";
 import { fmtClock, painSwap, parseReps, sessionPRs, trainedMuscles, type PR } from "../../lib/engine";
 import { extractFrames } from "../../lib/frames";
@@ -44,7 +43,6 @@ export default function WorkoutPage({ me }: { me: Profile }) {
   const [stage, setStage] = useState<"overview" | "check" | "train" | "feedback" | "done">("overview");
   const [filed, setFiled] = useState<Suggestion[]>([]);
   const [prs, setPrs] = useState<PR[] | null>(null);
-  const [cut, setCut] = useState(false); // the sword cut plays once, right after finishing
 
   useEffect(() => {
     if (!data) return;
@@ -96,14 +94,13 @@ export default function WorkoutPage({ me }: { me: Profile }) {
             out.suggestions.length ? `${out.suggestions.length} change${out.suggestions.length > 1 ? "s" : ""} to review` : null,
             s.note || null,
           ].filter(Boolean).join(" · ") || "Workout done.", "/coach/review");
-          setSession(s); setFiled(out.suggestions); setPrs(out.prs); setCut(!reducedMotion()); setStage("done");
+          setSession(s); setFiled(out.suggestions); setPrs(out.prs); setStage("done");
         }} />
       )}
       {stage === "done" && session && (
-        <Done session={session} drawAfter={cut ? CUT_MS : 0} title={w.title} filed={filed} units={settings.units} onReopen={() => setStage("train")}
+        <Done session={session} title={w.title} filed={filed} units={settings.units} onReopen={() => setStage("train")}
           prs={prs ?? sessionPRs(session, sessions.filter(h => h.done && h.date <= session.date), workouts)} />
       )}
-      {cut && <SwordCut onEnd={() => setCut(false)} />}
     </div>
   );
 }
@@ -778,18 +775,17 @@ function Feedback({ session, onDone }: { session: Session; onDone: (fb: MuscleFe
   );
 }
 
-function Done({ session, title, filed, prs, units, drawAfter, onReopen }: { session: Session; drawAfter: number; title: string; filed: Suggestion[]; prs: PR[]; units: string; onReopen: () => void }) {
+function Done({ session, title, filed, prs, units, onReopen }: { session: Session; title: string; filed: Suggestion[]; prs: PR[]; units: string; onReopen: () => void }) {
   const r = recap(session);
   const [pic, setPic] = useState<{ blob: Blob; url: string } | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
   // drawn ahead of time: iPhones only open the share sheet straight from a tap
   useEffect(() => {
     let live = true, url = "";
-    // wait for the sword cut to finish, so drawing the picture doesn't make it stutter
-    const t = window.setTimeout(() => shareCard({ title, date: fmtDate(fromYmd(session.date), { weekday: "long", month: "long", day: "numeric" }), recap: recap(session), prs, units })
+    shareCard({ title, date: fmtDate(fromYmd(session.date), { weekday: "long", month: "long", day: "numeric" }), recap: recap(session), prs, units })
       .then(blob => { if (live) { url = URL.createObjectURL(blob); setPic({ blob, url }); } })
-      .catch(() => { /* no picture: the rest of the screen still works */ }), drawAfter);
-    return () => { live = false; window.clearTimeout(t); if (url) URL.revokeObjectURL(url); };
+      .catch(() => { /* no picture: the rest of the screen still works */ });
+    return () => { live = false; if (url) URL.revokeObjectURL(url); };
   }, [session.id]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <div className="stack">
