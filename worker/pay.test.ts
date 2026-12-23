@@ -62,6 +62,11 @@ describe("paying for a pack", () => {
     expect(b).toMatchObject({ "line_items[0][price_data][unit_amount]": "30900", "payment_intent_data[setup_future_usage]": "off_session", "metadata[second_at]": String(SECOND) });
     expect(b["custom_text[submit][message]"]).toBe("You pay $309 today. The same card is charged $309 once more on January 22, 2027, then it stops. Total $618.");
   });
+  it("takes promo codes when paying in full, not with 2 payments", async () => {
+    const { w, call } = world();
+    await call("checkout", { pack: "in10", plan: "full" }); await call("checkout", { pack: "in10", plan: "two" });
+    expect(w.calls.map(c => c.body.allow_promotion_codes)).toEqual(["true", undefined]);
+  });
   it("splitting is only for the 10-pack, and nothing opens before Stripe is connected", async () => {
     const { w, call } = world();
     for (const bad of [{ pack: "in20", plan: "two" }, { pack: "in10", plan: "klarna" }, { pack: "nope" }, { pack: "in10", plan: "free" }]) expect((await call("checkout", bad)).status).toBe(400);
