@@ -56,5 +56,5 @@ test("landing page: finishes by itself, and a link to a section skips it", async
   await expect(page.locator(".opening")).toHaveCount(0);
   await page.goto("/start.html?intro");
   await expect(page.locator(".opening")).toBeVisible();
-  await expect(page.locator(".opening")).toHaveCount(0, { timeout: 3000 }); // the short version: about 2 seconds
+  await expect(page.locator(".opening")).toHaveCount(0, { timeout: 4000 }); // the short version: about 3 seconds
 });
