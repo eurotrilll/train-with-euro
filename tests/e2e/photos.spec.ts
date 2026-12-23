@@ -61,3 +61,41 @@ test("a folder: two sets, who's due, compare, delete", async ({ page }) => {
   await expect(page.getByText("No clients yet")).toBeVisible();
   expect(await files(page)).toBe(0);
 });
+
+test("import from the photo page: match folders, rename, extras, never twice", async ({ page }) => {
+  await open(page, "coach");
+  await page.goto("/coach/photos");
+  await page.getByLabel("New client name").fill("samuel.fit");
+  await page.getByRole("button", { name: "Add client" }).click();
+  const img = `data:image/jpeg;base64,${(await jpeg(page, "#a33")).buffer.toString("base64")}`;
+  const file = { name: "photos.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify({ type: "twe-progress-photos", clients: [
+    { name: "Samuel Lee", sets: [{ date: "2026-11-23", photos: { front: img, back: img }, extra: [{ data: img, label: "Flexed" }] }] },
+    { name: "Kim", sets: [{ date: "2026-11-20", photos: { side: img } }] },
+  ] })) };
+  const pickFile = page.getByLabel("Import from the photo page");
+  await pickFile.setInputFiles(file);
+  const box = page.getByRole("region", { name: "Import photos" });
+  await expect(box.getByLabel(/Samuel Lee/).locator("option:checked")).toHaveText("samuel.fit");
+  await expect(box.getByRole("button", { name: "Import photos" })).toBeDisabled(); // Kim isn't guessed
+  await box.getByLabel(/Kim/).selectOption("new");
+  if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT + "/import.png", fullPage: true });
+  await box.getByRole("button", { name: "Import photos" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "2 sets imported" })).toBeVisible();
+  await expect(page.locator(".photo-folder")).toHaveCount(2);
+  expect(await files(page)).toBe(4);
+
+  await pickFile.setInputFiles(file);
+  await box.getByRole("button", { name: "Import photos" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "0 sets imported. 2 skipped" })).toBeVisible();
+  expect(await files(page)).toBe(4);
+
+  await page.locator(".photo-folder", { hasText: "Samuel Lee" }).click();
+  await expect(page.getByLabel("Label for extra photo 1")).toHaveValue("Flexed");
+  page.on("dialog", d => d.accept(d.type() === "prompt" ? "Sam L" : undefined));
+  await page.getByRole("button", { name: "Rename" }).click();
+  await expect(page.getByRole("heading", { name: "Sam L" })).toBeVisible();
+  await page.getByRole("button", { name: /Delete extra photo 1/ }).click();
+  await expect(page.getByLabel("Label for extra photo 1")).toHaveCount(0);
+  expect(await files(page)).toBe(3);
+  if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT + "/folder.png" });
+});

@@ -478,3 +478,8 @@ input[type="search"] { width: 100%; }
 .photo-add { flex-basis: 300px; flex-wrap: nowrap; }
 .photo-add .btn { flex: none; }
 @media (max-width: 899px) { .photo-msg { top: 68px; } }
+.photo-import { position: relative; overflow: hidden; }
+.photo-import input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.photo-import:focus-within { outline: 3px solid var(--ink); outline-offset: 2px; }
+.photo-extras { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; max-width: 620px; align-items: start; }
+.photo-extras input[type="text"] { width: 100%; margin-top: 6px; }
