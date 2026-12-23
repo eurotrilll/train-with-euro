@@ -477,6 +477,7 @@ export function cloudStore(url: string, key: string): Store {
   };
   const photoRow = <T,>(r: { data: T | null; error: { message: string; code?: string } | null }): T => {
     if (r.error?.code === "23505") throw new Error(SAME_DAY);
+    if (r.error && /'(extra|relay_id)'|column.*(extra|relay_id)/.test(r.error.message)) throw new Error("One more step to switch this on: run supabase/migrations/012_photo_extras.sql in Supabase.");
     if (r.error && /photo_(clients|sets)/.test(r.error.message) && /exist|schema/.test(r.error.message)) throw new Error("Progress photos aren't switched on yet: run supabase/migrations/011_photos.sql in Supabase.");
     return must(r);
   };
@@ -684,12 +685,12 @@ export function cloudStore(url: string, key: string): Store {
     listPhotos: async () => {
       const [cs, ss] = await Promise.all([sb.from("photo_clients").select("*").order("name"), sb.from("photo_sets").select("*").order("date", { ascending: false })]);
       return {
-        clients: photoRow(cs).map((x: any): PhotoClient => ({ id: x.id, name: x.name, due: x.due || undefined, post: x.post, archived: x.archived })),
-        sets: photoRow(ss).map((x: any): PhotoSet => ({ id: x.id, clientId: x.client_id, date: x.date, note: x.note, front: x.front || undefined, side: x.side || undefined, back: x.back || undefined })),
+        clients: photoRow(cs).map((x: any): PhotoClient => ({ id: x.id, name: x.name, due: x.due || undefined, post: x.post, archived: x.archived, relayId: x.relay_id || undefined })),
+        sets: photoRow(ss).map((x: any): PhotoSet => ({ id: x.id, clientId: x.client_id, date: x.date, note: x.note, front: x.front || undefined, side: x.side || undefined, back: x.back || undefined, extra: x.extra })),
       };
     },
-    savePhotoClient: async x => { photoRow(await sb.from("photo_clients").upsert({ id: x.id, name: x.name, due: x.due ?? null, post: x.post, archived: x.archived })); },
-    savePhotoSet: async x => { photoRow(await sb.from("photo_sets").upsert({ id: x.id, client_id: x.clientId, date: x.date, note: x.note, ...Object.fromEntries(POSES.map(p => [p, x[p] ?? null])) })); },
+    savePhotoClient: async x => { photoRow(await sb.from("photo_clients").upsert({ id: x.id, name: x.name, due: x.due ?? null, post: x.post, archived: x.archived, ...(x.relayId ? { relay_id: x.relayId } : {}) })); },
+    savePhotoSet: async x => { photoRow(await sb.from("photo_sets").upsert({ id: x.id, client_id: x.clientId, date: x.date, note: x.note, ...Object.fromEntries(POSES.map(p => [p, x[p] ?? null])), ...(x.extra ? { extra: x.extra } : {}) })); },
     deletePhotoSet: async id => { photoRow(await sb.from("photo_sets").delete().eq("id", id)); },
     deletePhotoClient: async id => { photoRow(await sb.from("photo_clients").delete().eq("id", id)); },
     uploadPhoto: async jpeg => (await (await photoFile("", { method: "POST", body: jpeg })).json()).key,

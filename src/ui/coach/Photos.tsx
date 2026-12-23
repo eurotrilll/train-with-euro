@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ChangeEvent } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { store } from "../../lib/store";
-import { daysBetween, dueFor, EVERY_DAYS, POSES, setsOf, shiftDay, shrinkPhoto, type PhotoClient, type PhotoSet, type Pose } from "../../lib/photos";
+import { dataToBlob, daysBetween, dueFor, EVERY_DAYS, guessFolder, keysOf, parseImport, POSES, setsOf, shiftDay, shrinkPhoto, type PhotoClient, type ImportClient, type PhotoSet, type Pose } from "../../lib/photos";
 import { fmtDate, fromYmd, uid, ymd } from "../../lib/util";
 import { Chips, Empty, Err, Loading, useLoad } from "../common";
 
@@ -80,6 +80,58 @@ export default function Photos() {
   );
 }
 
+const NEW = "new";
+/** Which folder does each person's photos go in? Then bring them in, one set at a time. */
+function Import({ list, clients, busy, run, relayId, done }: { list: ImportClient[]; clients: PhotoClient[]; busy: boolean; run: Run; relayId: (name: string) => string | undefined; done: () => void }) {
+  const [to, setTo] = useState<string[]>(() => list.map(c => guessFolder(c.name, clients)?.id || ""));
+  const [rename, setRename] = useState(true);
+  const picked = to.filter(t => t && t !== NEW), twice = new Set(picked).size < picked.length;
+  const go = () => run("Importing… keep this page open.", async () => {
+    let added = 0, already = 0;
+    for (const [i, c] of list.entries()) {
+      // the same id on a second try, so a dropped connection never makes two folders
+      const old = clients.find(x => x.id === to[i]);
+      const folder: PhotoClient = old || { id: uid(), name: c.name, post: c.post, archived: false };
+      if (!old) { await store.savePhotoClient(folder); setTo(t => t.map((v, k) => (k === i ? folder.id : v))); }
+      else if ((rename && old.name !== c.name) || (c.post && !old.post)) await store.savePhotoClient({ ...old, name: rename ? c.name : old.name, post: old.post || c.post, relayId: old.relayId || relayId(old.name) });
+      const { sets: now } = await store.listPhotos();
+      for (const s of c.sets) {
+        if (now.some(x => x.clientId === folder.id && x.date === s.date)) { already++; continue; }
+        const up: string[] = [];
+        const put = async (data: string) => { const k = await store.uploadPhoto(await shrinkPhoto(dataToBlob(data))); up.push(k); return k; };
+        try {
+          const next: PhotoSet = { id: uid(), clientId: folder.id, date: s.date, note: s.note };
+          for (const p of POSES) if (s.photos[p]) next[p] = await put(s.photos[p]!);
+          if (s.extra.length) { next.extra = []; for (const e of s.extra) next.extra.push({ key: await put(e.data), label: e.label }); }
+          await store.savePhotoSet(next);
+          added++;
+        } catch (e: any) {
+          await Promise.all(up.map(k => store.deletePhoto(k).catch(() => undefined)));
+          throw new Error(`Stopped at ${c.name}, ${nice(s.date)}: ${e?.message || e} ${added ? `${added} set${added === 1 ? "" : "s"} came in. ` : ""}Tap Import again to carry on; nothing comes in twice.`);
+        }
+      }
+    }
+    done();
+    return `${added} set${added === 1 ? "" : "s"} imported.${already ? ` ${already} skipped: there's already a set on that date.` : ""}`;
+  });
+  return (
+    <section className="card stack" aria-label="Import photos">
+      <h3>Whose folder is whose?</h3>
+      {list.map((c, i) => (
+        <label key={i} className="f">{c.name} <span className="mute small">· {c.sets.map(s => nice(s.date)).join(", ")}</span>
+          <select value={to[i]} disabled={busy} onChange={e => setTo(to.map((v, k) => (k === i ? e.target.value : v)))}>
+            <option value="">Choose a folder</option><option value={NEW}>Make a new folder</option>
+            {clients.map(x => <option key={x.id} value={x.id}>{x.name}</option>)}
+          </select>
+        </label>
+      ))}
+      <label className="row small"><input type="checkbox" checked={rename} disabled={busy} onChange={e => setRename(e.target.checked)} /> Rename folders to the names above</label>
+      {twice && <p className="small" role="alert" style={{ color: "var(--warn)" }}>Two people are going into the same folder.</p>}
+      <div className="row"><button className="btn" disabled={busy || twice || to.some(t => !t)} onClick={go}>Import photos</button><button className="btn ghost" disabled={busy} onClick={done}>Cancel</button></div>
+    </section>
+  );
+}
+
 type Run = (doing: string, f: () => Promise<string>) => Promise<boolean>;
 
 function Board({ clients, sets, busy, run, open }: { clients: PhotoClient[]; sets: PhotoSet[]; busy: boolean; run: Run; open: (id: string) => void }) {
@@ -87,8 +139,9 @@ function Board({ clients, sets, busy, run, open }: { clients: PhotoClient[]; set
   // hidden until asked, so nobody's photos are on screen when the page opens on a gym floor
   const [show, setShow] = useState(() => { try { return sessionStorage.getItem(SHOW) === "1"; } catch { return false; } });
   const { data: relay } = useLoad(() => store.relayStatus().catch(() => null), []);
+  const [incoming, setIncoming] = useState<ImportClient[] | null>(null);
   const have = new Set(clients.map(c => c.name.trim().toLowerCase()));
-  const fromRelay = (relay?.snapshot?.athletes || []).filter(a => !a.isCoach && !have.has(a.name.trim().toLowerCase()));
+  const fromRelay = (relay?.snapshot?.athletes || []).filter(a => !a.isCoach && !have.has(a.name.trim().toLowerCase()) && !clients.some(c => c.relayId === a.id));
   const add = (n: string) => store.savePhotoClient({ id: uid(), name: n, due: today(), post: "", archived: false });
   const rows = clients.filter(c => !c.archived).map(c => ({ c, s: setsOf(sets, c.id) })).map(r => ({ ...r, d: dueFor(r.c, r.s, today()) }))
     .sort((a, b) => (a.d.days === b.d.days ? a.c.name.localeCompare(b.c.name) : a.d.days - b.d.days));
@@ -105,8 +158,15 @@ function Board({ clients, sets, busy, run, open }: { clients: PhotoClient[]; set
           <input type="text" className="grow" value={name} onChange={e => setName(e.target.value)} placeholder="New client name" aria-label="New client name" maxLength={120} autoComplete="off" />
           <button className="btn" disabled={busy || !name.trim()}>Add client</button>
         </form>
+        <label className="btn ghost photo-import">Import<input type="file" accept="application/json,.json" aria-label="Import from the photo page" disabled={busy} onChange={pick(f => run("Reading the file…", async () => {
+          const list = parseImport(await f.text());
+          if (!list.length) throw new Error("There are no photos in that file.");
+          setIncoming(list);
+          return `Found ${list.reduce((n, c) => n + c.sets.length, 0)} sets. Check the folders below, then import.`;
+        }))} /></label>
         {sets.length > 0 && <button className="btn ghost" aria-pressed={show} onClick={() => { setShow(!show); try { sessionStorage.setItem(SHOW, show ? "0" : "1"); } catch { /* ignore */ } }}>{show ? "Hide photos" : "Show photos"}</button>}
       </div>
+      {incoming && <Import list={incoming} clients={clients} busy={busy} run={run} relayId={n => relay?.snapshot?.athletes.find(a => a.name === n)?.id} done={() => setIncoming(null)} />}
       {fromRelay.length > 0 && (
         <div className="card flat row"><span className="grow small">{fromRelay.length} Relay client{fromRelay.length === 1 ? " has" : "s have"} no folder: {fromRelay.map(a => a.name).join(", ")}</span>
           <button className="btn ghost small" disabled={busy} onClick={() => run("Adding…", async () => { for (const a of fromRelay) await add(a.name); return `${fromRelay.length} added.`; })}>Add {fromRelay.length === 1 ? "them" : "all"}</button></div>
@@ -155,11 +215,19 @@ function Folder({ c, sets, busy, run, back }: { c: PhotoClient; sets: PhotoSet[]
         {sets.map(s => <SetCard key={s.id} s={s} first={sets[sets.length - 1]} busy={busy} run={run} />)}
       </section>
       <div className="row">
+        <button className="btn ghost small" disabled={busy} onClick={() => {
+          const name = prompt("Folder name", c.name)?.trim().slice(0, 120);
+          if (name && name !== c.name) run("Saving…", async () => {
+            const relay = c.relayId ? null : await store.relayStatus().catch(() => null); // so Relay doesn't offer them again under the old name
+            await store.savePhotoClient({ ...c, name, relayId: c.relayId || relay?.snapshot?.athletes.find(a => a.name === c.name)?.id });
+            return "Renamed.";
+          });
+        }}>Rename</button>
         <button className="btn ghost small" disabled={busy} onClick={() => save({ archived: !c.archived })}>{c.archived ? "Move back to current clients" : "Move to past clients"}</button>
         <button className="btn ghost small" disabled={busy} onClick={async () => {
           if (!confirm(`Delete ${c.name}'s folder and every photo in it? This can't be undone.`)) return;
           // files first: if one can't be deleted, the folder stays so you can try again
-          if (await run("Deleting…", async () => { for (const s of sets) for (const p of POSES) if (s[p]) await removePhoto(s[p]!); await store.deletePhotoClient(c.id); return "Folder deleted."; })) back();
+          if (await run("Deleting…", async () => { for (const s of sets) for (const k of keysOf(s)) await removePhoto(k); await store.deletePhotoClient(c.id); return "Folder deleted."; })) back();
         }}>Delete folder</button>
       </div>
     </>
@@ -253,7 +321,7 @@ function SetCard({ s, first, busy, run }: { s: PhotoSet; first: PhotoSet; busy: 
     if (!confirm(`Delete the ${p} photo from ${nice(s.date)}? This can't be undone.`)) return;
     run("Deleting…", async () => {
       await removePhoto(s[p]!);
-      if (POSES.some(q => q !== p && s[q])) await store.savePhotoSet({ ...s, [p]: undefined }); else await store.deletePhotoSet(s.id);
+      if (keysOf(s).length > 1) await store.savePhotoSet({ ...s, [p]: undefined }); else await store.deletePhotoSet(s.id);
       return "Photo deleted.";
     });
   };
@@ -276,6 +344,30 @@ function SetCard({ s, first, busy, run }: { s: PhotoSet; first: PhotoSet; busy: 
             {s[p] && <button className="link small" disabled={busy} aria-label={`Delete ${p} photo, ${nice(s.date)}`} onClick={() => del(p)}>Delete</button>}
           </div>
         ))}
+      </div>
+      <div className="photo-extras" role="group" aria-label={`Extra photos, ${nice(s.date)}`}>
+        {(s.extra || []).map((e, i) => (
+          <div key={e.key}>
+            <div className="photo-slot"><Photo k={e.key} alt={e.label || `Extra photo ${i + 1}, ${nice(s.date)}`} /></div>
+            <input type="text" defaultValue={e.label} placeholder="Label" aria-label={`Label for extra photo ${i + 1}`} disabled={busy} onBlur={ev => {
+              const label = ev.target.value.trim();
+              if (label !== e.label) run("Saving…", async () => { await store.savePhotoSet({ ...s, extra: s.extra!.map(x => (x.key === e.key ? { ...x, label } : x)) }); return "Saved."; });
+            }} />
+            <button className="link small" disabled={busy} aria-label={`Delete extra photo ${i + 1}, ${nice(s.date)}`} onClick={() => {
+              if (!confirm("Delete this extra photo? This can't be undone.")) return;
+              run("Deleting…", async () => {
+                await removePhoto(e.key);
+                if (keysOf(s).length > 1) await store.savePhotoSet({ ...s, extra: s.extra!.filter(x => x.key !== e.key) }); else await store.deletePhotoSet(s.id);
+                return "Photo deleted.";
+              });
+            }}>Delete</button>
+          </div>
+        ))}
+        <label className="photo-slot"><span>Add extra</span><input type="file" accept="image/*" aria-label={`Add extra photo, ${nice(s.date)}`} disabled={busy} onChange={pick(f => run("Saving photo…", async () => {
+          const key = await store.uploadPhoto(await shrinkPhoto(f));
+          try { await store.savePhotoSet({ ...s, extra: [...(s.extra || []), { key, label: "" }] }); } catch (x) { await store.deletePhoto(key).catch(() => undefined); throw x; }
+          return "Saved.";
+        }))} /></label>
       </div>
       <label className="f">Note<textarea value={note} onChange={e => setNote(e.target.value)} onBlur={() => { if (note !== s.note) run("Saving…", async () => { await store.savePhotoSet({ ...s, note }); return "Saved."; }); }} /></label>
     </article>
