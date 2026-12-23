@@ -76,6 +76,7 @@
   <li><b>The services the app runs on</b>, only to run it:
     <ul>
       <li>Supabase: stores the app's data and handles sign-in.</li>
+      <li>Stripe: takes payments for session packs. You give Stripe your name, email and card (or Klarna) details on its own page; the app never sees your card number.</li>
       <li>Cloudflare: hosts the app and the exercise videos, and sends notifications.</li>
       <li>Google or Apple: if you sign in with them.</li>
       <li>Apple, Google or Mozilla's notification services: deliver notifications to your phone. The content is encrypted on the way.</li>
