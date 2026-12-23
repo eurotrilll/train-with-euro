@@ -142,10 +142,13 @@
     .packs li { display: flex; align-items: baseline; gap: 10px; padding: 12px 0; border-top: 1px solid #ffffff1f; }
     .packs .n { font: var(--w-strong) 17px/1.2 var(--head); flex: 1; white-space: nowrap; }
     .packs .each { font-size: 14px; color: var(--dim); white-space: nowrap; }
-    .packs .cost { font: var(--w-display) 24px/1 var(--head); min-width: 72px; text-align: right; }
+    .packs .cost { font: var(--w-display) 24px/1 var(--head); display: block; }
+    .packs .pay { min-width: 84px; text-align: right; }
+    .packs .bycard { display: block; font-size: 14px; line-height: 1.4; color: var(--dim); white-space: nowrap; }
     .packs .best { display: inline-block; white-space: nowrap; font: var(--w-strong) 10px/1 var(--head); letter-spacing: .1em; text-transform: uppercase; background: #fff; color: var(--ink); padding: 5px 8px; border-radius: 999px; margin-left: 8px; vertical-align: 2px; }
     .option .incl.after { margin-top: 18px; }
     .option:not(.dark) .packs li { border-top-color: #0b0b0b1f; }
+    .option:not(.dark) .packs .bycard,
     .option:not(.dark) .packs .each { color: var(--mute); }
     .option:not(.dark) .packs .best { background: var(--ink); color: #fff; }
 
@@ -312,6 +315,7 @@
       <div class="wrap">
         <div class="eyebrow">Ways to train</div>
         <h2>Pick your setup</h2>
+        <p class="small-print">The large price is for cash or Zelle. The card price under it includes the card fee.</p>
         <div class="options">
           <div class="option dark">
             <div class="eyebrow">In person</div>
@@ -319,10 +323,10 @@
             <p>Train side by side with Euro. Hands-on coaching on every lift and every position, plus your program for the days in between.</p>
             <div class="price">$75<small>/ session</small></div>
             <ul class="packs" aria-label="Session packs">
-              <li><span class="n">Single session</span><span class="each"></span><span class="cost">$75</span></li>
-              <li><span class="n">3 sessions</span><span class="each">$67 each</span><span class="cost">$200</span></li>
-              <li><span class="n">10 sessions</span><span class="each">$60 each</span><span class="cost">$600</span></li>
-              <li><span class="n">20 sessions<span class="best">Best value</span></span><span class="each">$45 each</span><span class="cost">$900</span></li>
+              <li><span class="n">Single session</span><span class="each"></span><span class="pay"><span class="cost">$75</span><span class="bycard">$77 card</span></span></li>
+              <li><span class="n">3 sessions</span><span class="each">$67 each</span><span class="pay"><span class="cost">$200</span><span class="bycard">$206 card</span></span></li>
+              <li><span class="n">10 sessions</span><span class="each">$60 each</span><span class="pay"><span class="cost">$600</span><span class="bycard">$618 card</span></span></li>
+              <li><span class="n">20 sessions<span class="best">Best value</span></span><span class="each">$45 each</span><span class="pay"><span class="cost">$900</span><span class="bycard">$927 card</span></span></li>
             </ul>
             <ul class="incl after">
               <li>1:1 with Euro at Metamorphoses Fitness, Brooklyn</li>
@@ -338,10 +342,10 @@
             <p>Live sessions with Euro over video, plus your program, form checks and weekly check-ins, wherever you train: gym, hotel or home.</p>
             <div class="price">$37.50<small>/ session</small></div>
             <ul class="packs" aria-label="Virtual session packs">
-              <li><span class="n">Single session</span><span class="each"></span><span class="cost">$37.50</span></li>
-              <li><span class="n">3 sessions</span><span class="each">$33 each</span><span class="cost">$100</span></li>
-              <li><span class="n">10 sessions</span><span class="each">$30 each</span><span class="cost">$300</span></li>
-              <li><span class="n">20 sessions<span class="best">Best value</span></span><span class="each">$22.50 each</span><span class="cost">$450</span></li>
+              <li><span class="n">Single session</span><span class="each"></span><span class="pay"><span class="cost">$37.50</span><span class="bycard">$38.50 card</span></span></li>
+              <li><span class="n">3 sessions</span><span class="each">$33 each</span><span class="pay"><span class="cost">$100</span><span class="bycard">$103 card</span></span></li>
+              <li><span class="n">10 sessions</span><span class="each">$30 each</span><span class="pay"><span class="cost">$300</span><span class="bycard">$309 card</span></span></li>
+              <li><span class="n">20 sessions<span class="best">Best value</span></span><span class="each">$22.50 each</span><span class="pay"><span class="cost">$450</span><span class="bycard">$463 card</span></span></li>
             </ul>
             <ul class="incl after">
               <li>1:1 with Euro on a video call</li>
@@ -354,7 +358,7 @@
         </div>
         <div class="spots">5 spots open for January</div>
         <p class="small-print">Packs of 1, 3 and 10 sessions are good for 12 weeks from your first session; the 20-pack for 16 weeks. Something come up? Talk to Euro.</p>
-        <p class="small-print" id="pay-link" hidden>Already set with Euro? <a href="/pay">Pay for your sessions</a>. The $600 10-pack can be split into 2 payments of $300<span id="pay-klarna" hidden> or with Klarna</span>.</p>
+        <p class="small-print" id="pay-link" hidden>Already set with Euro? <a href="/pay">Pay for your sessions</a>. By card, the in-person 10-pack can be 2 payments of $309.</p>
       </div>
     </section>
 
@@ -393,7 +397,7 @@
           </details>
           <details>
             <summary>How much does it cost?</summary>
-            <p>In-person sessions are $75 each, or less in a pack: 3 for $200, 10 for $600, 20 for $900 ($45 a session). Virtual sessions are half that: $37.50 each, 3 for $100, 10 for $300, 20 for $450 ($22.50 a session). Applying is free.</p>
+            <p>In-person sessions are $75 each, or less in a pack: 3 for $200, 10 for $600, 20 for $900 ($45 a session). Virtual sessions are half that: $37.50 each, 3 for $100, 10 for $300, 20 for $450 ($22.50 a session). Those are the cash or Zelle prices. Cards cost a little more because the card fee is included: in person $77, $206, $618 and $927; virtual $38.50, $103, $309 and $463. Applying is free.</p>
           </details>
           <details>
             <summary>Is there a minimum commitment?</summary>
@@ -433,7 +437,6 @@
     // The payment link shows once Stripe is connected in the app
     fetch("/api/pay/status").then(function (r) { return r.json(); }).then(function (s) {
       document.getElementById("pay-link").hidden = !s.live;
-      document.getElementById("pay-klarna").hidden = !s.klarna;
     }).catch(function () {});
     // People who ask their phone for less motion get the still frame instead of the loop
     if (window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches) {
