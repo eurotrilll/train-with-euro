@@ -13,6 +13,7 @@ import CheckIns from "./CheckIns";
 import WeeklyReview from "./WeeklyReview";
 import Problems from "./Problems";
 import RelayDashboard from "./RelayDashboard";
+import Photos, { PhotosCard } from "./Photos";
 import { CoachSessions } from "../Sessions";
 import { refreshCounts } from "./CoachShell";
 import { notify } from "../../lib/push";
@@ -32,6 +33,7 @@ const TABS = [
   { k: "log", t: "Change log" },
   { k: "problems", t: "Problems" },
   { k: "sessions", t: "Sessions" },
+  { k: "photos", t: "Progress photos" },
 ] as const;
 
 export default function CoachHome() {
@@ -56,7 +58,8 @@ export default function CoachHome() {
         {tab === "approvals" && <p className="mute" style={{ margin: "6px 0 0" }}>{data.pending.length} to approve · {newForms} form check{newForms === 1 ? "" : "s"} · {data.clients.length} client{data.clients.length === 1 ? "" : "s"}</p>}
       </div>
       {tab === "approvals" && <Approvals pending={data.pending} clients={data.clients} onChange={reload} />}
-      {tab === "dashboard" && <RelayDashboard />}
+      {tab === "dashboard" && <><PhotosCard /><RelayDashboard /></>}
+      {tab === "photos" && <Photos />}
       {tab === "clients" && <Clients clients={data.clients} />}
       {tab === "form" && <FormChecks forms={data.forms} clients={data.clients} onChange={reload} />}
       {tab === "log" && <Log clients={data.clients} />}

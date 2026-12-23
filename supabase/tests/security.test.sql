@@ -28,6 +28,8 @@ do $$ declare c uuid; p uuid; w uuid; begin
   insert into private_config(key, value) values ('calendly', '{"token":"secret-token"}');
   insert into app_config(key, value) values ('calendly', '{"inPersonUrl":"https://calendly.com/euro/in-person"}');
   insert into invites(code, name) values ('ABCD-EFGH', 'Carl');
+  insert into photo_clients(id, name) values ('dddddddd-0000-0000-0000-00000000000d', 'Dana');
+  insert into photo_sets(client_id, date, front) values ('dddddddd-0000-0000-0000-00000000000d', '2026-11-02', 'x.jpg');
   insert into exercises(name) values ('Squat');
 end $$;
 
@@ -78,6 +80,9 @@ select denied('A marks their own session attended', $q$update bookings set statu
 select denied('A fakes a booking', $q$insert into bookings(invitee_uri, client_id, email, start_at, end_at) values ('fake','aaaaaaaa-0000-0000-0000-00000000000a','a@x.com', now(), now())$q$);
 select t('A can read the booking links', (select count(*) from app_config) = 1);
 select denied('A changes the booking links', $q$update app_config set value='{"inPersonUrl":"https://evil.example"}'$q$);
+select t('A sees no progress photos', (select count(*) from photo_clients) + (select count(*) from photo_sets) = 0);
+select denied('A adds a progress photo folder', $q$insert into photo_clients(name) values ('x')$q$);
+select denied('A deletes progress photo sets', $q$delete from photo_sets$q$);
 select denied('A reads the Calendly token', $q$select * from private_config$q$);
 select denied('A hijacks B''s notification device', $q$update push_subscriptions set user_id='aaaaaaaa-0000-0000-0000-00000000000a' where user_id='bbbbbbbb-0000-0000-0000-00000000000b'$q$);
 reset role;
@@ -87,6 +92,7 @@ set role anon; set request.jwt.claim.sub = '';
 select t('anon sees no ' || tbl, (select count(*) from (select 1) x where seen(tbl, col, 'aaaaaaaa-0000-0000-0000-00000000000a') > 0) = 0) from (values
  ('profiles','id'),('sessions','client_id'),('checkins','client_id'),('app_errors','user_id')) v(tbl, col);
 select t('anon sees no exercise library', (select count(*) from exercises) = 0);
+select denied('anon reads progress photos', $q$select * from photo_sets$q$);
 select denied('anon claims an invite', $q$select claim_invite('ABCD-EFGH')$q$);
 select denied('anon deletes a client', $q$select delete_client('aaaaaaaa-0000-0000-0000-00000000000a')$q$);
 reset role;
@@ -94,6 +100,8 @@ reset role;
 -- ===== as the coach =====
 set role authenticated; set request.jwt.claim.sub = 'cccccccc-0000-0000-0000-00000000000c';
 select t('coach sees both clients'' sessions', (select count(*) from sessions) = 2);
+select t('coach sees progress photos', (select count(*) from photo_sets) = 1);
+select allowed('coach adds a progress photo set', $q$insert into photo_sets(client_id, date, side) values ('dddddddd-0000-0000-0000-00000000000d', '2026-11-30', 'y.jpg')$q$);
 select t('coach sees crash reports', (select count(*) from app_errors) >= 2);
 select allowed('coach marks a session attended', $q$update bookings set status='attended' where client_id='bbbbbbbb-0000-0000-0000-00000000000b'$q$);
 select allowed('coach saves the booking links', $q$update app_config set value='{"inPersonUrl":"https://calendly.com/euro/new"}' where key='calendly'$q$);

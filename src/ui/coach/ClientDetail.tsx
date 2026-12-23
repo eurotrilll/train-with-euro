@@ -152,7 +152,7 @@ function ClientData({ client }: { client: Profile }) {
       ) : (
         <div className="card flat stack" style={{ borderColor: "var(--warn)" }}>
           <b style={{ color: "var(--warn)" }}>Delete {client.name}?</b>
-          <p className="small" style={{ margin: 0 }}>This removes their account, programs, every logged workout, check-ins, activity, mobility checks, form checks and notes. It can't be undone. Download their data first if you might need it.</p>
+          <p className="small" style={{ margin: 0 }}>This removes their account, programs, every logged workout, check-ins, activity, mobility checks, form checks and notes. It can't be undone. Download their data first if you might need it. Progress photos are kept separately: delete those on the Progress photos page.</p>
           <label className="f small">Type <b>{first}</b> to confirm
             <input type="text" value={typed} onChange={e => setTyped(e.target.value)} autoComplete="off" aria-label={`Type ${first} to confirm`} />
           </label>

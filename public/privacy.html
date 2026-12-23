@@ -56,6 +56,7 @@
   <li><b>How you're doing:</b> the short check-in before a workout (sleep, energy, soreness, time available, and whether you're at the gym, a hotel or home), weekly check-ins (bodyweight, sleep, energy, stress, recovery, eating, and anything you write), and activity outside the gym you choose to log.</li>
   <li><b>Pain and mobility:</b> pain you report (where, and how bad from 0 to 10), whether you used full range on a lift, and your mobility check results. This is health-related information. It's used only to adjust your training and for Euro to coach you.</li>
   <li><b>Form checks:</b> when you send a form check, the app takes a few still frames from your video on your phone and sends only those frames, not the video.</li>
+  <li><b>Progress photos:</b> if you send Euro progress photos (front, side and back), Euro can keep them here with the date and a note, to compare over time. Only Euro can open them. Location data is removed before they're saved, and they're never posted without your OK.</li>
   <li><b>Notifications:</b> if you turn them on, a code for your device that lets the app send you notifications, and your time zone (so reminders arrive at a sensible hour).</li>
   <li><b>On your phone only:</b> the app keeps a copy of your program and anything waiting to sync, so it works without signal. Your warm-up streak is stored on your phone only.</li>
 </ul>
@@ -77,7 +78,7 @@
     <ul>
       <li>Supabase: stores the app's data and handles sign-in.</li>
       <li>Stripe: takes payments for session packs. You give Stripe your name, email and card details on its own page; the app never sees your card number.</li>
-      <li>Cloudflare: hosts the app and the exercise videos, and sends notifications.</li>
+      <li>Cloudflare: hosts the app, the exercise videos and progress photos, and sends notifications.</li>
       <li>Google or Apple: if you sign in with them.</li>
       <li>Apple, Google or Mozilla's notification services: deliver notifications to your phone. The content is encrypted on the way.</li>
       <li>Google Fonts: serves the app's fonts, so Google sees your device's IP address when the app loads.</li>
