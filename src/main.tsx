@@ -4,6 +4,7 @@ import { BrowserRouter } from "react-router-dom";
 import App from "./App";
 import "./styles.css";
 import ErrorBoundary from "./ui/ErrorBoundary";
+import Opening from "./ui/Opening";
 import { installErrorReporting } from "./lib/errors";
 import { bootTheme } from "./lib/theme";
 
@@ -17,6 +18,7 @@ createRoot(document.getElementById("root")!).render(
         <App />
       </BrowserRouter>
     </ErrorBoundary>
+    <Opening />
   </React.StrictMode>,
 );
 
