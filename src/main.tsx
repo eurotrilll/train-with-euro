@@ -5,8 +5,10 @@ import App from "./App";
 import "./styles.css";
 import ErrorBoundary from "./ui/ErrorBoundary";
 import { installErrorReporting } from "./lib/errors";
+import { bootTheme } from "./lib/theme";
 
 installErrorReporting();
+bootTheme();
 
 createRoot(document.getElementById("root")!).render(
   <React.StrictMode>

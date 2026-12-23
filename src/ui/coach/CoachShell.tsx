@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { NavLink, useLocation } from "react-router-dom";
 import type { Profile } from "../../lib/types";
 import { store } from "../../lib/store";
+import { coachTheme, setCoachTheme } from "../../lib/theme";
 import { SyncBadge, useLoad } from "../common";
 import { needsAttendance } from "../../lib/sessions";
 import { addDays, ymd } from "../../lib/util";
@@ -19,6 +20,8 @@ const I = {
   check: "M5 4h14v16H5zM9 9l2 2 4-4M9 15h6",
   gear: "M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z",
   photo: "M4 7h4l2-3h4l2 3h4v13H4zM12 17a4 4 0 1 0 0-8 4 4 0 0 0 0 8z",
+  moon: "M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z",
+  sun: "M12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.4 1.4M17.6 17.6 19 19M5 19l1.4-1.4M17.6 6.4 19 5",
   menu: "M4 7h16M4 12h16M4 17h16",
   close: "M6 6l12 12M18 6 6 18",
   out: "M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10",
@@ -35,6 +38,8 @@ export const Icon = ({ d, size = 20 }: { d: string; size?: number }) => (
 
 export default function CoachShell({ me, onSignOut, children }: { me: Profile; onSignOut: () => void; children: ReactNode }) {
   const [open, setOpen] = useState(false);
+  const [theme, setTheme] = useState(coachTheme);
+  const other = theme === "dark" ? "light" : "dark";
   const loc = useLocation();
   useEffect(() => { setOpen(false); window.scrollTo(0, 0); }, [loc.pathname]);
   useEffect(() => {
@@ -101,6 +106,7 @@ export default function CoachShell({ me, onSignOut, children }: { me: Profile; o
           {item("/coach/problems", I.alert, "Problems", counts?.problems)}
           <div className="grp">Account</div>
           {item("/coach/settings", I.gear, "Settings")}
+          <button onClick={() => { setCoachTheme(other); setTheme(other); }}><Icon d={theme === "dark" ? I.sun : I.moon} /><span>{theme === "dark" ? "Light mode" : "Dark mode"}</span></button>
         </nav>
         <div className="side-foot">
           <SyncBadge />

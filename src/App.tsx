@@ -1,7 +1,8 @@
-import { lazy, Suspense, useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Navigate, Route, Routes, useLocation } from "react-router-dom";
 import type { Profile } from "./lib/types";
 import { resetDemo, store } from "./lib/store";
+import { coachTheme, setCoachTheme, showTheme } from "./lib/theme";
 import { Loading, Top } from "./ui/common";
 import Login from "./ui/Login";
 import Join, { forgetInvite, pendingInvite } from "./ui/Join";
@@ -25,6 +26,12 @@ export default function App() {
     load();
     return store.onAuthChange(load);
   }, []);
+
+  const role = me === undefined ? undefined : me?.role ?? null;
+  useLayoutEffect(() => {
+    if (role === "coach") setCoachTheme(coachTheme());
+    else if (role !== undefined) showTheme("light");
+  }, [role]);
 
   const loc = useLocation();
   const [joined, setJoined] = useState<string | null>(null);
