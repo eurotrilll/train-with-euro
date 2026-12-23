@@ -69,6 +69,8 @@ export function checkoutBody(p: Pack, plan: Plan, origin: string, now: Date) {
     payment_method_types: ["card"], // debit and credit, Apple Pay and Google Pay
     line_items: [{ quantity: 1, price_data: { currency: "usd", unit_amount: amount, product_data: { name: packName(p) + (two ? " (payment 1 of 2)" : ""), description: `Good for ${p.weeks} weeks from your first session` } } }],
     customer_creation: "always",
+    // Codes are made in Stripe. Not with 2 payments: a "$50 off" code would come off both, and the text below would be wrong.
+    ...(two ? {} : { allow_promotion_codes: true }),
     payment_intent_data: { description: packName(p), metadata: meta, ...(two ? { setup_future_usage: "off_session" } : {}) },
     metadata: meta,
     ...(two ? { custom_text: { submit: { message: `You pay ${money(amount)} today. The same card is charged ${money(amount)} once more on ${day(second)}, then it stops. Total ${money(p.cents)}.` } } } : {}),
