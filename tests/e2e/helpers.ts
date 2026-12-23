@@ -8,7 +8,7 @@ export const SUNDAY = new Date("2026-11-29T10:00:00");
 export async function open(page: Page, as: "client" | "coach", now = MONDAY) {
   await page.clock.setFixedTime(now);
   await page.goto("/");
-  await page.evaluate(() => localStorage.clear());
+  await page.evaluate(() => { localStorage.clear(); localStorage.setItem("twe-opening", "never"); }); // no opening animation; opening.spec.ts covers it
   await page.reload();
   await page.getByText(as === "client" ? "Open as client" : "Open as coach").click();
 }

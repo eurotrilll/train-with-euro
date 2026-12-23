@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { dayKey, shouldOpen } from "./opening";
 
-const first = { path: "/", search: "", lastSeen: null, today: "2026-12-23", reducedMotion: false };
+const first = { path: "/", search: "", lastSeen: null, today: "2026-12-23" };
 
 describe("opening animation", () => {
   it("plays on the first open of the day, then not again until tomorrow", () => {
@@ -15,8 +15,8 @@ describe("opening animation", () => {
   it("stays out of the way when a link or notification opens a screen", () => {
     expect(shouldOpen({ ...first, path: "/w/123" })).toBe(false);
   });
-  it("never plays for people who turned motion off", () => {
-    expect(shouldOpen({ ...first, search: "?intro", reducedMotion: true })).toBe(false);
+  it("can be turned off on a device", () => {
+    expect(shouldOpen({ ...first, lastSeen: "never" })).toBe(false);
   });
   it("can be replayed with ?intro", () => {
     expect(shouldOpen({ ...first, search: "?intro", lastSeen: "2026-12-23" })).toBe(true);
