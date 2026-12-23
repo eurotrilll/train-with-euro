@@ -522,6 +522,11 @@ input[type="search"] { width: 100%; }
 @keyframes op-wipe { from { -webkit-mask-position: 100% 0; mask-position: 100% 0; } to { -webkit-mask-position: 0 0; mask-position: 0 0; } }
 @keyframes op-out { to { opacity: 0; } }
 @keyframes op-skip { to { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { /* fades only */
+  .op-coin { animation: op-out .2s ease 1.25s forwards; }
+  .op-scene video, .op-mark { animation: none; }
+  .op-hi span { -webkit-mask: none; mask: none; animation: none; }
+}
 
 /* ---------- client tab bar ---------- */
 .tabbar { position: fixed; inset: auto 0 0 0; z-index: 15; display: flex; justify-content: center; background: var(--card); border-top: 1px solid var(--soft); padding-bottom: env(safe-area-inset-bottom); }

@@ -214,6 +214,11 @@
     @keyframes op-wipe { from { -webkit-mask-position: 100% 0; mask-position: 100% 0; } to { -webkit-mask-position: 0 0; mask-position: 0 0; } }
     @keyframes op-out { to { opacity: 0; } }
     @keyframes op-skip { to { opacity: 0; } }
+    @media (prefers-reduced-motion: reduce) { /* fades only */
+      .op-coin { animation: op-out .12s ease .38s forwards; }
+      .op-scene video, .op-mark { animation: none; }
+      .op-hi span { -webkit-mask: none; mask: none; animation: none; }
+    }
   </style>
 </head>
 <body>
@@ -223,7 +228,8 @@
     (function () {
       var KEY = "twe-opening", d = new Date(), today = d.getFullYear() + "-" + (d.getMonth() + 1) + "-" + d.getDate(), seen;
       try { seen = localStorage.getItem(KEY); } catch (e) { return; }
-      if (window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+      if (seen === "never") return;
+      var calm = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches; // fades only, no video
       if (!/[?&]intro\b/.test(location.search) && (seen === today || location.hash)) return;
       try { localStorage.setItem(KEY, today); } catch (e) { return; }
       var o = document.createElement("div");
@@ -232,6 +238,7 @@
         '<video src="/landing/dips.mp4" poster="/landing/dips.jpg" autoplay muted loop playsinline tabindex="-1"></video><div class="op-shade"></div>' +
         '<img class="op-mark" src="/icons/logo-white.png" alt="" /><p class="op-hi"><span>Welcome to</span><span>Range Gang</span></p></div>';
       o.querySelector("video").muted = true;
+      if (calm) o.querySelector("video").removeAttribute("autoplay");
       function skip() { o.classList.add("skip"); }
       function done() { o.remove(); removeEventListener("keydown", skip); removeEventListener("scroll", skip); }
       o.addEventListener("click", skip);

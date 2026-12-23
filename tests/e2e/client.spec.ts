@@ -181,7 +181,6 @@ test("check-in remembers last time; finishing shows time, weight, records and a 
   for (let i = 0; i < await ticks.count(); i++) await ticks.nth(i).click();
   await page.clock.setFixedTime(new Date("2026-11-30T10:52:00"));
   await page.getByRole("button", { name: "Finish workout" }).click();
-  await page.emulateMedia({ reducedMotion: "no-preference" });
   await page.getByRole("button", { name: "Skip feedback" }).click();
   await expect(page.locator(".cut")).toBeVisible(); // the sword cut plays, then gets out of the way
   await expect(page.locator(".cut")).toHaveCount(0);
