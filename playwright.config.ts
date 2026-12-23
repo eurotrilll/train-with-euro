@@ -13,6 +13,8 @@ export default defineConfig({
     trace: "off",
     ...devices["iPhone 13"],
     browserName: "chromium",
+    // skips the opening animation; opening.spec.ts turns motion back on
+    contextOptions: { reducedMotion: "reduce" },
   },
   webServer: {
     command: "npx vite --port 5180 --strictPort",
