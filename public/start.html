@@ -194,9 +194,54 @@
       .sticky .btn { width: 100%; padding: 16px; }
       footer .wrap { padding-bottom: calc(96px + env(safe-area-inset-bottom)); }
     }
+
+    /* Opening animation: the same one the app plays (src/ui/Opening.tsx and .opening in src/styles.css). Change both together. */
+    .opening { position: fixed; inset: 0; z-index: 1000; background: #fff; overflow: hidden; cursor: pointer; -webkit-tap-highlight-color: transparent; animation: op-out .45s ease 4.3s forwards; }
+    .opening.skip { animation: op-skip .25s ease forwards; }
+    .op-coin { position: absolute; left: 50%; top: 50%; width: 84px; height: 84px; margin: -42px 0 0 -42px; animation: op-turn 1.3s cubic-bezier(.45,.05,.3,1) both, op-out .2s ease 1.25s forwards; }
+    .op-scene { position: absolute; inset: 0; background: #0b0b0b; opacity: 0; animation: op-in .9s ease 1.35s forwards; }
+    .op-scene video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 60% 0; filter: grayscale(1) contrast(1.05); animation: op-drift 3.6s ease-out 1.35s both; }
+    .op-scene video::-webkit-media-controls-start-playback-button { display: none; }
+    .op-shade { position: absolute; inset: 0; background: linear-gradient(to bottom, rgba(11,11,11,.5), rgba(11,11,11,.42) 45%, rgba(11,11,11,.9)); }
+    .op-mark { position: absolute; left: 50%; top: 40%; width: min(58vw, 34vh, 300px); transform: translate(-50%, -50%); animation: op-grow 1.1s cubic-bezier(.2,.8,.2,1) 1.35s both; }
+    .op-hi { position: absolute; left: 0; right: 0; top: 68%; margin: 0; text-align: center; color: #fff; font: var(--w-display) clamp(34px, 10vw, 52px)/1.04 var(--head); text-transform: uppercase; letter-spacing: -.01em; }
+    .op-hi span { display: block; -webkit-mask: linear-gradient(90deg, #000 40%, transparent 60%) 100% 0 / 300% 100%; mask: linear-gradient(90deg, #000 40%, transparent 60%) 100% 0 / 300% 100%; animation: op-wipe .75s ease-out 2.2s both; }
+    .op-hi span + span { animation-delay: 2.55s; }
+    @keyframes op-turn { from { transform: perspective(500px) rotateY(0) scale(.9); } to { transform: perspective(500px) rotateY(720deg) scale(1); } }
+    @keyframes op-in { to { opacity: 1; } }
+    @keyframes op-drift { from { transform: scale(1.12); } to { transform: scale(1); } }
+    @keyframes op-grow { from { transform: translate(-50%, -50%) scale(.45); } to { transform: translate(-50%, -50%) scale(1); } }
+    @keyframes op-wipe { from { -webkit-mask-position: 100% 0; mask-position: 100% 0; } to { -webkit-mask-position: 0 0; mask-position: 0 0; } }
+    @keyframes op-out { to { opacity: 0; } }
+    @keyframes op-skip { to { opacity: 0; } }
   </style>
 </head>
 <body>
+  <script>
+    // Opening animation: first visit of the day, shared with the app so nobody sees it twice in a day.
+    // A tap, key or scroll skips it. Links to a section (#options) go straight there. /start?intro replays it.
+    (function () {
+      var KEY = "twe-opening", d = new Date(), today = d.getFullYear() + "-" + (d.getMonth() + 1) + "-" + d.getDate(), seen;
+      try { seen = localStorage.getItem(KEY); } catch (e) { return; }
+      if (window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+      if (!/[?&]intro\b/.test(location.search) && (seen === today || location.hash)) return;
+      try { localStorage.setItem(KEY, today); } catch (e) { return; }
+      var o = document.createElement("div");
+      o.className = "opening"; o.setAttribute("aria-hidden", "true");
+      o.innerHTML = '<img class="op-coin" src="/icons/logo.png" alt="" /><div class="op-scene">' +
+        '<video src="/landing/dips.mp4" poster="/landing/dips.jpg" autoplay muted loop playsinline tabindex="-1"></video><div class="op-shade"></div>' +
+        '<img class="op-mark" src="/icons/logo-white.png" alt="" /><p class="op-hi"><span>Welcome to</span><span>Range Gang</span></p></div>';
+      o.querySelector("video").muted = true;
+      function skip() { o.classList.add("skip"); }
+      function done() { o.remove(); removeEventListener("keydown", skip); removeEventListener("scroll", skip); }
+      o.addEventListener("click", skip);
+      addEventListener("keydown", skip);
+      addEventListener("scroll", skip, { passive: true });
+      o.addEventListener("animationend", function (e) { if (e.target === o) done(); });
+      setTimeout(done, 6000); // never leave it covering the page
+      document.body.appendChild(o);
+    })();
+  </script>
   <header class="top">
     <div class="wrap">
       <img src="/icons/logo.png" alt="Train With Euro" />

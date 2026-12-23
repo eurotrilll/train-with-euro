@@ -7,6 +7,7 @@ import { Loading, Top } from "./ui/common";
 import Login from "./ui/Login";
 import Join, { forgetInvite, pendingInvite } from "./ui/Join";
 import ClientHome from "./ui/client/ClientHome";
+import TabBar from "./ui/client/TabBar";
 
 // Each screen downloads when it's first opened: clients never download the coach's screens, and the
 // home screen opens without waiting for the workout logger, progress charts or settings.
@@ -34,6 +35,7 @@ export default function App() {
   }, [role]);
 
   const loc = useLocation();
+  useEffect(() => { if (role === "client") window.scrollTo(0, 0); }, [loc.pathname, role]);
   const [joined, setJoined] = useState<string | null>(null);
   const tried = useRef(false);
   // A client signing in picks up their invite: the code from the link (or saved on this phone),
@@ -80,7 +82,7 @@ export default function App() {
 
   return (
     <>
-      <Top me={me} />
+      <Top />
       <main className="wrap">
         {joined && (
           <div className="banner" role="status" style={{ marginTop: 16 }}>
@@ -102,6 +104,7 @@ export default function App() {
         </Suspense>
         {demoNote}
       </main>
+      <TabBar />
     </>
   );
 }

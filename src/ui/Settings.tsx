@@ -1,5 +1,4 @@
 import { useState } from "react";
-import { Link } from "react-router-dom";
 import type { Profile } from "../lib/types";
 import { store } from "../lib/store";
 import { isInstalled } from "../lib/push";
@@ -19,7 +18,6 @@ export default function Settings({ me, onSignOut, onRenamed }: { me: Profile; on
   return (
     <div>
       <div className="hero">
-        {who === "client" && <Link to="/" className="link">← Back</Link>}
         <h1 style={{ marginTop: who === "client" ? 12 : 0 }}>Settings</h1>
       </div>
       <div className="stack">

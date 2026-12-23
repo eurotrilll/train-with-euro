@@ -3,8 +3,7 @@ import { open, seed, SUNDAY, switchTo, workoutIds } from "./helpers";
 
 test("mobility check: starting point saved, then shows on Progress", async ({ page }) => {
   await open(page, "client");
-  const card = page.locator(".card", { hasText: "Mobility check" }).first();
-  await card.getByText("Start", { exact: true }).click();
+  await page.getByRole("link", { name: /starting mobility/ }).click();
   await page.getByRole("button", { name: "Start" }).click();
   await page.getByLabel(/Left foot forward/).fill("9");
   await page.getByLabel(/Right foot forward/).fill("7");
@@ -138,4 +137,77 @@ test("runs: add a warm-up and a cool-down", async ({ page }) => {
   await ex.getByLabel("Rep 1 time, seconds").fill("35");
   await expect(ex).toContainText("1/4 reps");
   await expect(ex).toContainText("plus 10:00 warm-up / cool-down");
+});
+
+test("home: this week's count and the next workout come first; tabs get around and hide during a workout", async ({ page }, info) => {
+  await open(page, "client");
+  const wk1 = (await workoutIds(page)).filter(w => w.week === 1);
+  await expect(page.getByText(/of \d workouts done this week/)).toBeVisible();
+  const next = await page.locator(".card.dark").first().boundingBox();
+  const slim = await page.locator(".slim").boundingBox();
+  expect(next!.y).toBeLessThan(slim!.y);
+  await page.screenshot({ path: info.outputPath("home.png") });
+  await page.getByRole("button", { name: /Remind me about the mobility check/ }).click();
+  await expect(page.locator(".slim")).toHaveCount(0);
+  const nav = page.getByRole("navigation", { name: "Main" });
+  await nav.getByRole("link", { name: "Progress" }).click();
+  await expect(page.getByRole("heading", { name: "Progress" })).toBeVisible();
+  await nav.getByRole("link", { name: "Settings" }).click();
+  await expect(page).toHaveURL(/settings/);
+  await nav.getByRole("link", { name: "Today" }).click();
+  await page.goto("/w/" + wk1[0].id);
+  await expect(page.getByRole("button", { name: /Start/ }).first()).toBeVisible();
+  await expect(nav).toHaveCount(0);
+});
+
+test("check-in remembers last time; finishing shows time, weight, records and a picture to share", async ({ page }, info) => {
+  await open(page, "client");
+  await seed(page, `const w = db.workouts.find(x => x.week === 1 && x.day === 1); const nx = db.workouts.find(x => x.week === 2 && x.day === 1);
+    const lift = w.blocks.flatMap(b => b.items).find(i => !i.warmup && i.kind !== 'cardio');
+    db.sessions.push({ id: 'old', clientId: cid, workoutId: w.id, date: '2026-11-28', mode: 'normal', blocks: w.blocks, todayChanges: [], pain: [], done: true,
+      readiness: { sleep: 4, energy: 5, soreness: 1, minutes: 20, location: 'home', pain: [] }, logs: { [lift.id]: [{ weight: 10, reps: 5, done: true }] } });`);
+  const w2 = (await workoutIds(page)).find(w => w.week === 2 && w.day === 1)!;
+  await page.goto("/w/" + w2.id);
+  await page.getByRole("button", { name: /Start/ }).first().click();
+  await expect(page.getByText("Filled in from Saturday")).toBeVisible();
+  await expect(page.getByRole("group", { name: "Sleep last night" }).getByRole("button", { name: "4" })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByText("at home")).toBeVisible();
+  await page.getByRole("button", { name: "Change" }).click();
+  await page.getByRole("button", { name: "Gym", exact: true }).click();
+  await page.screenshot({ path: info.outputPath("checkin-open.png"), fullPage: true });
+  await page.getByRole("button", { name: "Start workout" }).click();
+  const lift = page.locator(".ex:not(.warm)").first();
+  const ticks = lift.locator("button.x");
+  for (let i = 0; i < await ticks.count(); i++) await ticks.nth(i).click();
+  await page.clock.setFixedTime(new Date("2026-11-30T10:52:00"));
+  await page.getByRole("button", { name: "Finish workout" }).click();
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.getByRole("button", { name: "Skip feedback" }).click();
+  await expect(page.locator(".cut")).toBeVisible(); // the sword cut plays, then gets out of the way
+  await expect(page.locator(".cut")).toHaveCount(0);
+  await expect(page.locator(".donecard")).toContainText("52minutes");
+  await expect(page.locator(".donecard")).toContainText("kg lifted");
+  await expect(page.locator(".card.pr")).toBeVisible();
+  await expect(page.getByAltText("Your workout card")).toBeVisible();
+  await page.screenshot({ path: info.outputPath("done.png"), fullPage: true });
+  const dl = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Share", exact: true }).click();
+  await (await dl).saveAs(info.outputPath("card.png"));
+  // still there when they come back to it
+  await page.reload();
+  await expect(page.locator(".donecard")).toContainText("52minutes");
+  await expect(page.locator(".cut")).toHaveCount(0); // only right after finishing
+  await expect(page.locator(".card.pr")).toBeVisible();
+});
+
+test("less motion: no sword cut", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await open(page, "client");
+  await page.goto("/w/" + (await workoutIds(page))[0].id);
+  await page.getByRole("button", { name: /Start/ }).first().click();
+  await page.getByRole("button", { name: "Skip the check-in" }).click();
+  await page.getByRole("button", { name: "Finish workout" }).click();
+  await page.getByRole("button", { name: "Skip feedback" }).click();
+  await expect(page.getByText("Workout done")).toBeVisible();
+  await expect(page.locator(".cut")).toHaveCount(0);
 });
