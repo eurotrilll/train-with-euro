@@ -86,10 +86,14 @@
     .step p { margin: 0; color: #2b2926; font-size: 16px; max-width: 34ch; }
     .step:nth-child(3) p { color: #dcd8d0; }
     @media (prefers-reduced-motion: no-preference) {
-      .steps .step { transition: transform .6s cubic-bezier(.2,.8,.2,1), opacity .4s ease; }
-      .steps .step:nth-child(2) { transition-delay: .12s; }
-      .steps .step:nth-child(3) { transition-delay: .24s; }
-      .steps.wait .step { opacity: 0; transform: translateY(48px); }
+      /* Each bar draws in, then its number, title and text rise. The script at the bottom adds .wait and removes it per step. */
+      .step { transition: clip-path .8s cubic-bezier(.65,0,.15,1); }
+      .step > * { transition: transform .7s cubic-bezier(.2,.9,.2,1) .4s, opacity .45s ease .4s; }
+      .step > h3 { transition-delay: .52s; }
+      .step > p { transition-delay: .64s; }
+      .step.wait { clip-path: polygon(0 100%, 100% 100%, 100% 100%, 0 100%); }
+      .step.wait > * { opacity: 0; transform: translateY(28px); }
+      .step.wait > .num { transform: translateY(80px); }
     }
 
     .creed { background: var(--soft); }
@@ -197,14 +201,14 @@
       .step { width: 80%; padding: 26px 44px 28px 22px; display: grid; grid-template-columns: auto 1fr; column-gap: 14px; align-items: end;
         clip-path: polygon(0 0, calc(100% - var(--slant)) 0, 100% 100%, 0 100%); }
       .step:nth-child(2) { width: 90%; }
-      .step:nth-child(3) { width: 100%; padding: 32px 22px 36px; clip-path: none; }
+      .step:nth-child(3) { width: 100%; padding: 32px 22px 36px; clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%); }
       .step .num { font-size: 60px; margin: 0; }
       .step:nth-child(2) .num { font-size: 78px; }
       .step:nth-child(3) .num { font-size: 104px; }
       .step h3 { font-size: 24px; margin: 0; }
       .step:nth-child(3) h3 { font-size: 32px; }
       .step p { grid-column: 1 / -1; margin-top: 16px; }
-      .steps.wait .step { transform: translateX(-60px); }
+      .step.wait, .step.wait:nth-child(3) { clip-path: polygon(0 0, 0 0, 0 100%, 0 100%); }
       .story-body { padding: 20px; }
       .hero .wrap { gap: 36px; }
       .photo { aspect-ratio: 3 / 4; max-width: 420px; }
@@ -549,15 +553,22 @@
     })();
   </script>
   <script>
-    // How it works: the steps slide in when scrolled to. Without this script they simply show.
+    // How it works: each step draws in when scrolled to. Without this script they simply show.
+    // Uses positions, not IntersectionObserver: a fully clipped bar never counts as visible there.
     (function () {
-      var steps = document.querySelector(".steps");
-      if (!("IntersectionObserver" in window) || steps.getBoundingClientRect().top < innerHeight) return;
-      steps.classList.add("wait");
-      var io = new IntersectionObserver(function (e) {
-        if (e.some(function (x) { return x.isIntersecting; })) { steps.classList.remove("wait"); io.disconnect(); }
-      }, { rootMargin: "0px 0px -15% 0px" });
-      io.observe(steps);
+      if (window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+      function top(s) { return s.getBoundingClientRect().top; }
+      var left = [].slice.call(document.querySelectorAll(".step")).filter(function (s) { return top(s) >= innerHeight; });
+      left.forEach(function (s) { s.classList.add("wait"); });
+      function check() {
+        var now = left.filter(function (s) { return top(s) < innerHeight * 0.78; });
+        left = left.filter(function (s) { return now.indexOf(s) < 0; });
+        now.forEach(function (s, i) { setTimeout(function () { s.classList.remove("wait"); }, i * 220); }); // side by side on desktop: one after another
+        if (!left.length) { removeEventListener("scroll", check); removeEventListener("resize", check); }
+      }
+      addEventListener("scroll", check, { passive: true });
+      addEventListener("resize", check);
+      check();
     })();
   </script>
 </body>
