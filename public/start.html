@@ -111,16 +111,37 @@
     .results { background: var(--ink); color: #fff; }
     .results .eyebrow { color: var(--dim); }
     .results .sub { color: #bdb9b1; }
+    /* Results: before and after split by one slant (same size, never blended). Tap the photo and the client's words open under it. */
+    .results { overflow: hidden; }
     .stories { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-top: 40px; align-items: start; }
-    .story { background: #161615; border: 1px solid #ffffff1f; border-radius: 20px; overflow: hidden; display: flex; flex-direction: column; }
-    .ba { position: relative; background: #2a2926; }
-    .ba img { display: block; width: 100%; height: auto; }
-    .ba .when { position: absolute; bottom: 12px; font: var(--w-strong) 11px/1 var(--head); letter-spacing: .12em; text-transform: uppercase;
-      background: rgba(11,11,11,.7); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); color: #fff; padding: 7px 10px; border-radius: 999px; }
-    .ba .when.l { left: 12px; } .ba .when.r { left: calc(50% + 12px); }
+    .story { background: #161615; border-radius: 20px; overflow: hidden; interpolate-size: allow-keywords; }
+    .story summary { position: relative; display: grid; grid-template-columns: 1fr 1fr; list-style: none; cursor: pointer; overflow: hidden; background: var(--ink); -webkit-tap-highlight-color: transparent; }
+    .story summary::-webkit-details-marker { display: none; }
+    .story summary:focus-visible { outline: 3px solid #fff; outline-offset: -3px; }
+    .frame { --slant: 30px; position: relative; display: block; aspect-ratio: 1 / 1.75; overflow: hidden; }
+    .frame.before { margin-right: -13px; clip-path: polygon(0 0, 100% 0, calc(100% - var(--slant)) 100%, 0 100%); }
+    .frame.after { margin-left: -13px; clip-path: polygon(var(--slant) 0, 100% 0, 100% 100%, 0 100%); }
+    /* Each file holds both photos side by side; --w and --l show one of them */
+    .frame img { position: absolute; top: 0; left: var(--l); width: var(--w); max-width: none; height: auto; }
+    .story summary::after { content: ""; position: absolute; inset: 50% 0 0; background: linear-gradient(transparent, rgba(11,11,11,.88)); }
+    .frame .when { position: absolute; left: 12px; top: 12px; font: var(--w-strong) 11px/1 var(--head); letter-spacing: .1em; text-transform: uppercase; background: rgba(11,11,11,.7); color: #fff; padding: 7px 10px; border-radius: 999px; }
+    .frame.after .when { left: auto; right: 12px; }
+    .story .cap { position: absolute; z-index: 1; left: 22px; right: 18px; bottom: 18px; display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; }
+    .story .who { display: block; font: var(--w-display) clamp(54px, 6vw, 80px)/.85 var(--head); text-transform: uppercase; letter-spacing: -.02em; }
+    .story .span { display: block; color: #dcd8d0; font-size: 15px; margin-top: 10px; }
+    .story .more { flex: none; display: inline-flex; align-items: center; gap: 8px; background: #fff; color: var(--ink); font: var(--w-strong) 14px/1 var(--head); padding: 11px 14px; border-radius: 999px; }
+    .story .more::after { content: "+"; font: 400 20px/.6 "Inter", sans-serif; transition: transform .25s ease; }
+    .story[open] .more::after { transform: rotate(45deg); }
+    .story .more .shut, .story[open] .more .read { display: none; }
+    .story[open] .more .shut { display: inline; }
+    @media (prefers-reduced-motion: no-preference) {
+      .story::details-content { height: 0; overflow: clip; transition: height .5s cubic-bezier(.3,0,.15,1), content-visibility .5s allow-discrete; }
+      .story[open]::details-content { height: auto; }
+      .story[open] .story-body { animation: words-up .5s cubic-bezier(.2,.8,.2,1) both; }
+      @keyframes words-up { from { opacity: 0; transform: translateY(32px); } }
+    }
     .story-body { padding: 24px; display: flex; flex-direction: column; gap: 18px; flex: 1; }
-    .story h3 { font-size: 26px; font-weight: var(--w-display); }
-    .story .meta { color: #a9a59d; font-size: 14px; margin-top: 4px; }
+    .story .meta { color: #a9a59d; font-size: 14px; }
     .wins { list-style: none; padding: 0; margin: 0; }
     .wins li { display: grid; grid-template-columns: 1fr auto; gap: 4px 16px; padding: 12px 0; border-top: 1px solid #ffffff1f; }
     .wins li:last-child { border-bottom: 1px solid #ffffff1f; }
@@ -210,6 +231,9 @@
       .step p { grid-column: 1 / -1; margin-top: 16px; }
       .step.wait, .step.wait:nth-child(3) { clip-path: polygon(0 0, 0 0, 0 100%, 0 100%); }
       .story-body { padding: 20px; }
+      .stories { margin: 32px -22px 0; gap: 12px; }
+      .story { border-radius: 0; }
+      .results { padding-bottom: 0; }
       .hero .wrap { gap: 36px; }
       .photo { aspect-ratio: 3 / 4; max-width: 420px; }
       section { padding: 64px 0; }
@@ -281,7 +305,7 @@
   <header class="top">
     <div class="wrap">
       <img src="/icons/logo.png" alt="Train With Euro" />
-      <a class="signin" href="/">Client sign-in →</a>
+      <a class="signin" href="https://form.jotform.com/262427502588058" target="_blank" rel="noopener">Apply →</a>
     </div>
   </header>
 
@@ -320,7 +344,7 @@
         <ol class="steps" role="list">
           <li class="step"><span class="num" aria-hidden="true">1</span><h3>Fill out the intake</h3><p>Your goals, training history, schedule, equipment, and anything that hurts. The more honest, the better the plan.</p></li>
           <li class="step"><span class="num" aria-hidden="true">2</span><h3>Euro reaches out</h3><p>Euro reads your answers and gets back to you to talk through fit and pick in person or virtual.</p></li>
-          <li class="step"><span class="num" aria-hidden="true">3</span><h3>Start training</h3><p>You get a program written for you, adjusted week to week as you get stronger and move better.</p></li>
+          <li class="step"><span class="num" aria-hidden="true">3</span><h3>Start training</h3><p>You get a program written for you in the Relay app, adjusted week to week as you get stronger and move better.</p></li>
         </ol>
       </div>
     </section>
@@ -347,16 +371,17 @@
         <h2>Results you can do, not just see</h2>
         <p class="sub">Progress here is measured in reps, range and firsts, alongside the mirror.</p>
         <div class="stories">
-          <article class="story">
-            <div class="ba">
-              <img src="/landing/results/kash-front.jpg" width="960" height="948" loading="lazy" alt="Kash flexing, front view: on day 1, and 100 days later with visibly more muscle in the arms and shoulders" />
-              <span class="when l">Day 1</span><span class="when r">Day 100</span>
-            </div>
+          <details class="story">
+            <summary>
+              <span class="frame before"><img src="/landing/results/kash-front.jpg" width="960" height="948" loading="lazy" alt="Kash flexing, front view: on day 1, and 100 days later with visibly more muscle in the arms and shoulders" style="--w:200.8%;--l:0%" /><span class="when">Day 1</span></span>
+              <span class="frame after"><img src="/landing/results/kash-front.jpg" width="960" height="948" loading="lazy" alt="" style="--w:200.8%;--l:-100.8%" /><span class="when">Day 100</span></span>
+              <span class="cap">
+                <span><span class="who">Kash</span><span class="span">100 days</span></span>
+                <span class="more"><span class="read">Their story</span><span class="shut">Close</span></span>
+              </span>
+            </summary>
             <div class="story-body">
-              <div>
-                <h3>Kash</h3>
-                <div class="meta">100 days · started with zero athletic background</div>
-              </div>
+              <div class="meta">100 days · started with zero athletic background</div>
               <ul class="wins">
                 <li><span class="what">Pull-ups</span><span class="from">Couldn't do one</span><span class="to">First pull-up</span></li>
                 <li><span class="what">Push-ups</span><span class="from">3 sloppy reps</span><span class="to">8+ full range</span></li>
@@ -369,17 +394,18 @@
               </div>
               <blockquote>“Euro is incredibly patient, working at a pace that feels comfortable while pushing you to reach goals like building muscle, lifting weights properly, and mastering pull-ups. … If you’re unsure where to begin, just know that even slow progress is still progress.”<cite>Kash</cite></blockquote>
             </div>
-          </article>
-          <article class="story">
-            <div class="ba">
-              <img src="/landing/results/adair-front.jpg" width="960" height="871" loading="lazy" alt="Adair, front view: in February 2024, and in August 2024 with a broader chest, shoulders and arms" />
-              <span class="when l">Feb 2024</span><span class="when r">Aug 2024</span>
-            </div>
+          </details>
+          <details class="story">
+            <summary>
+              <span class="frame before"><img src="/landing/results/adair-front.jpg" width="960" height="871" loading="lazy" alt="Adair, front view: in February 2024, and in August 2024 with a broader chest, shoulders and arms" style="--w:203.8%;--l:-1.9%" /><span class="when">Feb 2024</span></span>
+              <span class="frame after"><img src="/landing/results/adair-front.jpg" width="960" height="871" loading="lazy" alt="" style="--w:203.8%;--l:-103.8%" /><span class="when">Aug 2024</span></span>
+              <span class="cap">
+                <span><span class="who">Adair</span><span class="span">6 months</span></span>
+                <span class="more"><span class="read">Their story</span><span class="shut">Close</span></span>
+              </span>
+            </summary>
             <div class="story-body">
-              <div>
-                <h3>Adair</h3>
-                <div class="meta">Client for over a year · results Feb to Aug 2024</div>
-              </div>
+              <div class="meta">Client for over a year · results Feb to Aug 2024</div>
               <ul class="wins">
                 <li><span class="what">Pull-ups</span><span class="from">Barely, with good form</span><span class="to">Weighted sets</span></li>
                 <li><span class="what">Bench press</span><span class="from">New best, June 2024</span><span class="to">205 lb</span></li>
@@ -387,7 +413,7 @@
               </ul>
               <blockquote>“I really love working with Euro! They provide a variety of exercise/movements to keep me engaged and excited to come back. Training with a trans masc trainer is such a gift! It’s great working with someone who understands my goals and target areas for development.”<cite>Adair</cite></blockquote>
             </div>
-          </article>
+          </details>
         </div>
       </div>
     </section>
@@ -411,7 +437,7 @@
             </ul>
             <ul class="incl after">
               <li>1:1 with Euro at Metamorphoses Fitness, Brooklyn</li>
-              <li>A program written for you, in the Train With Euro app</li>
+              <li>A program written for you, in the Relay app</li>
               <li>Book, reschedule or cancel sessions from your phone</li>
               <li>Weekly check-in with a reply from Euro</li>
               <li>Daily 5-minute mobility warm-up</li>
@@ -430,7 +456,7 @@
             </ul>
             <ul class="incl after">
               <li>1:1 with Euro on a video call</li>
-              <li>A program written for you, adjusted week to week</li>
+              <li>A program written for you in the Relay app, adjusted week to week</li>
               <li>Video form checks with feedback from Euro</li>
               <li>Weekly check-in with a reply from Euro</li>
               <li>Swaps for travel, short days and anything that hurts</li>
@@ -458,7 +484,7 @@
           </details>
           <details>
             <summary>What equipment do I need?</summary>
-            <p>A gym is best, but not required. Tell Euro what you have in the intake. When you're travelling or training at home, the app swaps in moves that work with what's around you.</p>
+            <p>A gym is best, but not required. Tell Euro what you have in the intake. When you're travelling or training at home, Euro swaps in moves that work with what's around you.</p>
           </details>
           <details>
             <summary>I have an injury or something hurts. Can I still train?</summary>
@@ -466,7 +492,7 @@
           </details>
           <details>
             <summary>How does virtual coaching work day to day?</summary>
-            <p>Everything lives in the Train With Euro app on your phone: your workouts with demo videos, a set-by-set log, a rest timer, and your progress. It works with no signal at the gym. You send form-check videos, do a short check-in every week, and Euro replies.</p>
+            <p>You train in the Relay app on your phone. Your workouts are there, and you log your sets, send form-check videos and message Euro in the same place. You do a short check-in every week, and Euro replies.</p>
           </details>
           <details>
             <summary>Does it include nutrition?</summary>
@@ -474,7 +500,7 @@
           </details>
           <details>
             <summary>What happens after I apply?</summary>
-            <p>Euro reads your intake and reaches out within 24 hours to talk through your goals and which setup fits. If it's a fit, you get an invite to the app and your first program.</p>
+            <p>Euro reads your intake and reaches out within 24 hours to talk through your goals and which setup fits. If it's a fit, you get an invite to Relay, the app clients train in, and your first program.</p>
           </details>
           <details>
             <summary>How much does it cost?</summary>
@@ -506,7 +532,7 @@
   <footer>
     <div class="wrap">
       <span>© 2026 Train With Euro</span>
-      <span><a href="/">Client sign-in</a> · <a href="/privacy">Privacy</a> · <a href="/terms">Terms</a></span>
+      <span><a href="/privacy">Privacy</a> · <a href="/terms">Terms</a></span>
     </div>
   </footer>
 

@@ -60,6 +60,10 @@ npm run build      # outputs dist/
 
 With no Supabase keys it runs in **demo mode**: a sample client, everything saved on the device.
 
+## Who signs in
+
+Clients train in **Relay**, so the front page (`trainwitheuro.app`, `src/ui/Apply.tsx`) is the application form (Jotform) with links to the Relay app, not a sign-in. Euro signs in at **`trainwitheuro.app/coach`** (the small "Coach" link at the bottom of the front page). The client screens are still in the code: someone already signed in stays signed in, and invite links still work.
+
 ## Go live (one time)
 
 1. **Supabase** → SQL Editor → paste `supabase/migrations/001_init.sql` → Run.

@@ -4,9 +4,9 @@ test("plays once a day, then hands over to the app", async ({ page }) => {
   await page.goto("/");
   await expect(page.locator(".opening")).toBeVisible();
   await expect(page.locator(".opening")).toHaveCount(0, { timeout: 8000 });
-  await expect(page.getByRole("button", { name: "Open as coach" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Apply for coaching" })).toBeVisible();
   await page.reload();
-  await expect(page.getByRole("button", { name: "Open as coach" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Apply for coaching" })).toBeVisible();
   await expect(page.locator(".opening")).toHaveCount(0);
 });
 
@@ -46,7 +46,7 @@ test("landing page: plays on the first visit, a scroll skips it, and the app doe
   await expect(page.locator(".opening")).toHaveCount(0, { timeout: 1500 });
   await expect(page.getByRole("link", { name: /Apply for coaching/ }).first()).toBeVisible();
   await page.goto("/");
-  await expect(page.getByRole("button", { name: "Open as coach" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Apply for coaching" })).toBeVisible();
   await expect(page.locator(".opening")).toHaveCount(0);
 });
 
