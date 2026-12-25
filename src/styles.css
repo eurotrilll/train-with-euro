@@ -261,6 +261,15 @@ input[type="search"] { width: 100%; }
 .actweek .bar .o, .key.o { background: #c9a227; }
 .key { display: inline-block; width: 10px; height: 10px; border-radius: 3px; vertical-align: -1px; margin-right: 4px; }
 @media (max-width: 480px) { .actweek { grid-template-columns: 64px 1fr; } .actweek > span:last-child { grid-column: 2; } }
+/* signed-out front page: the application form */
+.applypage { min-height: 100vh; background: var(--night); color: #fff; padding: calc(28px + env(safe-area-inset-top)) 16px calc(28px + env(safe-area-inset-bottom)); text-align: center; }
+.applypage main { max-width: 760px; margin: 0 auto; }
+.applypage h1 { font-size: 34px; margin-top: 16px; }
+.applypage .lead { color: #dcd8d0; margin: 8px 0 20px; }
+.applypage .relay { border: 1px solid #ffffff33; border-radius: 14px; padding: 14px 16px; margin: 0 0 20px; font-size: 15px; color: #dcd8d0; }
+.applypage a { color: inherit; }
+.applypage iframe { display: block; width: 100%; height: 80vh; min-height: 540px; border: 0; border-radius: 14px; background: #fff; }
+.applypage .small { color: #a9a59d; margin-top: 16px; }
 .joinpage { min-height: 100vh; background: var(--night); color: #fff; display: grid; place-items: center; padding: 24px 16px; }
 .joinlogo { width: 112px; height: 112px; border-radius: 50%; background: #fff; display: block; margin: 0 auto 8px; }
 .invcode { font: 800 26px/1 var(--head); letter-spacing: .14em; text-align: center; padding: 14px; border: 2px dashed var(--ink); border-radius: 12px; }

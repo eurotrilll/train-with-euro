@@ -7,7 +7,7 @@ export const SUNDAY = new Date("2026-11-29T10:00:00");
 /** Fresh demo data, signed in as the client or the coach. */
 export async function open(page: Page, as: "client" | "coach", now = MONDAY) {
   await page.clock.setFixedTime(now);
-  await page.goto("/");
+  await page.goto("/coach");
   await page.evaluate(() => { localStorage.clear(); localStorage.setItem("twe-opening", "never"); }); // no opening animation; opening.spec.ts covers it
   await page.reload();
   await page.getByText(as === "client" ? "Open as client" : "Open as coach").click();
@@ -21,7 +21,7 @@ export async function seed(page: Page, fn: string) {
 
 export async function switchTo(page: Page, as: "client" | "coach") {
   await page.evaluate(() => { const db = JSON.parse(localStorage.getItem("twe-demo-v1")!); db.me = null; localStorage.setItem("twe-demo-v1", JSON.stringify(db)); });
-  await page.goto("/");
+  await page.goto("/coach");
   await page.getByText(as === "client" ? "Open as client" : "Open as coach").click();
 }
 

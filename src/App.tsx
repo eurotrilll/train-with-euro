@@ -4,6 +4,7 @@ import type { Profile } from "./lib/types";
 import { resetDemo, store } from "./lib/store";
 import { coachTheme, setCoachTheme, showTheme } from "./lib/theme";
 import { Loading, Top } from "./ui/common";
+import Apply from "./ui/Apply";
 import Login from "./ui/Login";
 import Join, { forgetInvite, pendingInvite } from "./ui/Join";
 import ClientHome from "./ui/client/ClientHome";
@@ -51,7 +52,12 @@ export default function App() {
   }, [me, loc.search]);
 
   if (me === undefined) return <Loading />;
-  if (!me) return loc.pathname === "/join" ? <Join /> : <Login />;
+  // Signed out: the application form. Only the coach signs in, at /coach (or a link to one of the coach's screens);
+  // an invite link still opens its own page.
+  if (!me) return loc.pathname === "/join" ? <Join /> : /^\/(coach|client)(\/|$)/.test(loc.pathname) ? <Login /> : <Apply />;
+
+  // Signed in at /coach: on to the home screen before any screen loads (a later redirect would close a menu just opened)
+  if (/^\/coach\/?$/.test(loc.pathname)) return <Navigate to="/" replace />;
 
   const signOut = () => store.signOut();
   const demoNote = store.mode === "demo" && (

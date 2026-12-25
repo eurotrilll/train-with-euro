@@ -35,7 +35,7 @@ export default function Join() {
           <>
             <h1 className="center" style={{ fontSize: 28 }}>Invite not found</h1>
             <p className="center" style={{ color: "#bdb9b1" }}>This invite link isn't valid anymore. Ask Euro for a new one.</p>
-            <a className="btn block" href="/" style={{ background: "#fff", color: "var(--ink)", borderColor: "#fff", textDecoration: "none" }}>Sign in</a>
+            <a className="btn block" href="/" style={{ background: "#fff", color: "var(--ink)", borderColor: "#fff", textDecoration: "none" }}>Apply for coaching</a>
           </>
         ) : error ? (
           <p className="center" style={{ color: "#ffb4ab" }}>{error}</p>

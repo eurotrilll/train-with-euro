@@ -26,6 +26,12 @@ export interface Profile {
 /** Euro's intake form (Jotform). The client fills it out; the coach matches it before assigning a program. */
 export const INTAKE_FORM = { url: "https://form.jotform.com/262427502588058", submissions: "https://www.jotform.com/inbox/262427502588058", title: "range over ego | 2026 training intake" };
 
+/** Clients train in Relay, not here (Dec 2026): where they get it. */
+export const RELAY_APP = {
+  ios: "https://apps.apple.com/us/app/relay-athletic/id6760289866",
+  android: "https://play.google.com/store/apps/details?id=com.relayathletic.app",
+};
+
 /** Per-client settings the coach controls. */
 export interface ClientSettings {
   clientId: string;
