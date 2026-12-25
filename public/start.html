@@ -111,36 +111,37 @@
     .results { background: var(--ink); color: #fff; }
     .results .eyebrow { color: var(--dim); }
     .results .sub { color: #bdb9b1; }
-    .stories { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-top: 40px; align-items: start; }
-    .story { background: #161615; border: 1px solid #ffffff1f; border-radius: 20px; overflow: hidden; display: flex; flex-direction: column; }
-    /* Progress photos: before steps into after, both the same size so the change is not exaggerated.
-       They fade into the page and drift into place with the scroll (where the browser can do that). */
+    /* Results: before and after split by one slant (same size, never blended). Tap the photo and the client's words open under it. */
     .results { overflow: hidden; }
-    .progress { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; margin-top: 44px; padding-bottom: 72px; }
-    .flow { position: relative; margin: 0; padding-bottom: 34px; display: grid; grid-template-columns: 1fr 1fr; align-items: start; }
-    .flow:nth-child(even) { transform: translateY(72px); }
-    .frame { position: relative; aspect-ratio: 3 / 5; }
-    .frame .pic { position: absolute; inset: 0; overflow: hidden; -webkit-mask-image: linear-gradient(#000 58%, transparent); mask-image: linear-gradient(#000 58%, transparent); }
+    .stories { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-top: 40px; align-items: start; }
+    .story { background: #161615; border-radius: 20px; overflow: hidden; interpolate-size: allow-keywords; }
+    .story summary { position: relative; display: grid; grid-template-columns: 1fr 1fr; list-style: none; cursor: pointer; overflow: hidden; background: var(--ink); -webkit-tap-highlight-color: transparent; }
+    .story summary::-webkit-details-marker { display: none; }
+    .story summary:focus-visible { outline: 3px solid #fff; outline-offset: -3px; }
+    .frame { --slant: 30px; position: relative; display: block; aspect-ratio: 1 / 1.75; overflow: hidden; }
+    .frame.before { margin-right: -13px; clip-path: polygon(0 0, 100% 0, calc(100% - var(--slant)) 100%, 0 100%); }
+    .frame.after { margin-left: -13px; clip-path: polygon(var(--slant) 0, 100% 0, 100% 100%, 0 100%); }
     /* Each file holds both photos side by side; --w and --l show one of them */
     .frame img { position: absolute; top: 0; left: var(--l); width: var(--w); max-width: none; height: auto; }
-    .frame.after { margin-top: 56px; }
-    .flow:nth-child(even) .before { margin-top: 56px; }
-    .flow:nth-child(even) .after { margin-top: 0; }
+    .story summary::after { content: ""; position: absolute; inset: 50% 0 0; background: linear-gradient(transparent, rgba(11,11,11,.88)); }
     .frame .when { position: absolute; left: 12px; top: 12px; font: var(--w-strong) 11px/1 var(--head); letter-spacing: .1em; text-transform: uppercase; background: rgba(11,11,11,.7); color: #fff; padding: 7px 10px; border-radius: 999px; }
-    .flow figcaption { position: absolute; left: 22px; bottom: 0; }
-    .flow:nth-child(even) figcaption { left: auto; right: 22px; text-align: right; }
-    .flow .who { display: block; font: var(--w-display) clamp(60px, 7vw, 92px)/.9 var(--head); text-transform: uppercase; letter-spacing: -.02em; }
-    .flow .span { display: block; color: #dcd8d0; font-size: 15px; margin-top: 8px; }
-    @supports (animation-timeline: view()) {
-      @media (prefers-reduced-motion: no-preference) {
-        .frame { animation: flow-in linear both; animation-timeline: view(); animation-range: entry 0% cover 45%; }
-        .frame.after { --from: 110px; }
-        @keyframes flow-in { from { transform: translateY(var(--from, 50px)); } to { transform: none; } }
-      }
+    .frame.after .when { left: auto; right: 12px; }
+    .story .cap { position: absolute; z-index: 1; left: 22px; right: 18px; bottom: 18px; display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; }
+    .story .who { display: block; font: var(--w-display) clamp(54px, 6vw, 80px)/.85 var(--head); text-transform: uppercase; letter-spacing: -.02em; }
+    .story .span { display: block; color: #dcd8d0; font-size: 15px; margin-top: 10px; }
+    .story .more { flex: none; display: inline-flex; align-items: center; gap: 8px; background: #fff; color: var(--ink); font: var(--w-strong) 14px/1 var(--head); padding: 11px 14px; border-radius: 999px; }
+    .story .more::after { content: "+"; font: 400 20px/.6 "Inter", sans-serif; transition: transform .25s ease; }
+    .story[open] .more::after { transform: rotate(45deg); }
+    .story .more .shut, .story[open] .more .read { display: none; }
+    .story[open] .more .shut { display: inline; }
+    @media (prefers-reduced-motion: no-preference) {
+      .story::details-content { height: 0; overflow: clip; transition: height .5s cubic-bezier(.3,0,.15,1), content-visibility .5s allow-discrete; }
+      .story[open]::details-content { height: auto; }
+      .story[open] .story-body { animation: words-up .5s cubic-bezier(.2,.8,.2,1) both; }
+      @keyframes words-up { from { opacity: 0; transform: translateY(32px); } }
     }
     .story-body { padding: 24px; display: flex; flex-direction: column; gap: 18px; flex: 1; }
-    .story h3 { font-size: 26px; font-weight: var(--w-display); }
-    .story .meta { color: #a9a59d; font-size: 14px; margin-top: 4px; }
+    .story .meta { color: #a9a59d; font-size: 14px; }
     .wins { list-style: none; padding: 0; margin: 0; }
     .wins li { display: grid; grid-template-columns: 1fr auto; gap: 4px 16px; padding: 12px 0; border-top: 1px solid #ffffff1f; }
     .wins li:last-child { border-bottom: 1px solid #ffffff1f; }
@@ -230,9 +231,9 @@
       .step p { grid-column: 1 / -1; margin-top: 16px; }
       .step.wait, .step.wait:nth-child(3) { clip-path: polygon(0 0, 0 0, 0 100%, 0 100%); }
       .story-body { padding: 20px; }
-      .progress { display: block; margin-top: 32px; padding: 0; }
-      .flow { margin: 0 -22px; }
-      .flow:nth-child(even) { transform: none; margin-top: 44px; }
+      .stories { margin: 32px -22px 0; gap: 12px; }
+      .story { border-radius: 0; }
+      .results { padding-bottom: 0; }
       .hero .wrap { gap: 36px; }
       .photo { aspect-ratio: 3 / 4; max-width: 420px; }
       section { padding: 64px 0; }
@@ -369,25 +370,18 @@
         <div class="eyebrow">Range in practice</div>
         <h2>Results you can do, not just see</h2>
         <p class="sub">Progress here is measured in reps, range and firsts, alongside the mirror.</p>
-        <div class="progress">
-          <figure class="flow">
-            <div class="frame before"><div class="pic"><img src="/landing/results/kash-front.jpg" width="960" height="948" loading="lazy" alt="Kash flexing, front view: on day 1, and 100 days later with visibly more muscle in the arms and shoulders" style="--w:200.8%;--l:0%" /></div><span class="when">Day 1</span></div>
-            <div class="frame after"><div class="pic"><img src="/landing/results/kash-front.jpg" width="960" height="948" loading="lazy" alt="" style="--w:200.8%;--l:-100.8%" /></div><span class="when">Day 100</span></div>
-            <figcaption><span class="who">Kash</span><span class="span">100 days</span></figcaption>
-          </figure>
-          <figure class="flow">
-            <div class="frame before"><div class="pic"><img src="/landing/results/adair-front.jpg" width="960" height="871" loading="lazy" alt="Adair, front view: in February 2024, and in August 2024 with a broader chest, shoulders and arms" style="--w:203.8%;--l:-1.9%" /></div><span class="when">Feb 2024</span></div>
-            <div class="frame after"><div class="pic"><img src="/landing/results/adair-front.jpg" width="960" height="871" loading="lazy" alt="" style="--w:203.8%;--l:-103.8%" /></div><span class="when">Aug 2024</span></div>
-            <figcaption><span class="who">Adair</span><span class="span">6 months</span></figcaption>
-          </figure>
-        </div>
         <div class="stories">
-          <article class="story">
+          <details class="story">
+            <summary>
+              <span class="frame before"><img src="/landing/results/kash-front.jpg" width="960" height="948" loading="lazy" alt="Kash flexing, front view: on day 1, and 100 days later with visibly more muscle in the arms and shoulders" style="--w:200.8%;--l:0%" /><span class="when">Day 1</span></span>
+              <span class="frame after"><img src="/landing/results/kash-front.jpg" width="960" height="948" loading="lazy" alt="" style="--w:200.8%;--l:-100.8%" /><span class="when">Day 100</span></span>
+              <span class="cap">
+                <span><span class="who">Kash</span><span class="span">100 days</span></span>
+                <span class="more"><span class="read">Their story</span><span class="shut">Close</span></span>
+              </span>
+            </summary>
             <div class="story-body">
-              <div>
-                <h3>Kash</h3>
-                <div class="meta">100 days · started with zero athletic background</div>
-              </div>
+              <div class="meta">100 days · started with zero athletic background</div>
               <ul class="wins">
                 <li><span class="what">Pull-ups</span><span class="from">Couldn't do one</span><span class="to">First pull-up</span></li>
                 <li><span class="what">Push-ups</span><span class="from">3 sloppy reps</span><span class="to">8+ full range</span></li>
@@ -400,13 +394,18 @@
               </div>
               <blockquote>“Euro is incredibly patient, working at a pace that feels comfortable while pushing you to reach goals like building muscle, lifting weights properly, and mastering pull-ups. … If you’re unsure where to begin, just know that even slow progress is still progress.”<cite>Kash</cite></blockquote>
             </div>
-          </article>
-          <article class="story">
+          </details>
+          <details class="story">
+            <summary>
+              <span class="frame before"><img src="/landing/results/adair-front.jpg" width="960" height="871" loading="lazy" alt="Adair, front view: in February 2024, and in August 2024 with a broader chest, shoulders and arms" style="--w:203.8%;--l:-1.9%" /><span class="when">Feb 2024</span></span>
+              <span class="frame after"><img src="/landing/results/adair-front.jpg" width="960" height="871" loading="lazy" alt="" style="--w:203.8%;--l:-103.8%" /><span class="when">Aug 2024</span></span>
+              <span class="cap">
+                <span><span class="who">Adair</span><span class="span">6 months</span></span>
+                <span class="more"><span class="read">Their story</span><span class="shut">Close</span></span>
+              </span>
+            </summary>
             <div class="story-body">
-              <div>
-                <h3>Adair</h3>
-                <div class="meta">Client for over a year · results Feb to Aug 2024</div>
-              </div>
+              <div class="meta">Client for over a year · results Feb to Aug 2024</div>
               <ul class="wins">
                 <li><span class="what">Pull-ups</span><span class="from">Barely, with good form</span><span class="to">Weighted sets</span></li>
                 <li><span class="what">Bench press</span><span class="from">New best, June 2024</span><span class="to">205 lb</span></li>
@@ -414,7 +413,7 @@
               </ul>
               <blockquote>“I really love working with Euro! They provide a variety of exercise/movements to keep me engaged and excited to come back. Training with a trans masc trainer is such a gift! It’s great working with someone who understands my goals and target areas for development.”<cite>Adair</cite></blockquote>
             </div>
-          </article>
+          </details>
         </div>
       </div>
     </section>

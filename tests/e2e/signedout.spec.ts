@@ -39,3 +39,15 @@ test("landing page: no client sign-in, and it names Relay", async ({ page }) => 
   await expect(page.locator("#options").getByText("in the Relay app")).toHaveCount(2);
   await expect(page.getByText("Train With Euro app")).toHaveCount(0);
 });
+
+test("landing page: a client's words open when their photo is tapped", async ({ page }) => {
+  await page.goto("/start.html");
+  const quote = page.getByText("Euro is incredibly patient");
+  await expect(page.getByText("Their story")).toHaveCount(2);
+  await expect(quote).toBeHidden();
+  await page.locator("summary", { hasText: "Kash" }).click();
+  await expect(quote).toBeVisible();
+  await expect(page.getByText("I really love working with Euro")).toBeHidden();
+  await page.locator("summary", { hasText: "Kash" }).click();
+  await expect(quote).toBeHidden();
+});
