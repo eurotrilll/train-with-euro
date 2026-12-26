@@ -55,7 +55,7 @@ test("landing page: a client's words open when their photo is tapped", async ({ 
 test("front page: prices and the landing page come before the form", async ({ page }) => {
   await page.goto("/");
   await expect(page.getByText("$75 a session in person")).toBeVisible();
-  await expect(page.getByRole("link", { name: "See results, packs and how it works" })).toHaveAttribute("href", "/start");
+  await expect(page.getByRole("link", { name: "See results and prices" })).toHaveAttribute("href", "/start");
 });
 
 test("a mistyped address says so, with a way back", async ({ page }) => {

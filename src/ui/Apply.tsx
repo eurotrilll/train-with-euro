@@ -30,7 +30,7 @@ export default function Apply() {
         <p className="lead">1:1 strength and mobility coaching with Euro, in Brooklyn or on video.</p>
         <p className="prices"><span><b>{cash("in1")}</b> a session in person</span><span><b>{cash("v1")}</b> a session on video</span></p>
         <p className="small">Cash or Zelle prices. Packs cost less per session. In-person clients also need a gym membership, $85 a month.</p>
-        <a className="btn block paperbtn" href="/start">See results, packs and how it works</a>
+        <a className="btn block paperbtn" href="/start">See results and prices</a>
         <p className="lead">The form takes about 10 minutes. Euro reads every answer and replies within 24 hours.</p>
         <p className="relay">
           <b>Already a client?</b> You train in the Relay app: your program, workouts and messages with Euro are there.{" "}
