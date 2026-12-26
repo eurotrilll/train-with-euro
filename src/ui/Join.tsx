@@ -11,7 +11,9 @@ export const forgetInvite = () => { try { localStorage.removeItem(PENDING_INVITE
 /** Signed-out page an invite link opens: /join?code=ABCD-EFGH */
 export default function Join() {
   const code = normCode(new URLSearchParams(location.search).get("code") || "");
-  const { data, error } = useLoad(() => (code ? store.previewInvite(code) : Promise.resolve(null)), [code]);
+  // null while loading; { invite: null } once we know the link is no longer valid
+  const { data: found, error, reload } = useLoad(async () => ({ invite: code ? await store.previewInvite(code) : null }), [code]);
+  const data = found?.invite;
   const [email, setEmail] = useState("");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
@@ -31,15 +33,19 @@ export default function Join() {
     <div className="joinpage">
       <div className="stack" style={{ width: "100%", maxWidth: 380 }}>
         <img src="/icons/logo.png" alt="Train With Euro" className="joinlogo" />
-        {!code || (data === null && !error) ? (
+        {!code || (found && !data) ? (
           <>
             <h1 className="center" style={{ fontSize: 28 }}>Invite not found</h1>
             <p className="center" style={{ color: "#bdb9b1" }}>This invite link isn't valid anymore. Ask Euro for a new one.</p>
             <a className="btn block" href="/" style={{ background: "#fff", color: "var(--ink)", borderColor: "#fff", textDecoration: "none" }}>Apply for coaching</a>
           </>
         ) : error ? (
-          <p className="center" style={{ color: "#ffb4ab" }}>{error}</p>
-        ) : data === undefined || data === null ? (
+          <>
+            <h1 className="center" style={{ fontSize: 28 }}>Couldn't open your invite</h1>
+            <p className="center" style={{ color: "#bdb9b1" }}>Check your connection and try again. If it keeps happening, message Euro or email <a href="mailto:coach@trainwitheuro.app" style={{ color: "#fff" }}>coach@trainwitheuro.app</a>.</p>
+            <button className="btn block paperbtn" onClick={reload}>Try again</button>
+          </>
+        ) : !data ? (
           <p className="center">Loading…</p>
         ) : (
           <>

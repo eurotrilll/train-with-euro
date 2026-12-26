@@ -267,7 +267,12 @@ input[type="search"] { width: 100%; }
 .applypage h1 { font-size: 34px; margin-top: 16px; }
 .applypage .lead { color: #dcd8d0; margin: 8px 0 20px; }
 .applypage .relay { border: 1px solid #ffffff33; border-radius: 14px; padding: 14px 16px; margin: 0 0 20px; font-size: 15px; color: #dcd8d0; }
-.applypage a { color: inherit; }
+.applypage .prices { display: flex; justify-content: center; flex-wrap: wrap; gap: 4px 24px; margin: 0; }
+.applypage .prices b { font: 900 22px/1.2 var(--head); }
+.applypage a:not(.btn) { color: inherit; }
+.applypage .paperbtn { max-width: 380px; margin: 16px auto 24px; }
+.applypage footer a { display: inline-block; padding: 8px 4px; }
+.paperbtn { background: #fff; color: var(--ink); border-color: #fff; text-decoration: none; }
 .applypage iframe { display: block; width: 100%; height: 80vh; min-height: 540px; border: 0; border-radius: 14px; background: #fff; }
 .applypage .small { color: #a9a59d; margin-top: 16px; }
 .joinpage { min-height: 100vh; background: var(--night); color: #fff; display: grid; place-items: center; padding: 24px 16px; }
