@@ -6,6 +6,7 @@ import { coachTheme, setCoachTheme, showTheme } from "./lib/theme";
 import { Loading, Top } from "./ui/common";
 import Apply from "./ui/Apply";
 import Login from "./ui/Login";
+import NotFound from "./ui/NotFound";
 import Join, { forgetInvite, pendingInvite } from "./ui/Join";
 import ClientHome from "./ui/client/ClientHome";
 import TabBar from "./ui/client/TabBar";
@@ -54,7 +55,12 @@ export default function App() {
   if (me === undefined) return <Loading />;
   // Signed out: the application form. Only the coach signs in, at /coach (or a link to one of the coach's screens);
   // an invite link still opens its own page.
-  if (!me) return loc.pathname === "/join" ? <Join /> : /^\/(coach|client)(\/|$)/.test(loc.pathname) ? <Login /> : <Apply />;
+  // Old links to a client's own screens show the form too; any other address doesn't exist.
+  if (!me) {
+    if (/^\/join\/?$/.test(loc.pathname)) return <Join />;
+    if (/^\/(coach|client)(\/|$)/.test(loc.pathname)) return <Login />;
+    return /^\/((index\.html)?|w\/.+|(progress|settings|warmup|mobility)\/?)$/.test(loc.pathname) ? <Apply /> : <NotFound />;
+  }
 
   // Signed in at /coach: on to the home screen before any screen loads (a later redirect would close a menu just opened)
   if (/^\/coach\/?$/.test(loc.pathname)) return <Navigate to="/" replace />;

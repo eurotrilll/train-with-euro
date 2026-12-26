@@ -51,3 +51,30 @@ test("landing page: a client's words open when their photo is tapped", async ({ 
   await page.locator("summary", { hasText: "Kash" }).click();
   await expect(quote).toBeHidden();
 });
+
+test("front page: prices and the landing page come before the form", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.getByText("$75 a session in person")).toBeVisible();
+  await expect(page.getByRole("link", { name: "See results, packs and how it works" })).toHaveAttribute("href", "/start");
+});
+
+test("a mistyped address says so, with a way back", async ({ page }) => {
+  await page.goto("/aply");
+  await expect(page.getByRole("heading", { name: "Page not found" })).toBeVisible();
+  await expect(page.locator("iframe")).toHaveCount(0);
+  await page.getByRole("link", { name: "Apply for coaching" }).click();
+  await expect(page.getByRole("heading", { name: "Apply for coaching" })).toBeVisible();
+});
+
+test("an invite link that isn't valid says so", async ({ page }) => {
+  await page.goto("/join?code=NOPE-NOPE");
+  await expect(page.getByRole("heading", { name: "Invite not found" })).toBeVisible();
+});
+
+test("landing page: nothing runs off the side at any width", async ({ page }) => {
+  await page.goto("/start.html");
+  for (const width of [320, 340, 360, 375, 393, 600, 820, 821, 840, 900, 960, 1024, 1280]) {
+    await page.setViewportSize({ width, height: 800 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), `at ${width}px`).toBeLessThanOrEqual(0);
+  }
+});

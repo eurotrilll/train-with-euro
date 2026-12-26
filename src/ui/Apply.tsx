@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
+import { money, PACKS } from "../lib/packs";
 import { INTAKE_FORM, RELAY_APP } from "../lib/types";
 
+const cash = (id: string) => money(PACKS.find(p => p.id === id)!.cash);
 const FORM_ORIGIN = new URL(INTAKE_FORM.url).origin;
 
 /**
@@ -25,7 +27,11 @@ export default function Apply() {
       <main>
         <img src="/icons/logo.png" alt="Train With Euro" className="joinlogo" />
         <h1>Apply for coaching</h1>
-        <p className="lead">Takes about 10 minutes. Euro reads every answer and replies within 24 hours.</p>
+        <p className="lead">1:1 strength and mobility coaching with Euro, in Brooklyn or on video.</p>
+        <p className="prices"><span><b>{cash("in1")}</b> a session in person</span><span><b>{cash("v1")}</b> a session on video</span></p>
+        <p className="small">Cash or Zelle prices. Packs cost less per session. In-person clients also need a gym membership, $85 a month.</p>
+        <a className="btn block paperbtn" href="/start">See results, packs and how it works</a>
+        <p className="lead">The form takes about 10 minutes. Euro reads every answer and replies within 24 hours.</p>
         <p className="relay">
           <b>Already a client?</b> You train in the Relay app: your program, workouts and messages with Euro are there.{" "}
           Get it for <a href={RELAY_APP.ios} target="_blank" rel="noopener">iPhone</a> or <a href={RELAY_APP.android} target="_blank" rel="noopener">Android</a>.
@@ -34,7 +40,7 @@ export default function Apply() {
         <p className="small">Form not loading? <a href={INTAKE_FORM.url} target="_blank" rel="noopener">Open it in a new tab</a>.</p>
       </main>
       <footer className="small">
-        <a href="/start">About coaching</a> · <a href="/privacy">Privacy</a> · <a href="/terms">Terms</a> · <a href="/coach">Coach</a>
+        <a href="/privacy">Privacy</a> · <a href="/terms">Terms</a> · <a href="/coach">Coach</a>
       </footer>
     </div>
   );

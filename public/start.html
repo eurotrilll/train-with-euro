@@ -6,10 +6,15 @@
   <meta name="theme-color" content="#0b0b0b" />
   <title>Train With Euro · Strength & mobility coaching</title>
   <meta name="description" content="1:1 strength and mobility coaching with Euro in Brooklyn or over video. Range over ego. Apply in about 10 minutes." />
-  <meta property="og:title" content="Train With Euro" />
-  <meta property="og:description" content="1:1 strength and mobility coaching, in person or virtual. Range over ego." />
-  <meta property="og:image" content="https://trainwitheuro.app/icons/logo.png" />
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="Train With Euro · Strength &amp; mobility coaching" />
+  <meta property="og:description" content="1:1 strength and mobility coaching with Euro, in Brooklyn or on video. Range over ego." />
   <meta property="og:url" content="https://trainwitheuro.app/start" />
+  <meta property="og:image" content="https://trainwitheuro.app/landing/share.jpg" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:image:alt" content="Train With Euro: strength and mobility coaching" />
+  <meta name="twitter:card" content="summary_large_image" />
   <link rel="icon" href="/favicon.ico?v=3" sizes="any" />
   <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png?v=3" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -155,7 +160,7 @@
     .story blockquote { margin: 0; padding: 18px 0 0; border-top: 1px solid #ffffff1f; font-size: 16px; line-height: 1.55; color: #dcd8d0; }
     .story blockquote cite { display: block; font-style: normal; margin-top: 10px; font: var(--w-strong) 13px/1 var(--head); letter-spacing: .08em; text-transform: uppercase; color: #fff; }
 
-    .options { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 40px; }
+    .options { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: 16px; margin-top: 40px; }
     .option { border-radius: 18px; padding: 28px; border: 2px solid var(--ink); background: #fff; }
     .option.dark { background: var(--ink); color: #fff; }
     .option .eyebrow { color: var(--mute); }
@@ -248,6 +253,14 @@
       .sticky.on { transform: none; }
       .sticky .btn { width: 100%; padding: 16px; }
       footer .wrap { padding-bottom: calc(96px + env(safe-area-inset-bottom)); }
+    }
+    @media (max-width: 374px) {
+      .option { padding: 22px 14px; }
+      .packs li { gap: 6px; }
+      .packs .n { font-size: 15px; }
+      .packs .each, .packs .bycard { font-size: 13px; }
+      .packs .cost { font-size: 21px; }
+      .packs .pay { min-width: 72px; }
     }
 
     /* Opening animation: a 3-second version of the one the app plays (src/ui/Opening.tsx and .opening in src/styles.css). Same look, faster timings. */
