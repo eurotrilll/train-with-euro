@@ -25,7 +25,7 @@ export default function Apply() {
       <main>
         <img src="/icons/logo.png" alt="Train With Euro" className="joinlogo" />
         <h1>Apply for coaching</h1>
-        <p className="lead">Takes about 5 minutes. Euro reads every answer and replies within 24 hours.</p>
+        <p className="lead">Takes about 10 minutes. Euro reads every answer and replies within 24 hours.</p>
         <p className="relay">
           <b>Already a client?</b> You train in the Relay app: your program, workouts and messages with Euro are there.{" "}
           Get it for <a href={RELAY_APP.ios} target="_blank" rel="noopener">iPhone</a> or <a href={RELAY_APP.android} target="_blank" rel="noopener">Android</a>.
